@@ -332,7 +332,7 @@ function AccountCard() {
       <p className="muted small">{t('syncNote')}</p>
       {err && <p className="note warn" role="alert">{err}</p>}
       <button className="btn ghost" disabled={busy} onClick={out}><LogOut size={18} /> {t('signOut')}</button>
-      <button className="link small" style={{ alignSelf: 'center', padding: 10, color: 'var(--danger)' }} disabled={busy} onClick={del}>{t('deleteAccount')}</button>
+      <button className="link small taplink" style={{ alignSelf: 'center', color: 'var(--danger)' }} disabled={busy} onClick={del}>{t('deleteAccount')}</button>
     </div>
   )
 }
@@ -434,11 +434,11 @@ export function Profile({ nav }) {
         <button className="btn ghost" onClick={() => file.current.click()}><Upload size={18} /> {t('import')}</button>
         <input ref={file} type="file" accept="application/json,.json" hidden onChange={importData} />
         {msg && <p className="note warn">{msg}</p>}
-        <button className="link small" style={{ alignSelf: 'center', padding: 10 }} onClick={() => { if (confirm(t('resetAsk'))) replace({ lang: state.lang, owner: state.owner }) }}>{t('reset')}</button>
+        <button className="link small taplink" style={{ alignSelf: 'center' }} onClick={() => { if (confirm(t('resetAsk'))) replace({ lang: state.lang, owner: state.owner }) }}>{t('reset')}</button>
       </div>
 
       <p className="muted small center">{t('disclaimer')}</p>
-      <a className="link small center" href="./privacy.html" target="_blank" rel="noopener" style={{ padding: 8 }}>{t('privacy')}</a>
+      <a className="link small taplink" href="./privacy.html" target="_blank" rel="noopener" style={{ alignSelf: 'center' }}>{t('privacy')}</a>
       {editing && <EditSheet onClose={() => setEditing(false)} />}
     </div>
   )
