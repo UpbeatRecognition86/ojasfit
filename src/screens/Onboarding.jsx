@@ -65,7 +65,7 @@ function FirstWeek({ profile }) {
   const { t, L, lang } = useT()
   const week = useMemo(() => firstWeek(profile), [profile])
   const fmt = (date, o) => new Intl.DateTimeFormat(lang === 'hi' ? 'hi-IN' : 'en-IN', o).format(asDate(date))
-  const title = (s) => `${L(s.title)}${s.peakId ? ` · ${t('split_' + s.split)}` : ''}`
+  const title = (s) => `${L(s.title)}${s.peakId && !s.benchmark ? ` · ${t('split_' + s.split)}` : ''}`
   const [first, ...rest] = week
   return (
     <>
