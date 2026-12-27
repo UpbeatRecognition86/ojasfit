@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { ArrowLeft, Check, Crown, Plus, Trash2, Share2, Download, Upload, Pencil, LogOut } from 'lucide-react'
+import { ArrowLeft, Check, Crown, Plus, Trash2, Share2, Download, Upload, Pencil, LogOut, ChevronDown, Trophy } from 'lucide-react'
 import { useAccount } from '../lib/account.jsx'
 import { useStore, activeProfile, stats, isPlus, maxProfiles, dayStr, addDays, weekStart, badges, rank, FREE_LAUNCH } from '../lib/store.jsx'
 import { useT, LANGS } from '../lib/i18n.js'
@@ -10,7 +10,12 @@ import { LIMITS } from './Onboarding.jsx'
 import Glyph from '../components/Glyph.jsx'
 import Sheet from '../components/Sheet.jsx'
 import { weeklyMinutes } from '../lib/coach.js'
-import { PEAKS, SPLITS, LENGTHS, pbKey } from '../data/journeys.js'
+import { LENGTHS } from '../data/journeys.js'
+import { EX, TREES } from '../data/exercises.js'
+import { ladderStatus } from '../lib/plan.js'
+import { moveGains, peakTimes, stepsClimbed, weeklyGoal } from '../lib/progress.js'
+import { demoCount } from '../lib/media.js'
+import { MovePhoto, MoveThumb } from '../components/Photo.jsx'
 
 import { clock } from './Session.jsx'
 
@@ -34,21 +39,84 @@ function WeightChart({ points }) {
   )
 }
 
+const asDate = (str) => { const [y, m, d] = str.split('-').map(Number); return new Date(y, m - 1, d) }
+const useFmt = () => {
+  const { t, lang } = useT()
+  return {
+    day: (str) => new Intl.DateTimeFormat(lang === 'hi' ? 'hi-IN' : 'en-IN', { day: 'numeric', month: 'short' }).format(asDate(str)),
+    unit: (ex, n) => t(EX[ex].type === 'time' ? 'goalSec' : 'goalReps', { n }),
+  }
+}
+
+// The one thing to see first: the biggest real improvement, or what will create one.
+function ProgressHero({ gains, peaks, clean }) {
+  const { t, L } = useT()
+  const { day, unit } = useFmt()
+  const m = gains.better[0]
+  const pk = peaks.again.find((x) => x.faster > 0)
+  let photo, eyebrow, big, unitText, name, note
+  if (m) {
+    photo = m.ex; eyebrow = t('pgSince', { d: day(m.since) }); big = `+${m.to - m.from}`
+    unitText = t(EX[m.ex].type === 'time' ? 'pgMoreSec' : 'pgMoreReps'); name = L(EX[m.ex].name)
+    note = `${m.from} → ${unit(m.ex, m.to)}`
+  } else if (pk) {
+    photo = PMAP[pk.pid].items[0][0]; eyebrow = t('pgSince', { d: day(pk.first.date) }); big = `−${clock(pk.faster)}`
+    unitText = t('pgFasterOn'); name = `${L(PMAP[pk.pid].name)} · ${t('split_' + pk.split)}`
+    note = `${clock(pk.first.time)} → ${clock(pk.last.time)}`
+  } else if (clean) {
+    const b = gains.level[0]
+    photo = b.ex; eyebrow = b.times > 1 ? t('pgLevel') : t('pgStart'); big = b.to
+    unitText = t(EX[b.ex].type === 'time' ? 'pgSecOne' : 'pgRepsOne'); name = L(EX[b.ex].name)
+    note = b.times > 1 ? t('pgLevelNote') : t('pgStartNote')
+  } else {
+    return (
+      <div className="pg-hero"><div className="pg-hero-text"><h2>{t('pgNoClean')}</h2><p className="small">{t('pgNoCleanNote')}</p></div><MovePhoto id="plank" /></div>
+    )
+  }
+  return (
+    <div className={`pg-hero ${m || pk ? 'won' : ''}`}>
+      <div className="pg-hero-text">
+        <span className="chip">{eyebrow}</span>
+        <span><b className="pg-big">{big}</b><span className="pg-unit">{unitText}</span></span>
+        <h2>{name}</h2>
+        <p className={m || pk ? 'num-font' : 'small'}>{note}</p>
+      </div>
+      <MovePhoto id={photo} frame={demoCount(photo) > 1 ? 1 : 0} />
+    </div>
+  )
+}
+
+function Fold({ title, side, children }) {
+  return (
+    <details className="card fold">
+      <summary><h2 className="h3 grow">{title}</h2>{side && <span className="muted small">{side}</span>}<ChevronDown size={20} /></summary>
+      <div className="stack">{children}</div>
+    </details>
+  )
+}
+
 export function Progress() {
   const { state, update } = useStore()
   const { t, L } = useT()
+  const { day, unit } = useFmt()
   const p = activeProfile(state)
   const st = stats(p)
   const today = dayStr()
   const [kg, setKg] = useState('')
+  const [all, setAll] = useState(false)
   const start = addDays(weekStart(), -77)
   const cells = Array.from({ length: 84 }, (_, n) => addDays(start, n))
   const latest = p.weights.length ? p.weights[p.weights.length - 1].kg : p.kg
   const bmi = bmiInfo(latest, p.cm)
   const r = rank(p.points)
+  const gains = moveGains(p)
+  const peaks = peakTimes(p)
+  const climbed = stepsClimbed(p)
+  const ladders = ladderStatus(p, JMAP[p.journeyId])
   const wk = weeklyMinutes(p, 8)
-  const wkMax = Math.max(30, ...wk.map((w) => w.minutes))
-  const bests = PEAKS.flatMap((x) => SPLITS.map((sp) => ({ ...x, sp, time: (p.pbs || {})[pbKey(x.id, sp)] }))).filter((x) => x.time)
+  const goal = weeklyGoal(p)
+  const wkMax = Math.max(goal * 1.15, ...wk.map((w) => w.minutes))
+  const got = badges(p)
   const logWeight = () => {
     const v = Number(kg)
     if (!(v >= 10 && v <= 300)) return
@@ -60,80 +128,127 @@ export function Progress() {
     })
     setKg('')
   }
+
+  const weight = (
+    <Fold title={t('weight')} side={latest ? `${latest} kg` : null}>
+      <WeightChart points={p.weights} />
+      {p.weights.length < 2 && <p className="muted small">{t('noWeight')}</p>}
+      <div className="row">
+        <input className="input grow" inputMode="decimal" placeholder={t('kg')} aria-label={t('kg')} value={kg} onChange={(e) => setKg(e.target.value.replace(/[^\d.]/g, '').slice(0, 5))} />
+        <button className="btn sm" style={{ minHeight: 52 }} onClick={logWeight}>{t('logWeight')}</button>
+      </div>
+      {bmi && (
+        <div className="note">
+          <b>{t('bmi')} {bmi.v}</b> · {t('bmi_' + bmi.key)}
+          <div className="muted small">{t('bmiNote')}</div>
+        </div>
+      )}
+    </Fold>
+  )
+
+  if (!p.history.length) return (
+    <div className="screen">
+      <h1>{t('tab_progress')}</h1>
+      <div className="pg-empty">
+        <MovePhoto id="jumping_jacks" frame={1} />
+        <p>{t('pgEmpty')}</p>
+      </div>
+      {weight}
+    </div>
+  )
+
+  const shown = all ? gains.better : gains.better.slice(0, 4)
+  const once = peaks.once.slice(0, peaks.again.length ? 2 : 3)
   return (
     <div className="screen">
       <div className="row between"><h1>{t('tab_progress')}</h1><span className="chip">{L(r)} · {p.points}</span></div>
-      <div className="tiles">
-        <div className="tile"><b>{st.workouts}</b><span className="muted small">{t('workouts')}</span></div>
-        <div className="tile"><b>{st.minutes}</b><span className="muted small">{t('minutes')}</span></div>
-        <div className="tile"><b>{st.kcal}</b><span className="muted small">{t('calories')}</span></div>
-        <div className="tile"><b>{st.best}</b><span className="muted small">{t('bestStreak')}</span></div>
-      </div>
 
-      <div className="card stack">
-        <div className="row between"><h2 className="h3">{t('weeklyMin')}</h2>{wk[7].minutes > wk[6].minutes && wk[6].minutes > 0 && <span className="chip ok">+{wk[7].minutes - wk[6].minutes} {t('min')}</span>}</div>
-        <div className="bars">
-          {wk.map((w, n) => (
-            <div key={w.start} className={`${n === 7 ? 'now' : ''} ${w.minutes ? 'has' : ''}`}>
-              <span>{w.minutes || ''}</span>
-              <i style={{ height: `${(w.minutes / wkMax) * 78}%` }} />
-              <span>{w.start.slice(8)}/{w.start.slice(5, 7)}</span>
+      <ProgressHero gains={gains} peaks={peaks} clean={gains.better.length + gains.level.length > 0} />
+
+      {gains.better.length > 0 && (
+        <section className="card stack">
+          <div><h2>{t(gains.better.length === 1 ? 'pgMoves1' : 'pgMoves', { n: gains.better.length })}</h2><p className="muted small">{t('pgMovesSub')}</p></div>
+          {shown.map((m) => (
+            <div className="gain" key={m.ex}>
+              <MoveThumb id={m.ex} size={56} />
+              <div className="grow">
+                <div className="row between"><b>{L(EX[m.ex].name)}</b><span className="num-font gain-n">{m.from} → <b>{unit(m.ex, m.to)}</b></span></div>
+                <div className="gain-bar" aria-hidden="true"><i style={{ width: `${(m.from / m.to) * 100}%` }} /></div>
+              </div>
             </div>
           ))}
-        </div>
-      </div>
-
-      {bests.length > 0 && (
-        <div className="card">
-          <h2 className="h3">{t('yourBests')}</h2>
-          <div className="list">
-            {bests.map((x) => <div className="li" key={x.id + x.sp}><span className="grow"><b>{L(x.name)}</b> <span className="chip plain">{t('split_' + x.sp)}</span></span><b className="num-font">{clock(x.time)}</b></div>)}
-          </div>
-        </div>
+          {gains.better.length > 4 && <button className="btn ghost plain-case" onClick={() => setAll(!all)} aria-expanded={all}>{all ? t('pgLess') : t('pgAll', { n: gains.better.length })}</button>}
+          {gains.level.length > 0 && <p className="muted small">{t('pgRest', { n: gains.level.length })}</p>}
+        </section>
       )}
 
-      <div className="card stack">
-        <h2 className="h3">{t('last12')}</h2>
-        <div className="heat">{cells.map((d) => <i key={d} className={`${st.days.has(d) ? 'on' : ''} ${d > today ? 'future' : ''}`} />)}</div>
-      </div>
-
-      <div className="card stack">
-        <div className="row between"><h2 className="h3">{t('weight')}</h2>{latest && <b>{latest} kg</b>}</div>
-        <WeightChart points={p.weights} />
-        {p.weights.length < 2 && <p className="muted small">{t('noWeight')}</p>}
-        <div className="row">
-          <input className="input grow" inputMode="decimal" placeholder={t('kg')} value={kg} onChange={(e) => setKg(e.target.value.replace(/[^\d.]/g, '').slice(0, 5))} />
-          <button className="btn sm" style={{ minHeight: 52 }} onClick={logWeight}>{t('logWeight')}</button>
-        </div>
-        {bmi && (
-          <div className="note">
-            <b>{t('bmi')} {bmi.v}</b> · {t('bmi_' + bmi.key)}
-            <div className="muted small">{t('bmiNote')}</div>
+      <section className="card stack">
+        <div><h2>{t('pgPeaks')}</h2><p className="muted small">{t('pgPeaksSub')}</p></div>
+        {peaks.again.map((x) => (
+          <div className="peak-row" key={x.pid + x.split}>
+            <div className="row between"><b>{L(PMAP[x.pid].name)} · {t('split_' + x.split)}</b>
+              <span className={`chip ${x.faster > 0 ? 'ok' : 'plain'}`}>{x.faster > 0 ? t('pgFaster', { x: clock(x.faster) }) : x.faster < 0 ? t('pgSlower', { x: clock(-x.faster) }) : t('pgSame')}</span></div>
+            <div className="peak-times num-font">
+              <span><b>{clock(x.first.time)}</b><span className="muted small">{t('pgFirst')} · {day(x.first.date)}</span></span>
+              <span className="muted">→</span>
+              <span><b>{clock(x.last.time)}</b><span className="muted small">{t('pgLatest')} · {day(x.last.date)}</span></span>
+            </div>
           </div>
-        )}
-      </div>
+        ))}
+        {once.map((x) => (
+          <div className="peak-row" key={x.pid + x.split}>
+            <div className="row between"><b>{L(PMAP[x.pid].name)} · {t('split_' + x.split)}</b><b className="num-font">{clock(x.last.time)}</b></div>
+          </div>
+        ))}
+        {once.length > 0 ? <p className="muted small">{t('pgOnce')}</p> : !peaks.again.length && <p className="muted small">{t('pgNoPeak')}</p>}
+      </section>
 
-      <div className="card stack">
-        <h2 className="h3">{t('badges')}</h2>
-        <div className="badges">{badges(p).map((b) => <div key={b.id} className={`badge ${b.got ? 'got' : ''}`}><span><Glyph id={b.icon} size={24} /></span>{L(b)}</div>)}</div>
-      </div>
+      <section className="card stack">
+        <div><h2>{t('weeklyMin')}</h2><p className="muted small">{t('pgWeek', { n: wk[7].minutes, g: goal })}</p></div>
+        <div className="wkbars" role="img" aria-label={t('pgWeek', { n: wk[7].minutes, g: goal })}>
+          <span className="wkgoal" style={{ bottom: `${(goal / wkMax) * 100}%` }}><span>{t('pgGoal', { n: goal })}</span></span>
+          {wk.map((w, n) => <div key={w.start} className={`${n === 7 ? 'now' : ''} ${w.minutes >= goal ? 'hit' : ''}`}><i style={{ height: `${(w.minutes / wkMax) * 100}%` }}>{w.minutes > 0 && <span className="num-font">{w.minutes}</span>}</i></div>)}
+        </div>
+        <div className="row between muted small"><span>{day(wk[0].start)}</span><span>{t('thisWeek')}</span></div>
+      </section>
 
-      <div className="card">
-        <h2 className="h3">{t('history')}</h2>
-        {p.history.length === 0 && <p className="muted small" style={{ marginTop: 8 }}>{t('noHistory')}</p>}
+      <section className="card stack">
+        <div><h2>{t('skills')}</h2><p className="muted small">{t('pgLaddersSub')}</p></div>
+        {Object.entries(TREES).filter(([id]) => !ladders[id].blocked).map(([id, tr]) => {
+          const l = ladders[id]
+          return (
+            <div className="gain" key={id}>
+              <MoveThumb id={l.ex} size={56} />
+              <div className="grow">
+                <div className="row between"><span className="small muted">{L(tr.name)}</span>{climbed[id] > 0 ? <span className="chip ok">{t(climbed[id] === 1 ? 'pgUp1' : 'pgUp', { n: climbed[id] })}</span> : <span className="small muted">{t('pgStep', { n: l.tier + 1, t: tr.steps.length })}</span>}</div>
+                <b>{L(EX[l.ex].name)}</b>
+                <div className="ladder">{tr.steps.map((s, k) => <i key={s} className={k <= l.tier ? 'on' : ''} />)}</div>
+              </div>
+            </div>
+          )
+        })}
+      </section>
+
+      <Fold title={t('history')} side={t('pgTotals', { n: st.workouts, m: st.minutes })}>
+        <h3 className="eyebrow">{t('last12')}</h3>
+        <div className="heat">{cells.map((d) => <i key={d} className={`${st.days.has(d) ? 'on' : ''} ${d > today ? 'future' : ''}`} />)}</div>
         <div className="list">
           {p.history.slice(-10).reverse().map((h) => {
             const src = JMAP[h.jid] || PMAP[h.pid]
             return (
               <div className="li" key={h.id}>
                 <span className="jbadge sm" style={src?.color ? { background: src.color + '1c', color: src.color } : null}><Glyph id={src?.icon || 'activity'} size={20} /></span>
-                <span className="grow"><b>{L(h.title)}</b><span className="muted small" style={{ display: 'block' }}>{h.date} · {h.pid ? clock(h.time ?? h.seconds) : `${h.minutes} ${t('min')}`} · {h.kcal} {t('kcal')}{h.pb ? ' · 🏆' : ''}</span></span>
-                <span className="chip gold">+{h.points}</span>
+                <span className="grow"><b>{L(h.title)}</b><span className="muted small" style={{ display: 'block' }}>{day(h.date)} · {h.pid ? clock(h.time ?? h.seconds) : `${h.minutes} ${t('min')}`} · {h.kcal} {t('kcal')}</span></span>
+                {h.pb && <Trophy size={18} color="var(--gold)" aria-label={t('newPb')} />}
               </div>
             )
           })}
         </div>
-      </div>
+      </Fold>
+      {weight}
+      <Fold title={t('badges')} side={t('pgBadges', { n: got.filter((b) => b.got).length, t: got.length })}>
+        <div className="badges">{got.map((b) => <div key={b.id} className={`badge ${b.got ? 'got' : ''}`}><span><Glyph id={b.icon} size={24} /></span>{L(b)}</div>)}</div>
+      </Fold>
     </div>
   )
 }

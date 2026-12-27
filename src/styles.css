@@ -386,3 +386,47 @@ div.field { display: flex; flex-direction: column; gap: 6px; font-weight: 650; f
 .week-date { width: 48px; flex: none; text-align: center; }
 .week-date b { font-size: 1.5rem; line-height: 1.15; font-weight: 800; font-variant-numeric: tabular-nums; }
 .week-date span { font-size: 0.82rem; font-weight: 600; color: var(--muted); }
+
+/* ================= Design batch A: progress ================= */
+.pg-hero { position: relative; display: flex; align-items: center; margin: 0 -16px; min-height: 210px; background: linear-gradient(to bottom, #1b1f42 0%, #181c38 45%, #12172f 82%, #0f0e1e 100%); overflow: hidden; }
+.pg-hero .movephoto { width: 54%; flex: none; margin-left: -4%; }
+.pg-hero-text { flex: 1; min-width: 0; padding: 18px 0 18px 16px; position: relative; z-index: 2; display: flex; flex-direction: column; gap: 6px; }
+.pg-hero-text .chip { align-self: flex-start; }
+.pg-hero-text p { color: #c3c8e6; }
+.pg-hero.won .pg-hero-text p { font-size: 1.05rem; font-weight: 700; }
+.pg-big { display: block; font-size: 4.4rem; line-height: 0.95; font-weight: 800; letter-spacing: -0.04em; color: var(--brand); font-variant-numeric: tabular-nums; }
+.pg-unit { display: block; font-weight: 650; font-size: 0.95rem; }
+.pg-empty { margin: 0 -16px; background: linear-gradient(to bottom, var(--bg), #1b1f42 12%, #0f0e1e 88%, var(--bg)); }
+.pg-empty .movephoto { max-width: 390px; margin: 0 auto; }
+.pg-empty p { padding: 0 24px 20px; text-align: center; font-size: 1.15rem; font-weight: 650; text-wrap: balance; }
+.gain { display: flex; align-items: center; gap: 12px; }
+.gain .row.between { align-items: baseline; }
+.gain .row > b { min-width: 0; }
+.gain-n { white-space: nowrap; color: var(--muted); }
+.gain-n b { color: var(--ink); }
+.gain-bar { height: 8px; border-radius: 4px; background: var(--ok); margin-top: 6px; overflow: hidden; }
+.gain-bar i { display: block; height: 100%; background: #59629a; border-right: 2px solid var(--card); }
+.peak-row { border-top: 1px solid var(--line); padding-top: 10px; }
+.peak-times { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 6px; }
+.peak-times b { display: block; font-size: 1.6rem; line-height: 1.2; font-weight: 800; }
+.wkbars { position: relative; display: flex; align-items: flex-end; gap: 8px; height: 150px; margin-top: 8px; border-bottom: 1px solid var(--line); }
+.wkbars > div { flex: 1; height: 100%; display: flex; align-items: flex-end; }
+.wkbars i { position: relative; display: block; width: 100%; border-radius: 6px 6px 0 0; background: #4a527f; font-style: normal; }
+.wkbars i span { position: absolute; left: 0; right: 0; bottom: 4px; text-align: center; font-size: 0.82rem; font-weight: 700; color: #fff; }
+.wkbars .hit i { background: var(--ok); }
+.wkbars .hit i span { color: #05150d; }
+.wkbars .now i { background: var(--brand); }
+.wkbars .now i span { color: var(--brand-ink); }
+.wkgoal { position: absolute; left: 0; right: 0; border-top: 2px dashed #8b93c4; z-index: 1; pointer-events: none; }
+.wkgoal span { position: absolute; left: 0; bottom: 4px; font-size: 0.82rem; font-weight: 700; color: #c3c8e6; }
+.fold { padding: 0; }
+.fold summary { display: flex; align-items: center; gap: 10px; min-height: 58px; padding: 8px 16px; cursor: pointer; list-style: none; }
+.fold summary::-webkit-details-marker { display: none; }
+.fold summary svg { flex: none; color: var(--muted); transition: transform 0.2s; }
+.fold[open] summary svg { transform: rotate(180deg); }
+.fold > .stack { padding: 0 16px 16px; }
+.fold summary:focus-visible { outline: 3px solid var(--ring); outline-offset: -3px; border-radius: var(--r-lg); }
+/* Carries the photo's own backdrop (the same measured colours as .photos) out to the left, level with
+   the photo, so no edge shows. */
+.pg-hero .movephoto::before, .week-first .movephoto::before { content: ''; position: absolute; top: 0; bottom: 0; right: calc(100% - 1px); width: 480px; background: linear-gradient(to bottom, rgb(27,31,66) 0%, rgb(26,30,61) 20%, rgb(24,28,56) 40%, rgb(22,26,52) 60%, rgb(18,23,49) 80%, rgb(19,21,45) 87.6%, rgb(22,26,54) 89.7%, rgb(19,24,50) 91.8%, rgb(15,19,38) 97%, rgb(15,14,30) 100%); }
+.pg-hero, .week-first { background: linear-gradient(to bottom, rgb(27,31,66) 50%, rgb(15,14,30) 50%); }
