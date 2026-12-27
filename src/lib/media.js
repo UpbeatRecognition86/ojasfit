@@ -42,7 +42,7 @@ function pickVoice(lang) {
   if (best) voiceCache[lang] = best
   return best
 }
-try { window.speechSynthesis?.addEventListener?.('voiceschanged', () => { voiceCache = {} }) } catch { /* ignore */ }
+try { window.speechSynthesis?.addEventListener?.('voiceschanged', () => { voiceCache = {} }); window.speechSynthesis?.getVoices() /* starts loading them */ } catch { /* ignore */ }
 
 // Whether this phone can speak the language: true, false, or a promise of it while the phone is
 // still loading its voices. Reading Hindi text with an English voice helps nobody.

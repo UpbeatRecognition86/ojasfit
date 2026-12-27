@@ -58,6 +58,15 @@ function DayPager({ days, head, render }) {
   const { t, lang } = useT()
   const ref = useRef(null)
   const [at, setAt] = useState(0)
+  const [high, setHigh] = useState(null)
+  // As tall as the day on show, so a short day leaves no hole above what follows.
+  useEffect(() => {
+    const page = ref.current?.children[at]?.firstElementChild
+    if (!page || !window.ResizeObserver) return
+    const ro = new ResizeObserver(() => setHigh(page.parentElement.scrollHeight))
+    for (const el of page.parentElement.children) ro.observe(el)
+    return () => ro.disconnect()
+  }, [at, days.length])
   const onScroll = () => { const el = ref.current; if (el) setAt(Math.round(el.scrollLeft / el.clientWidth)) }
   const go = (k) => ref.current?.scrollTo({ left: k * ref.current.clientWidth, behavior: 'smooth' })
   return (
@@ -74,7 +83,7 @@ function DayPager({ days, head, render }) {
         ))}
       </div>
       </div>
-      <div className="pager" ref={ref} onScroll={onScroll}>
+      <div className="pager" ref={ref} onScroll={onScroll} style={high ? { height: high } : null}>
         {days.map((d, k) => <div className="page" key={d.date} aria-hidden={k !== at}>{render(d, k)}</div>)}
       </div>
     </div>
@@ -642,7 +651,7 @@ export function Recap({ hid, nav }) {
   const run = weekRun(p, h.date)
   const small = [
     [clock(h.seconds ?? h.minutes * 60), t('duration')],
-    [h.reps || 0, t('totalReps')],
+    ...(unit === t('bigReps') ? [] : [[h.reps || 0, t('totalReps')]]),
     [`~${h.kcal}`, t('calories')],
   ]
   const share = async () => {
