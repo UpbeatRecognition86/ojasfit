@@ -12,13 +12,15 @@ export function coachMessage(p, ctx) {
   if (ctx.weekDone) return { key: 'c_weekDone', vars: { n: ctx.dpw } }
   const doneToday = st.days.has(today)
   if (doneToday && last.pb) return { key: 'c_pb', vars: { name } }
-  if (last.rpe && last.rpe <= 2) return { key: 'c_easy', vars: {} }
+  // Only promise what the next session really does.
+  if (ctx.comeback) return { key: 'c_longGap', vars: { name } }
+  if (last.fb?.pain) return { key: 'c_pain', vars: {} }
+  if (last.rpe && last.rpe <= 2 && last.fb?.change > 0) return { key: 'c_easy', vars: {} }
   if (last.rpe && last.rpe >= 4) return { key: 'c_hard', vars: {} }
   if (doneToday) return { key: st.streak >= 3 ? 'c_streak' : 'c_doneToday', vars: { n: st.streak } }
   let gap = 0
   let d = addDays(today, -1)
   while (!st.days.has(d) && gap < 30) { gap++; d = addDays(d, -1) }
-  if (gap >= 5) return { key: 'c_longGap', vars: { name } }
   if (gap >= 2) return { key: 'c_gap', vars: { n: gap } }
   if (st.streak >= 3) return { key: 'c_keepStreak', vars: { n: st.streak } }
   if (ctx.left === 1) return { key: 'c_lastOfWeek', vars: {} }

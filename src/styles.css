@@ -221,6 +221,10 @@ label.field { display: flex; flex-direction: column; gap: 6px; font-weight: 650;
 .hud { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 0.82rem; color: var(--muted); font-weight: 600; }
 .hud .clock { font-weight: 800; font-size: 1rem; color: var(--ink); font-variant-numeric: tabular-nums; display: inline-flex; align-items: center; gap: 5px; }
 .restnum { font-size: 6rem; font-weight: 900; line-height: 1; letter-spacing: -0.04em; font-variant-numeric: tabular-nums; }
+.did { display: grid; gap: 6px; justify-items: center; }
+.did .row { gap: 14px; }
+.did b { min-width: 5.5em; text-align: center; font-size: 1.15rem; font-variant-numeric: tabular-nums; }
+.did .iconbtn { width: 48px; height: 48px; }
 .nextcard { text-align: left; width: 100%; margin-top: 6px; }
 
 /* Bottom sheet */

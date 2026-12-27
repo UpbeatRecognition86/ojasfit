@@ -8,14 +8,15 @@ Live at **https://ojasfit.co.in**.
 ## What is in it
 
 - **Adaptive Coach** — after each session the athlete rates effort (1–5) and technique (1–3).
-  That sets the next session's volume and rest, and moves them up or down the skill ladders
+  That sets the next session's volume and rest, and the load on each skill ladder. A move that
+  hurt is left out for four weeks and its ladder waits
 - **Three journeys** (Bodyweight Shred, Desi Strength, Living Room Express), each periodised:
   calibration → base → intensity → deload → peak week, opening and closing with a benchmark test
 - **Full-length sessions** — the athlete picks 30, 45 or 60 minutes (suggested from their level).
   Each session runs warm-up, a Tatva drill or skill practice, the main workout, accessory blocks
   and cool-down. The main workout is intervals, for time, AMRAP, EMOM, or a Peak
 - **Tatva drills** — five named drills (Agni, Vayu, Prithvi, Jal, Akash), three levels each
-- **Skill ladders** for push, legs and core, six rungs each
+- **Skill ladders** — six (push, shoulders, legs, hips and back, core, engine), a goal per rung
 - **Peaks** — 15 signature for-time workouts in three types, each climbable in three splits
   (Base Camp, Ridge, Summit) with a personal best per split. Journeys schedule them by phase
 - **Adapt session** — quiet mode, small space, 20 or 15 minutes, sore body parts; saved for the day

@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowLeft, Pause, Play, SkipForward, SkipBack, X, Check, Clock, Flame, Timer, Volume2, VolumeX, Repeat, SlidersHorizontal, Maximize2, Zap } from 'lucide-react'
+import { ArrowLeft, Pause, Play, SkipForward, SkipBack, X, Check, Clock, Flame, Timer, Volume2, VolumeX, Repeat, SlidersHorizontal, Maximize2, Zap, Minus, Plus } from 'lucide-react'
 import { useStore, activeProfile, dayStr } from '../lib/store.jsx'
 import { useT } from '../lib/i18n.js'
 import { EX } from '../data/exercises.js'
-import { buildSession } from '../lib/plan.js'
+import { buildSession, tallySets } from '../lib/plan.js'
 import { DRILLS, SPLITS, splitRounds } from '../data/journeys.js'
 import { beep, sayClips, stopSpeaking, keepAwake, buzz, hasVideo, demoCount } from '../lib/media.js'
 import Figure from '../components/Figure.jsx'
@@ -109,7 +109,7 @@ export function coreSummary(session, t, L) {
   if (session.format === 'amrap') return t('sum_amrap', { m: Math.round(session.cap / 60), x: names })
   if (session.format === 'emom') return t('sum_emom', { m: Math.round(session.cap / 60), x: names })
   if (session.format === 'fortime') return t('sum_fortime', { n: core[0]?.rounds || session.rounds, x: names })
-  return t('sum_intervals', { n: session.rounds, x: names })
+  return t(session.format === 'strength' ? 'sum_strength' : 'sum_intervals', { n: session.rounds, x: names, r: session.rest })
 }
 // A drill repeats its moves; show each move once, with its range of reps when it is a ladder.
 function drillRows(steps) {
@@ -154,7 +154,7 @@ export default function Session({ tpl, index, split: split0, onBack, onFinish })
   const sections = [['warm', first(by('warm'))], ['skill', by('skill').slice(0, 1)], ['drill', by('drill')], ['core', first(by('core', 1))], ...blocks.map((b) => ['acc' + b, first(by('core', b))]), ['cool', first(by('cool'))]].filter(([, l]) => l.length)
   const roundsOf = (list) => list[0]?.rounds || 1
   const n = adaptCount(adapt)
-  const coreLabel = session.format === 'intervals' || session.format === 'fortime' ? (roundsOf(by('core', 1)) === 1 ? t('round1') : t('roundsN', { n: roundsOf(by('core', 1)) })) : `${Math.round(session.cap / 60)} ${t('min')}`
+  const coreLabel = ['strength', 'intervals', 'fortime'].includes(session.format) ? (roundsOf(by('core', 1)) === 1 ? t('round1') : t('roundsN', { n: roundsOf(by('core', 1)) })) : `${Math.round(session.cap / 60)} ${t('min')}`
   const drillDef = session.drill ? DRILLS[session.drill.id] : null
   return (
     <div className="screen plain">
@@ -172,6 +172,7 @@ export default function Session({ tpl, index, split: split0, onBack, onFinish })
         <div><b>{new Set(session.steps.map((s) => s.ex)).size}</b><span>{t('movesWord')}</span></div>
       </div>
       {session.benchmark && <p className="note warn">{t('benchNote')}</p>}
+      {session.light && <p className="note">{t('light_' + session.light)}</p>}
       {!tpl.pool && (
         <div className="stack" style={{ gap: 6 }}>
           <div className="seg">{SPLITS.map((sp) => <button key={sp} className={split === sp ? 'on' : ''} onClick={() => setSplit(sp)}>{t('split_' + sp)} · {splitRounds(tpl, sp)}</button>)}</div>
@@ -233,9 +234,9 @@ function Player({ session, onExit, onFinish }) {
   const [flash, setFlash] = useState('')
   const elapsed = useRef(0)
   const coreTime = useRef(0) // seconds spent in the core block: what a for-time result measures
-  const reps = useRef(0)
-  // Largest amount completed in one set of each main move (not warm-up or cool-down): feeds the ladders.
-  const done = useRef({})
+  // Every set done, keyed by where it came in the workout so going back never counts one twice.
+  const sets = useRef(new Map())
+  const [did, setDid] = useState(null) // reps of the set just finished, corrected on the rest screen
   const finished = useRef(false)
   const live = useRef({})
   const step = steps[i]
@@ -264,15 +265,25 @@ function Player({ session, onExit, onFinish }) {
     finished.current = true
     stopSpeaking(); say(['done'], '')
     if (sound) buzz([80, 60, 160])
-    onFinish({ seconds: elapsed.current, coreSeconds: coreTime.current, session, reps: reps.current, loops, done: done.current })
+    onFinish({ seconds: elapsed.current, coreSeconds: coreTime.current, session, loops, ...tallySets(sets.current.values()) })
+  }
+  // A finished set counts as done as prescribed; the rest screen lets the athlete correct the number.
+  const setKey = `${i}-${loops}`
+  const logSet = (n) => {
+    if (step.type === 'emom' && !step.reps) return
+    sets.current.set(setKey, { ex: step.ex, n: n ?? (step.type === 'emom' ? step.reps : step.amount), main: !['warm', 'cool'].includes(step.section), time: step.type === 'time', emom: step.type === 'emom' })
+  }
+  const correct = (d) => {
+    const n = Math.min(step.amount + 40, Math.max(0, did + d))
+    setDid(n); logSet(n)
+    if (left < 6) count(6) // time to finish correcting
   }
   // completed=false when the athlete skipped the move
   const advance = (completed = true) => {
     if (phase === 'ready') return startWork(i)
     if (phase === 'rest') return startWork(i + 1)
-    if (completed && step.type === 'reps') reps.current += step.amount
-    if (completed && (step.type === 'reps' || step.type === 'time') && !['warm', 'cool'].includes(step.section)) done.current[step.ex] = Math.max(done.current[step.ex] || 0, step.amount)
-    if (completed && step.type === 'emom' && step.reps && !emomDone) reps.current += step.reps
+    if (completed || (step.type === 'emom' && emomDone)) logSet(); else sets.current.delete(setKey)
+    setDid(completed && step.type === 'reps' ? step.amount : null)
     if (step.loop && !steps[i + 1]?.loop && capLeft > 0) { setLoops((x) => x + 1); return startWork(steps.findIndex((s) => s.loop)) }
     if (i >= steps.length - 1) return finish()
     if (step.rest > 0) {
@@ -284,7 +295,7 @@ function Player({ session, onExit, onFinish }) {
     startWork(i + 1)
   }
   const prev = () => { if (i > 0 || phase !== 'ready') startWork(Math.max(0, phase === 'work' ? i - 1 : i)) }
-  const emomTap = () => { if (!emomDone) { setEmomDone(true); if (step.reps) reps.current += step.reps; if (sound) buzz(40) } }
+  const emomTap = () => { if (!emomDone) { setEmomDone(true); if (sound) buzz(40) } }
 
   useEffect(() => {
     let lock
@@ -375,6 +386,16 @@ function Player({ session, onExit, onFinish }) {
           <div className="stage" key={`${phase}-${i}`}>
             <h2 className="eyebrow">{phase === 'ready' ? t('getReady') : t('rest')}</h2>
             <div className="restnum" style={phase === 'rest' ? { color: 'var(--brand)' } : null}>{Math.max(0, left)}</div>
+            {phase === 'rest' && did != null && (
+              <div className="did" role="group" aria-label={t('didTitle', { x: L(ex.name) })}>
+                <span className="muted small">{t('didTitle', { x: L(ex.name) })}</span>
+                <div className="row">
+                  <button className="iconbtn" onClick={() => correct(-1)} aria-label={t('didLess')}><Minus size={20} /></button>
+                  <b aria-live="polite">{t('didN', { n: did })}</b>
+                  <button className="iconbtn" onClick={() => correct(1)} aria-label={t('didMore')}><Plus size={20} /></button>
+                </div>
+              </div>
+            )}
             {upcoming && (
               <div className="card row nextcard">
                 <div className="figbox" style={{ width: 84, height: 84, position: 'relative' }}><Demo ex={EX[upcoming.ex]} size={84} /></div>

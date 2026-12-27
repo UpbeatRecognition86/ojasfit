@@ -1,7 +1,8 @@
 import { createContext, useContext, useEffect, useState, useCallback } from 'react'
 import { APP, PLANS, FREE_PROFILES, PAYMENTS } from '../config.js'
-import { JMAP, PMAP, recommend, defaultLength } from '../data/journeys.js'
+import { defaultLength } from '../data/journeys.js'
 import { START_TIERS } from '../data/exercises.js'
+import { migrate } from './migrate.js'
 
 // While the app is free, everyone gets full access and no paywall is shown anywhere.
 export const FREE_LAUNCH = PAYMENTS.mode === 'free'
@@ -14,35 +15,6 @@ function load() {
     if (raw) return migrate({ ...blank(), ...JSON.parse(raw) })
   } catch { /* storage unavailable or corrupt: start fresh */ }
   return blank()
-}
-
-// Bring data saved by earlier versions up to the current shape.
-const OLD_LIMITS = { knee: 'knees', shoulder: 'shoulders', back: 'back', knees: 'knees', shoulders: 'shoulders', wrists: 'wrists' }
-export function migrate(s) {
-  for (const p of s.profiles || []) {
-    if ((p.limits || []).includes('impact')) p.quiet = true
-    p.limits = [...new Set((p.limits || []).map((l) => OLD_LIMITS[l]).filter(Boolean))]
-    if (!['lose', 'strong', 'active'].includes(p.goal)) p.goal = 'active'
-    // Ladders v2 (six ladders, reordered legs and core): keep each person on the same move.
-    if ((p.ladders || 1) < 2 && p.tiers) {
-      const oldCore = ['crunch', 'leg_raise', 'plank', 'jackknife', 'hollow_hold', 'v_up']
-      const newCore = ['crunch', 'plank', 'leg_raise', 'hollow_hold', 'jackknife', 'v_up']
-      if (p.tiers.core != null) p.tiers.core = newCore.indexOf(oldCore[p.tiers.core] ?? 'crunch')
-      p.mastery = {}
-    }
-    p.ladders = 2
-    p.tiers = { ...START_TIERS[p.level || 'beginner'], ...(p.tiers || {}) }
-    p.volume = p.volume || p.difficulty || 1
-    p.rest = p.rest || 45
-    p.streaks = p.streaks || {}
-    p.pbs = Object.fromEntries(Object.entries(p.pbs || {}).map(([k, v]) => [PMAP[k] ? `${k}:summit` : k, v]))
-    p.length = p.length || defaultLength(p.level)
-    p.completed = p.completed || []
-    p.progress = p.progress || {}
-    if (!JMAP[p.journeyId]) p.journeyId = recommend(p)
-  }
-  s.v = 2
-  return s
 }
 
 const Ctx = createContext(null)
@@ -140,7 +112,7 @@ export function newProfile(data) {
     id: Math.random().toString(36).slice(2, 10),
     name: '', goal: 'active', level: 'beginner', limits: [], quiet: false, kg: null, cm: null, days: 3,
     journeyId: null, progress: {}, completed: [], history: [], weights: [], pbs: {}, points: 0,
-    volume: 1, rest: 45, streaks: {}, mastery: {}, best: {}, ladders: 2, adapt: null,
+    volume: 1, rest: 75, streaks: {}, mastery: {}, best: {}, loads: {}, moved: {}, swaps: {}, avoids: {}, frozen: {}, ladders: 3, adapt: null,
     ...data,
   }
   p.tiers = { ...START_TIERS[p.level], ...(data.tiers || {}) }

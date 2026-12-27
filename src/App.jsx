@@ -65,7 +65,7 @@ export default function App() {
       const pb = !!pid && (!p.pbs[key] || time < p.pbs[key])
       if (pb) p.pbs[key] = time
       const points = minutes * 10 + (first ? 20 + Math.min(st.streak, 7) * 5 : 0) + (pb ? 50 : 0)
-      const entry = { id: hid, date: dayStr(), title: session.title, jid: isJourney ? tpl.id : null, idx: isJourney ? index : null, pid, split: pid ? session.split : null, format: session.format, minutes, seconds, time, kcal, points, pb, reps, trees: session.trees, moves: mainMoves(session), done: done || {} }
+      const entry = { id: hid, date: dayStr(), title: session.title, jid: isJourney ? tpl.id : null, idx: isJourney ? index : null, pid, split: pid ? session.split : null, format: session.format, minutes, seconds, time, kcal, points, pb, reps, trees: session.trees, plan: session.plan, light: session.light, quiet: session.quiet, moves: mainMoves(session), done: done || {} }
       if (session.format === 'amrap') entry.loops = loops
       p.history.push(entry)
       p.points += points

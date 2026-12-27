@@ -28,7 +28,7 @@ After every session you rate how hard it was and how clean your form was. The Co
 THREE FOCUSED JOURNEYS
 • Bodyweight Shred: 8 weeks of high-energy intervals to burn fat
 • Desi Strength: 8 weeks of calisthenics, dand and baithak to build muscle
-• Living Room Express: 6 weeks of quiet 20-minute sessions for beginners and desk workers
+• Living Room Express: 6 weeks of quiet, low-impact sessions for beginners and desk workers
 Every journey moves through training phases: calibration, base, intensity, deload and a final peak week. It opens and closes with the same benchmark test, so you can see exactly how much fitter you got.
 
 FOUR WAYS TO TRAIN
