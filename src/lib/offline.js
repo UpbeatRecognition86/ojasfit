@@ -1,0 +1,48 @@
+// Working without a connection: the service worker (public/sw.js) stores the app itself;
+// this stores the exercise photos on the phone.
+import demoFrames from '../data/demos.json'
+
+const CACHE = 'ojasfit-files' // the same name as in public/sw.js
+const asked = new Set()
+
+// Stores the photos of these exercises (all of them by default) that are not on the phone yet.
+// Safe to call often and without waiting for it.
+export async function keepPhotos(ids = Object.keys(demoFrames)) {
+  if (!import.meta.env.PROD || !('caches' in window)) return
+  try {
+    const cache = await caches.open(CACHE)
+    const have = new Set((await cache.keys()).map((r) => r.url))
+    const urls = [...new Set(ids)].filter((id) => demoFrames[id])
+      .flatMap((id) => ['t', ...Array(demoFrames[id]).keys()].map((n) => new URL(`./demo/${id}-${n}.webp`, location.href).href))
+      .filter((u) => !have.has(u) && !asked.has(u))
+    const next = async () => {
+      for (let u; (u = urls.shift()); ) {
+        asked.add(u)
+        // No connection: stop here and try again another time.
+        try { await cache.add(u) } catch { asked.delete(u); return }
+      }
+    }
+    await Promise.all([next(), next(), next(), next()])
+  } catch { /* storage blocked or full */ }
+}
+
+export function startOffline() {
+  if (!import.meta.env.PROD || !('serviceWorker' in navigator)) return
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').then((reg) => {
+      // The page comes from the phone, so look for a new release behind it: soon after opening, and
+      // when someone comes back to an app left open for hours.
+      let last = 0
+      const look = () => {
+        if (document.visibilityState !== 'visible' || Date.now() - last < 6 * 36e5) return
+        last = Date.now()
+        reg.update().catch(() => {})
+      }
+      setTimeout(look, 3000)
+      document.addEventListener('visibilitychange', look)
+    }).catch(() => {})
+    // Photos wait until the app is up and idle, and are not fetched ahead when the phone saves data.
+    if (navigator.connection?.saveData) return
+    setTimeout(() => (window.requestIdleCallback || setTimeout)(() => keepPhotos()), 4000)
+  })
+}
