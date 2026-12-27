@@ -51,7 +51,7 @@ export function rescaleProgress(progress, from, to) {
 const daysOf = (p) => Math.min(6, Math.max(2, p.days || 3))
 
 function mergeEntry(a, b) {
-  if (!a || !b) return a || b
+  if (!a || !b || JSON.stringify(a) === JSON.stringify(b)) return a || b
   const x = text(a), y = text(b)
   if (x === y) return a
   // The rated copy leads, then the one with more detail.
