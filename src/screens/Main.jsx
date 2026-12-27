@@ -495,7 +495,7 @@ function headline(h, p, t, L) {
   if (h.reps > 0) return { big: String(h.reps), unit: t('bigReps'), label: w, sub, kind }
   return { big: String(h.minutes), unit: t('bigMin'), label: w, sub, kind }
 }
-const leadOf = (h) => h.moves?.find((m) => demoCount(m.ex) > 0)?.ex || 'squat'
+const leadOf = (h) => { const list = (h.moves || []).filter((m) => demoCount(m.ex) > 0); return (list.find((m) => h.trees?.includes(m.tree)) || list[0])?.ex || 'squat' }
 
 export function Finish({ hid, nav }) {
   const { state } = useStore()
