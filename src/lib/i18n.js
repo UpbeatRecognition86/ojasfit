@@ -563,7 +563,8 @@ Object.assign(S, {
   skipRest: ['Skip rest', 'आराम छोड़ें'],
   pause: ['Pause', 'रोकें'],
   leaveTitle: ['Take a break?', 'थोड़ा रुकना है?'],
-  leaveSub: ['The clock is stopped. If you leave, your place is kept until midnight and you can carry on from the Coach tab.', 'घड़ी रुकी हुई है। जाने पर आपकी जगह आधी रात तक सुरक्षित रहेगी, कोच टैब से वहीं से शुरू कर सकते हैं।'],
+  leaveSub: ['The clock is stopped while this is open. If you leave, your place is kept until midnight and you can carry on from the Coach tab.', 'जब तक यह खुला है, घड़ी रुकी है। जाने पर आपकी जगह आधी रात तक सुरक्षित रहेगी, कोच टैब से वहीं से शुरू कर सकते हैं।'],
+  leavePeak: ['A Peak clock keeps running after you leave, and after 10 minutes away no time is recorded.', 'जाने के बाद चोटी की घड़ी चलती रहती है, और 10 मिनट से ज़्यादा दूर रहने पर समय दर्ज नहीं होता।'],
   leaveIt: ['Leave for now', 'अभी के लिए जाएँ'],
   roundOf: ['Round {n} of {t}', 'राउंड {n} / {t}'],
   roundsSoFar: ['Rounds done: {n}', 'पूरे राउंड: {n}'],
@@ -606,7 +607,7 @@ Object.assign(S, {
   removeYes: ['Remove', 'हटाएँ'],
   // home
   hello: ['Namaste, {name}', 'नमस्ते, {name}'],
-  weekLine: ['{n} of {g} workouts this week', 'इस हफ़्ते {g} में से {n} कसरत'],
+  weekLine: ['{n} of {g} this week', 'इस हफ़्ते {g} में से {n}'],
   weeksRow: ['{n} weeks in a row', 'लगातार {n} हफ़्ते'],
   weekRow1: ['Goal met', 'लक्ष्य पूरा'],
   c_weekRun: ['Weekly goal met {n} weeks in a row. That is how it sticks.', 'लगातार {n} हफ़्ते लक्ष्य पूरा। आदत ऐसे ही बनती है।'],

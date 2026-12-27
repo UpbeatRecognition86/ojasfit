@@ -26,7 +26,8 @@ export function coachMessage(p, ctx) {
   let gap = 0
   let d = addDays(today, -1)
   while (!st.days.has(d) && gap < 30) { gap++; d = addDays(d, -1) }
-  if (gap >= 2) return { key: 'c_gap', vars: { n: gap } }
+  // Longer than the plan's own rest days, not a reminder about them.
+  if (gap >= (p.days >= 5 ? 2 : p.days >= 3 ? 3 : 4)) return { key: 'c_gap', vars: { n: gap } }
   if (run >= 2 && toGo > 0) return { key: 'c_keepWeeks', vars: { n: run, left: toGo } }
   if (ctx.left === 1) return { key: 'c_lastOfWeek', vars: {} }
   return { key: 'c_ready', vars: { n: ctx.left } }

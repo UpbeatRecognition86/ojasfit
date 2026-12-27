@@ -508,7 +508,7 @@ function Player({ live, onExit, onFinish }) {
         <button className={`pl-icon ${voice ? '' : 'off'}`} onClick={() => { if (voice) stopSpeaking(); update((s) => { s.settings.voice = !voice }) }} aria-label={voiceLabel} aria-pressed={voice}>
           {!voice ? <VolumeX size={24} /> : able ? <Volume2 size={24} /> : <Bell size={24} />}
         </button>
-        {tellVoice && <p className="pl-tell" role="status">{t('noVoice')}</p>}
+        {tellVoice && phase === 'ready' && <p className="pl-tell" role="status">{t('noVoice')}</p>}
       </div>
     </>
   )
@@ -581,7 +581,7 @@ function Player({ live, onExit, onFinish }) {
       {asking && (
         <Sheet onClose={() => setAsking(false)}>
           <h2>{t('leaveTitle')}</h2>
-          <p className="muted">{t('leaveSub')}</p>
+          <p className="muted">{t('leaveSub')}{step.timed ? ` ${t('leavePeak')}` : ''}</p>
           <button className="btn lg" onClick={() => setAsking(false)}>{t('keepGoing')}</button>
           <button className="btn ghost" onClick={() => { saver.current(); stopSpeaking(); onExit() }}>{t('leaveIt')}</button>
         </Sheet>
