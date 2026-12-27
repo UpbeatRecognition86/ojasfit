@@ -6,12 +6,23 @@ measurable ones on every build; a change that breaks one cannot be published.
 These were written without a certified coach. Treat them as a starting point and have a
 qualified trainer review them, and the programs, before public launch.
 
+Rules marked **(judgement)** are the coach's judgement, not published limits. The rest follow common
+strength and conditioning practice.
+
 ## Session structure
 
-1. Every full session has, in order: warm-up, a Tatva drill or skill practice, the main
-   workout, at least one accessory block when time allows, and a cool-down.
-2. Warm-up is at least 3 moves; cool-down at least 3 (2 when the athlete shortens the day).
-3. The main workout has at least 3 different moves.
+1. Every full session has, in order: warm-up, a Tatva drill or skill practice, the main workout,
+   accessory pairs when time allows, and a cool-down.
+2. The warm-up runs 5 to 6 minutes for 45 and 60 minute sessions, 3 to 4 for 30, about 2 on 15 and 20
+   minute days. It always includes an easy squat, hinge and push-up, unless a sore part rules one out.
+3. The cool-down has at least 3 moves (2 when the athlete shortens the day).
+4. The main workout has at least 3 different moves (an EMOM has 2).
+5. Hard sets are decided first, then fitted to the time. More or less volume changes the reps, never
+   adds sets. Spare time goes to rest and mobility.
+6. Strength sets come in pairs that work different muscles, with 60 to 90 seconds of rest after each
+   pair. Circuits rest 60 to 90 seconds after each round.
+7. Hard sets per movement pattern (squat, hinge, push, core) in one session, drills and practice
+   included: at most 8 beginner, 10 intermediate, 12 advanced **(judgement)**. AMRAP rounds are estimated.
 
 ## Session length
 
@@ -22,29 +33,54 @@ qualified trainer review them, and the programs, before public launch.
 | 60 min | 39–65 min, and at least half of sessions 50 min or more |
 
 Shortened days: 15-minute express runs 13–17 min; 20-minute runs at most 26 min.
+Deload and comeback sessions may be shorter than the range.
 Suggested length at onboarding: beginner 30, some experience 45, regular 60.
 
 ## Safety
 
 1. Quiet mode: no jumping or impact moves anywhere in the session.
 2. Small space: no move that needs more room than a mat.
-3. Sore or limited body part: no move that loads that part.
+3. Sore or limited body part: no move that loads that part. Kneeling counts as loading the knees.
 4. No single set asks for more than 60 reps or a hold longer than 90 seconds.
-5. A journey's first and last session is the same benchmark, so progress is measurable.
+5. A journey's first and last session is the same benchmark, so progress is measurable. It does not
+   set the athlete's level, and the app must not say it does.
+6. Pain never progresses. A move marked "Hurt" is out for four weeks, with every move that loads the
+   part that hurt, on top of the permanent limits. Its ladder is frozen for as long. After any session
+   with pain, no ladder and no volume goes up. The app says to stop and see a doctor if pain is sharp
+   or lasts. People can lift a hold early from their Profile.
+7. Burpees plus jump squats per session: at most 20 beginner, 60 intermediate, 100 advanced
+   **(judgement)**, counting drills, Peaks inside journeys and accessory pairs. None in an AMRAP.
+8. No Agni on leg, Peak or burpee days. Agni level 1 has no jumps.
+9. Beginners get burpees, jump squats and Desi Dand only once their ladders reach them (engine rung 6,
+   legs rung 4, shoulders rung 4). Shred is low impact for beginners for the first four weeks.
 
 ## Progression
 
-1. Volume changes by at most 30% from one session to the next, and stays within 0.5–2.0×.
-2. There are six skill ladders (push, shoulders, legs, hips & back, core, engine). Every rung
-   has a goal: a clean amount per set above the move's starting amount. A ladder moves up
-   after two workouts rated strict form and effort 3/5 or less in which its current move
-   reached the goal in a set. Sets below the goal or with slipping form never count.
-   Broken form, an exhausting (5/5) session, or marking the move "too hard" moves the athlete
-   down one rung.
-3. Each journey has a deload week before its final week.
+1. There are six skill ladders. Every rung has a goal and its own load, the share of the goal asked for
+   in a set. A new rung starts at 65%.
+2. A clean exposure (strict form, effort 3/5 or less, at least the reps asked) adds 6 points, or 12 when
+   it felt light. A ladder earns credit at most every second day **(judgement)**. One hard session holds
+   the load, a second in a row lowers it by 10, a very hard one (5/5, or broken form) by 15.
+3. A ladder moves up after two clean workouts at its goal, at most once in 14 days, and at most two
+   ladders move up after one workout **(judgement)**. Reps done in a fixed recipe, such as a Peak, count
+   as a clean exposure but not as the goal unless the ladder itself had asked for it.
+4. Marking the current move "too hard", or a load that would fall below 50%, moves the ladder down.
+5. After a rep-counted set the athlete can correct the number. The corrected number is what counts.
+6. Every ladder a journey lists can reach its goal in that journey, for every level, at three or more
+   days a week. Ladders it does not list are labelled as not trained in it.
+7. Other moves share one volume: it changes by at most 30% a session and stays within 0.5–2.0×.
+8. Moves that alternate sides always get an even number.
+9. Each journey has a deload week before its final week: about 40% fewer hard sets, similar reps,
+   shorter sessions, and no ladder moves up.
+10. The first session after 10 or more days away is lighter: the same cut in sets, and 15% fewer reps.
+
+## Honest words
+
+No claim about posture, and none of complete or balanced muscle building. The journey page says that
+without equipment there is no pulling work.
 
 ## Signature content
 
-1. A Peak's recipe never changes. Splits (Base Camp, Ridge, Summit) only change the number
+1. A Peak's recipe never changes, except to leave out a sore, painful or unsuitable move. Splits (Base Camp, Ridge, Summit) only change the number
    of rounds, and each split keeps its own personal best.
 2. Only the Peak itself is timed, not the warm-up, drill, accessory work or cool-down.

@@ -13,6 +13,9 @@ import { weeklyMinutes } from '../lib/coach.js'
 import { PEAKS, SPLITS, LENGTHS, pbKey } from '../data/journeys.js'
 
 import { clock } from './Session.jsx'
+import { shortDate } from './Main.jsx'
+import { holds, clearHold } from '../lib/plan.js'
+import { EX } from '../data/exercises.js'
 
 function bmiInfo(kg, cm) {
   if (!kg || !cm) return null
@@ -188,6 +191,28 @@ function EditSheet({ onClose }) {
   )
 }
 
+// Moves and body parts the coach is leaving out after pain or a move that was too hard.
+function HoldsCard() {
+  const { state, update } = useStore()
+  const { t, L, lang } = useT()
+  const list = holds(activeProfile(state))
+  if (!list.length) return null
+  return (
+    <div className="card stack">
+      <h2 className="h3">{t('holdsTitle')}</h2>
+      <p className="muted small">{t('holdsSub')}</p>
+      <div className="list">
+        {list.map((x) => (
+          <div className="li" key={x.ex || x.part}>
+            <span className="grow"><b>{x.ex ? L(EX[x.ex]?.name) : t('holdPart', { p: t('part_' + x.part) })}</b><span className="muted small" style={{ display: 'block' }}>{t('holdUntil', { d: shortDate(x.until, lang) })}</span></span>
+            <button className="btn sm ghost" onClick={() => update((s) => clearHold(activeProfile(s), x))}>{t('holdClear')}</button>
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
 function AccountCard() {
   const { t } = useT()
   const acct = useAccount()
@@ -265,6 +290,7 @@ export function Profile({ nav }) {
     <div className="screen">
       <h1>{t('tab_profile')}</h1>
       <AccountCard />
+      <HoldsCard />
 
       <div className="card">
         <h2 className="h3">{t('family')}</h2>

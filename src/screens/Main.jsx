@@ -21,6 +21,7 @@ function PhaseBar({ j, week }) {
 const LOCALE = { en: 'en-IN', hi: 'hi-IN' }
 const asDate = (str) => { const [y, m, d] = str.split('-').map(Number); return new Date(y, m - 1, d) }
 const weekday = (str, lang, style = 'long') => new Intl.DateTimeFormat(LOCALE[lang] || 'en-IN', { weekday: style }).format(asDate(str))
+export const shortDate = (str, lang) => new Intl.DateTimeFormat(LOCALE[lang] || 'en-IN', { day: 'numeric', month: 'short' }).format(asDate(str))
 const dowOf = (str) => (asDate(str).getDay() + 6) % 7
 
 // The next seven days: today (its summary once trained), then each day's planned session or rest.
@@ -92,10 +93,10 @@ export function Home({ nav }) {
   const pct = Math.round((idx / total) * 100)
   const lastH = p.history[p.history.length - 1]
   const weekDone = !!(!finished && idx > 0 && idx % dpw === 0 && lastH?.weekDone && lastH.date >= ws)
-  const msg = coachMessage(p, { finished, weekDone, dpw, left: dpw - (idx % dpw) })
+  const msg = coachMessage(p, { finished, weekDone, dpw, left: dpw - (idx % dpw), comeback: session?.light === 'comeback' })
   const n = adaptCount(adapt)
   const days = planWeek(p, j, idx, total, today)
-  const sessionsByIdx = useMemo(() => Object.fromEntries(days.filter((d) => d.kind === 'session').map((d, k) => [d.idx, k === 0 && d.date === today ? session : buildSession(j, d.idx, p, d.date === today ? adapt : {})])), [p, j, idx, adapt, session, today]) // eslint-disable-line react-hooks/exhaustive-deps
+  const sessionsByIdx = useMemo(() => Object.fromEntries(days.filter((d) => d.kind === 'session').map((d, k) => [d.idx, k === 0 && d.date === today ? session : buildSession(j, d.idx, p, d.date === today ? adapt : {}, { date: d.date })])), [p, j, idx, adapt, session, today]) // eslint-disable-line react-hooks/exhaustive-deps
   const lastFb = !!(lastH?.fb && lastH.jid === j.id)
 
   return (
@@ -180,6 +181,7 @@ export function Home({ nav }) {
               <span><Flame size={14} /> ~{ses.kcal} {t('kcal')}</span>
               <span><Dumbbell size={14} /> {t('noEquip')}</span>
             </div>
+            {ses.light && <div className="note small">{t('light_' + ses.light)}</div>}
             {isNext && lastFb && <div className="note ok small">{t('adjustedNote')}</div>}
             <ul className="summary">{sessionSummary(ses, t, L).map((line) => <li key={line}>{line}</li>)}</ul>
             <MoveStrip moves={mainMoves(ses)} />
@@ -262,6 +264,8 @@ export function JourneyDetail({ jid, nav }) {
         <h2>{L(j.name)}</h2>
         <div className="meta"><span>{t('weeksN', { n: j.weeks })}</span><span>{t('perWeekN', { n: dpw })}</span><span>{t('sessionsDone', { n: done, t: total })}</span></div>
         <p className="muted">{L(j.about)}</p>
+        <p className="small">{t('trains', { x: j.ladders.map((tr) => L(TREES[tr].name)).join(', ') })}</p>
+        <p className="note small">{t('noPull')}</p>
         <PhaseBar j={j} week={done >= total ? j.weeks : curWeek} />
         {isCurrent
           ? <div className="small accent"><Check size={15} style={{ verticalAlign: '-2px' }} /> {t('currentJourney')}</div>
@@ -304,9 +308,10 @@ const AREAS = ['cardio', 'legs', 'push', 'core', 'back', 'mobility']
 
 export function Explore({ nav }) {
   const { state } = useStore()
-  const { t, L } = useT()
+  const { t, L, lang } = useT()
   const p = activeProfile(state)
-  const ladders = ladderStatus(p)
+  const j = JMAP[p.journeyId] || JOURNEYS[0]
+  const ladders = ladderStatus(p, j)
   const [q, setQ] = useState('')
   const [area, setArea] = useState('all')
   const [open, setOpen] = useState(null)
@@ -332,7 +337,10 @@ export function Explore({ nav }) {
               <span className="chip blue">{st.tier + 1} / {tr.steps.length}</span>
             </button>
             <div className="ladder">{tr.steps.map((s, k) => <i key={s} className={k <= st.tier ? 'on' : ''} />)}</div>
-            {st.next ? (
+            {st.blocked ? <p className="note small">{t('ladderBlocked')}</p>
+              : st.frozen ? <p className="note warn small">{t('ladderFrozen', { d: shortDate(st.frozen, lang) })}</p>
+              : !st.trained && <p className="note small">{t('ladderUntrained', { j: L(j.name) })}</p>}
+            {st.blocked ? null : st.next ? (
               <div className="ladder-goal">
                 <div className="row between small"><span>{t('ladderGoal', { x: unit(st.ex, st.goal) })}</span><b>{st.best ? t('ladderBest', { x: unit(st.ex, st.best) }) : t('ladderNoBest')}</b></div>
                 <div className="meter"><i style={{ width: `${Math.min(100, Math.round((st.best / st.goal) * 100))}%` }} /></div>
@@ -341,7 +349,7 @@ export function Explore({ nav }) {
                   <span className="muted">{t('ladderNext', { x: L(EX[st.next].name) })}</span>
                 </div>
               </div>
-            ) : <p className="note ok small">{t('ladderTop')}</p>}
+            ) : <p className="note ok small">{t(st.top ? 'ladderTop' : 'ladderTopNow')}</p>}
             {tree === id && (
               <div style={{ marginTop: 6 }}>
                 {tr.steps.map((s, k) => (
@@ -424,17 +432,20 @@ export function Calibrate({ hid, nav }) {
   const [rpe, setRpe] = useState(3)
   const [tech, setTech] = useState(1)
   const [flags, setFlags] = useState({})
+  const [parts, setParts] = useState({}) // where each painful move hurt
   if (!h) return null
   const moves = (h.moves || []).slice(0, 10)
+  const hurt = moves.filter((m) => flags[m.ex] === 'pain')
+  const missing = hurt.some((m) => !parts[m.ex])
   const save = () => {
     update((s) => {
       const pp = activeProfile(s)
       const hh = pp.history.find((x) => x.id === hid)
       if (!hh || hh.rpe) return
       hh.rpe = rpe; hh.tech = tech
-      const flagged = moves.filter((m) => flags[m.ex]).map((m) => ({ ...m, how: flags[m.ex] }))
-      hh.flags = flagged.map((m) => ({ ex: m.ex, how: m.how }))
-      hh.fb = applyFeedback(pp, { trees: hh.trees || [] }, rpe, tech, flagged, hh.done || {})
+      const flagged = moves.filter((m) => flags[m.ex]).map((m) => ({ ...m, how: flags[m.ex], ...(flags[m.ex] === 'pain' ? { part: parts[m.ex] } : {}) }))
+      hh.flags = flagged.map(({ ex, how, part }) => ({ ex, how, ...(part ? { part } : {}) }))
+      hh.fb = applyFeedback(pp, { trees: hh.trees || [], plan: hh.plan, light: hh.light, quiet: hh.quiet }, rpe, tech, flagged, hh.done || {}, hh.date)
     })
     nav.swap('recap', { hid })
   }
@@ -459,7 +470,8 @@ export function Calibrate({ hid, nav }) {
           <div><h2 className="h3">{t('movesQ')}</h2><p className="muted small">{t('movesSub')}</p></div>
           <div className="list">
             {moves.map((m) => (
-              <div className="li" key={m.ex} style={{ gap: 10 }}>
+              <div key={m.ex}>
+              <div className="li" style={{ gap: 10 }}>
                 <div className="figbox" style={{ width: 44, height: 44, flex: 'none' }}><Demo ex={EX[m.ex]} size={44} animate={false} thumb /></div>
                 <b className="grow small" style={{ minWidth: 0 }}>{L(EX[m.ex].name)}</b>
                 <div className="seg mini">
@@ -468,12 +480,21 @@ export function Calibrate({ hid, nav }) {
                   ))}
                 </div>
               </div>
+              {flags[m.ex] === 'pain' && (
+                <div className="stack" style={{ gap: 6, paddingBottom: 12 }} role="group" aria-label={t('painWhere')}>
+                  <b className="small">{t('painWhere')}</b>
+                  <div className="pills">{['knees', 'back', 'shoulders', 'wrists', 'other'].map((part) => <button key={part} className={`pill ${parts[m.ex] === part ? 'on' : ''}`} aria-pressed={parts[m.ex] === part} onClick={() => setParts({ ...parts, [m.ex]: part })}>{t('part_' + part)}</button>)}</div>
+                </div>
+              )}
+              </div>
             ))}
           </div>
         </div>
       )}
+      {hurt.length > 0 && <p className="note warn" role="status">{t('painNote')}</p>}
       <div className="spacer" />
-      <button className="btn lg" onClick={save}>{t('saveRecap')}</button>
+      {missing && <p className="muted small center">{t('painPick')}</p>}
+      <button className="btn lg" disabled={missing} onClick={save}>{t('saveRecap')}</button>
     </div>
   )
 }
@@ -488,9 +509,11 @@ export function NextChanges({ fb }) {
   else lines.push([Check, t('next_same')])
   if (fb.rest != null && fb.rest !== fb.restBefore) lines.push([Clock, t('next_rest', { n: fb.rest })])
   for (const x of fb.promoted || []) lines.push([TrendingUp, t('promotedTo', { x: L(EX[x.ex].name) })])
+  for (const x of fb.amounts || []) lines.push([x.to > x.from ? TrendingUp : TrendingDown, t(EX[x.ex].type === 'time' ? 'next_setSec' : 'next_set', { x: L(EX[x.ex].name), a: x.from, b: x.to })])
   for (const x of fb.regressed || []) lines.push([TrendingDown, t('movedTo', { x: L(EX[x.ex].name) })])
   for (const x of fb.progress || []) lines.push([Trophy, t('ladderStep', { x: L(EX[x.ex].name), c: x.clean, n: x.need })])
   for (const x of fb.swapped || []) lines.push([Repeat, x.to ? t('next_swap', { x: L(EX[x.ex].name), y: L(EX[x.to].name), w: x.weeks }) : t('next_drop', { x: L(EX[x.ex].name), w: x.weeks })])
+  for (const part of new Set((fb.swapped || []).map((x) => x.part).filter(Boolean))) lines.push([Repeat, t('next_avoid', { p: t('part_' + part) })])
   return (
     <div className="stack" style={{ gap: 6 }}>
       {lines.map(([Icon, text]) => <span className="banner blue" key={text} style={{ justifyContent: 'flex-start', textAlign: 'left' }}><Icon size={15} style={{ flex: 'none' }} /> {text}</span>)}
@@ -540,6 +563,7 @@ export function Recap({ hid, nav }) {
             <span>{t(fb.msg)}</span>
             <b className="small">{t('nextTitle')}</b>
             <NextChanges fb={fb} />
+            {fb.pain && <span className="small">{t('painNote')} {t('painClear')}</span>}
           </div>
         </div>
       )}
