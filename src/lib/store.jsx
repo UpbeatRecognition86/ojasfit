@@ -4,6 +4,7 @@ import { defaultLength } from '../data/journeys.js'
 import { START_TIERS } from '../data/exercises.js'
 import { migrate } from './migrate.js'
 import { merge, stamp, erase, restore, equal, pack } from './merge.js'
+import { startLang } from './start.js'
 
 // While the app is free, everyone gets full access and no paywall is shown anywhere.
 export const FREE_LAUNCH = PAYMENTS.mode === 'free'
@@ -11,11 +12,14 @@ export const FREE_LAUNCH = PAYMENTS.mode === 'free'
 const blank = () => ({ v: 2, lang: null, profiles: [], activeId: null, premium: null, settings: { voice: true, sound: true, bigText: false } })
 
 function load() {
+  let s = blank()
   try {
     const raw = localStorage.getItem(APP.storageKey)
-    if (raw) return migrate({ ...blank(), ...JSON.parse(raw) })
-  } catch { /* storage unavailable or corrupt: start fresh */ }
-  return blank()
+    if (raw) s = migrate({ ...blank(), ...JSON.parse(raw) })
+  } catch { s = blank() /* storage unavailable or corrupt: start fresh */ }
+  // The language of the public page someone starts from, unless this phone is already in use.
+  if (!s.owner && !s.profiles.length) s.lang = startLang() || s.lang
+  return s
 }
 
 const Ctx = createContext(null)

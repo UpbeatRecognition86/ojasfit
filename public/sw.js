@@ -38,7 +38,8 @@ const appPage = async (req) => (await (await caches.open(APP)).match('./')) || f
 async function otherPage(req) {
   const net = fetch(req)
   const stored = await caches.match(req, { ignoreSearch: true })
-  if (!stored) return net.catch(() => appPage(req))
+  // Without a connection a page that is not stored, such as /hi/, gives way to the app.
+  if (!stored) return net.catch(() => Response.redirect(SCOPE))
   return Promise.race([net.catch(() => stored), new Promise((r) => setTimeout(() => r(stored), 3000))])
 }
 

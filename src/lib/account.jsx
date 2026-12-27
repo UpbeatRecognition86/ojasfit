@@ -16,6 +16,8 @@ const Ctx = createContext(null)
 const KEY = 'ojasfit_account'
 const readCache = (uid) => { try { const a = JSON.parse(localStorage.getItem(KEY)); return a?.uid === uid && a.account?.created ? a : null } catch { return null } }
 const writeCache = (c) => { try { localStorage.setItem(KEY, JSON.stringify(c)) } catch { /* storage full or blocked */ } }
+// Tells landing/gate.js, which runs before anything is drawn, that someone is signed in here.
+const mark = (on) => { try { if (on) localStorage.setItem('ojasfit_signed', '1'); else localStorage.removeItem('ojasfit_signed') } catch { /* ignore */ } }
 const forget = (key = KEY) => { try { localStorage.removeItem(key) } catch { /* ignore */ } }
 
 // If someone else signs in on a phone that still holds another person's progress (their login ended
@@ -146,6 +148,7 @@ export function AccountProvider({ children }) {
     const slow = setTimeout(() => setStatus((s) => (s === 'loading' ? 'offline' : s)), 8000)
     cloud.watchUser((u) => {
       if (!alive) return
+      mark(!!u)
       if (!u) { live.current = null; inCloud.current = null; setUser(null); setAccountState(null); setStatus('out'); return }
       setUser(u)
       enter(u)
