@@ -1,4 +1,5 @@
 import { stats, dayStr, addDays, weekStart } from './store.jsx'
+import { recordKind, weekRun } from './result.js'
 
 // What the Coach says on Home. Rule-based: it reads the person's recent history
 // and explains what it is doing, so the adaptation is visible rather than hidden.
@@ -11,18 +12,22 @@ export function coachMessage(p, ctx) {
   if (ctx.finished) return { key: 'c_journeyDone', vars: { name } }
   if (ctx.weekDone) return { key: 'c_weekDone', vars: { n: ctx.dpw } }
   const doneToday = st.days.has(today)
-  if (doneToday && last.pb) return { key: 'c_pb', vars: { name } }
+  const record = doneToday && recordKind(p, last)
+  if (record) return { key: record === 'best' ? 'c_pb' : 'c_start', vars: { name } }
   // Only promise what the next session really does.
   if (ctx.comeback) return { key: 'c_longGap', vars: { name } }
   if (last.fb?.pain) return { key: 'c_pain', vars: {} }
   if (last.rpe && last.rpe <= 2 && last.fb?.change > 0) return { key: 'c_easy', vars: {} }
   if (last.rpe && last.rpe >= 4) return { key: 'c_hard', vars: {} }
-  if (doneToday) return { key: st.streak >= 3 ? 'c_streak' : 'c_doneToday', vars: { n: st.streak } }
+  // The habit is counted in weeks that met the goal: rest days are part of the plan, not a broken streak.
+  const run = weekRun(p, today)
+  const toGo = p.days - st.weekCount
+  if (doneToday) return { key: run >= 2 && toGo <= 0 ? 'c_weekRun' : 'c_doneToday', vars: { n: run } }
   let gap = 0
   let d = addDays(today, -1)
   while (!st.days.has(d) && gap < 30) { gap++; d = addDays(d, -1) }
   if (gap >= 2) return { key: 'c_gap', vars: { n: gap } }
-  if (st.streak >= 3) return { key: 'c_keepStreak', vars: { n: st.streak } }
+  if (run >= 2 && toGo > 0) return { key: 'c_keepWeeks', vars: { n: run, left: toGo } }
   if (ctx.left === 1) return { key: 'c_lastOfWeek', vars: {} }
   return { key: 'c_ready', vars: { n: ctx.left } }
 }

@@ -553,6 +553,77 @@ Object.assign(S, {
   holdClear: ['Bring back', 'वापस लाएँ'],
 })
 
+// ================= Player and home batch =================
+Object.assign(S, {
+  // player
+  voiceBeeps: ['Beeps', 'बीप'],
+  noVoice: ['This phone has no English voice, so you will hear beeps. You can add one in the phone settings under Text-to-speech.', 'इस फ़ोन में हिंदी आवाज़ नहीं है, इसलिए बीप सुनाई देगी। फ़ोन की सेटिंग में Text-to-speech से हिंदी जोड़ सकते हैं।'],
+  sayDone: ['Shabash! Workout complete.', 'शाबाश! कसरत पूरी हुई।'],
+  startNow: ['Start now', 'अभी शुरू करें'],
+  skipRest: ['Skip rest', 'आराम छोड़ें'],
+  pause: ['Pause', 'रोकें'],
+  leaveTitle: ['Take a break?', 'थोड़ा रुकना है?'],
+  leaveSub: ['The clock is stopped. If you leave, your place is kept until midnight and you can carry on from the Coach tab.', 'घड़ी रुकी हुई है। जाने पर आपकी जगह आधी रात तक सुरक्षित रहेगी, कोच टैब से वहीं से शुरू कर सकते हैं।'],
+  leaveIt: ['Leave for now', 'अभी के लिए जाएँ'],
+  roundOf: ['Round {n} of {t}', 'राउंड {n} / {t}'],
+  roundsSoFar: ['Rounds done: {n}', 'पूरे राउंड: {n}'],
+  // carry on where you left off
+  resumeChip: ['Not finished yet', 'अभी बाक़ी है'],
+  resumeAt: ['You stopped at {x}', 'आप यहाँ रुके थे: {x}'],
+  resumeBtn: ['Resume', 'जारी रखें'],
+  resumeDrop: ['Start again from the beginning', 'शुरू से दोबारा करें'],
+  // a workout that was mostly skipped
+  shortTitle: ['We stop here today, {name}', '{name}, आज यहीं तक'],
+  shortSub: ['Less than half of the main workout was done, so it does not count yet. Nothing is lost: the same session is waiting whenever you are ready.', 'मुख्य कसरत आधी से कम हुई, इसलिए अभी यह गिनी नहीं जाएगी। कुछ भी नहीं गया: यही सेशन आपका इंतज़ार करेगा।'],
+  shortTip: ['Short on time or energy? Adapt session cuts it to 15 or 20 minutes.', 'समय या दम कम है? "सेशन बदलें" से इसे 15 या 20 मिनट का कर लें।'],
+  shortHome: ['Back to Coach', 'कोच पर वापस'],
+  shortAgain: ['Look at the session again', 'सेशन दोबारा देखें'],
+  // finish, rating, recap
+  shabashName: ['Shabash, {name}!', 'शाबाश, {name}!'],
+  bigReps: ['reps done', 'रेप्स पूरे'],
+  bigRounds: ['rounds done', 'राउंड पूरे'],
+  bigMin: ['minutes of training', 'मिनट की कसरत'],
+  startTime: ['Your starting time on {w}', '{w} पर आपका शुरुआती समय'],
+  startTimeSub: ['This is the time to beat next time.', 'अगली बार इसी समय को हराना है।'],
+  newBest: ['New personal best on {w}', '{w} पर नया रिकॉर्ड'],
+  fasterBy: ['{n} sec faster than before', 'पहले से {n} सेकंड तेज़'],
+  noTimeSkip: ['Some moves of the Peak were skipped, so no time was recorded.', 'चोटी की कुछ कसरतें छूट गईं, इसलिए समय दर्ज नहीं हुआ।'],
+  noTimeBreak: ['There was a long break in the middle, so no time was recorded.', 'बीच में लंबा ब्रेक था, इसलिए समय दर्ज नहीं हुआ।'],
+  howFelt: ['How did it feel?', 'कैसा लगा?'],
+  howFeltSub: ['Your coach sets the next workout from your answers.', 'आपके जवाबों से कोच अगली कसरत तय करता है।'],
+  effortQ: ['How hard was it?', 'कितना कठिन था?'],
+  effortPick: ['1 is easy, 5 is all you had.', '1 मतलब आसान, 5 मतलब पूरी ताक़त।'],
+  rateNeed: ['Choose effort and form to save.', 'सेव करने के लिए मेहनत और तरीक़ा चुनें।'],
+  movesTap: ['Leave it blank if every move was fine. Too hard: you get an easier version. Hurt: it is left out for four weeks.', 'सब ठीक था तो खाली छोड़ दें। कठिन: आसान रूप मिलेगा। दर्द: चार हफ़्ते के लिए हटा दी जाएगी।'],
+  saveIt: ['Save', 'सेव करें'],
+  nextTime: ['What changes next time', 'अगली बार क्या बदलेगा'],
+  todaysWork: ['This workout', 'यह कसरत'],
+  // a wrong time on a Peak
+  yourBest: ['Your best time', 'आपका सबसे अच्छा समय'],
+  removeTime: ['Remove this time', 'यह समय हटाएँ'],
+  removeTimeQ: ['Remove {t} from {w}?', '{w} से {t} हटाएँ?'],
+  removeTimeSub: ['Do this if the time is not real, for example when moves were skipped. The workout stays in your history.', 'यह तब करें जब समय सही न हो, जैसे कसरतें छोड़ी गई हों। कसरत आपके इतिहास में बनी रहेगी।'],
+  removeYes: ['Remove', 'हटाएँ'],
+  // home
+  hello: ['Namaste, {name}', 'नमस्ते, {name}'],
+  weekLine: ['{n} of {g} workouts this week', 'इस हफ़्ते {g} में से {n} कसरत'],
+  weeksRow: ['{n} weeks in a row', 'लगातार {n} हफ़्ते'],
+  weekRow1: ['Goal met', 'लक्ष्य पूरा'],
+  c_weekRun: ['Weekly goal met {n} weeks in a row. That is how it sticks.', 'लगातार {n} हफ़्ते लक्ष्य पूरा। आदत ऐसे ही बनती है।'],
+  c_keepWeeks: ['You have met your goal {n} weeks in a row. {left} to go this week.', 'आपने लगातार {n} हफ़्ते लक्ष्य पूरा किया है। इस हफ़्ते {left} बाक़ी।'],
+  c_start: ['That is your starting time, {name}. Next time on this Peak you race yourself.', '{name}, यह आपका शुरुआती समय है। अगली बार इस चोटी पर मुक़ाबला ख़ुद से होगा।'],
+  // train
+  segSkills: ['Skills', 'स्किल'],
+  segPeaks: ['Peaks', 'चोटियाँ'],
+  segLibrary: ['Library', 'सभी कसरतें'],
+  skillsShort: ['Six ladders, easiest move first. Tap one to see every step.', 'छह सीढ़ियाँ, सबसे आसान कसरत पहले। हर क़दम देखने के लिए दबाएँ।'],
+  ladderNow: ['{a} of {b}', '{b} में से {a}'],
+  // share picture
+  shareDone: ['Workout done', 'कसरत पूरी'],
+  shareStart: ['Starting time', 'शुरुआती समय'],
+  shareBest: ['New personal best', 'नया रिकॉर्ड'],
+})
+
 // For code outside React components.
 export const tr = (lang, key) => (S[key] ? S[key][lang === 'hi' ? 1 : 0] : key)
 

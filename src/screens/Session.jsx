@@ -1,11 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowLeft, Pause, Play, SkipForward, SkipBack, X, Check, Clock, Flame, Timer, Volume2, VolumeX, Repeat, SlidersHorizontal, Maximize2, Zap, Minus, Plus } from 'lucide-react'
+import { ArrowLeft, Pause, Play, SkipForward, SkipBack, X, Check, Timer, Volume2, VolumeX, Bell, Repeat, SlidersHorizontal, Maximize2, Minus, Plus } from 'lucide-react'
 import { useStore, activeProfile, dayStr } from '../lib/store.jsx'
 import { useT } from '../lib/i18n.js'
 import { EX } from '../data/exercises.js'
 import { buildSession, tallySets } from '../lib/plan.js'
-import { DRILLS, SPLITS, splitRounds } from '../data/journeys.js'
-import { beep, sayClips, stopSpeaking, keepAwake, buzz, hasVideo, demoCount } from '../lib/media.js'
+import { DRILLS, SPLITS, splitRounds, pbKey } from '../data/journeys.js'
+import { beep, sayClips, stopSpeaking, canSpeak, keepAwake, buzz, hasVideo, demoCount } from '../lib/media.js'
+import { ENOUGH, markOf, outcome, removeTime } from '../lib/result.js'
+import { saveLive, clearLive } from '../lib/live.js'
+import { useBackLayer } from '../lib/back.js'
+import { APP } from '../config.js'
 import Figure from '../components/Figure.jsx'
 import Sheet from '../components/Sheet.jsx'
 
@@ -20,29 +24,33 @@ export function Amount({ step }) {
   return step.amount >= 120 ? <>{Math.round(step.amount / 60)} {t('min')}</> : <>{step.amount} {t('sec')}</>
 }
 
-// The demonstration: a looping video when one exists for the move, otherwise the drawn figure.
+// The demonstration: a looping video when one exists for the move, otherwise photos or the drawn figure.
 export function Demo({ ex, size, animate = true, thumb = false }) {
   if (hasVideo(ex.id)) return <video src={`./video/${ex.id}.mp4`} autoPlay loop muted playsInline />
-  if (demoCount(ex.id)) return <Photos key={ex.id} id={ex.id} frames={demoCount(ex.id)} animate={animate} thumb={thumb} />
+  if (demoCount(ex.id)) return <Photos key={ex.id} ex={ex} frames={demoCount(ex.id)} animate={animate} thumb={thumb} />
   return <Figure pose={ex.pose} animate={animate} size={size} />
 }
 
-// Two photos, start and end of the move, cross-fading in the rhythm of a rep.
-// Steps through the frames (start, end, and the other side for alternating moves), crossfading.
-// A still picture shows the end position, which says the most about the move.
-function Photos({ id, frames, animate, thumb }) {
-  const [i, setI] = useState(0)
+// How long each photo stays: half a rep, so slow moves are held, and never so short that it flickers.
+const holdOf = (ex) => (ex.type === 'reps' ? Math.min(2500, Math.max(900, ex.spr * 500)) : ex.area === 'mobility' ? 2400 : 900)
+
+// Steps through the photos (start, end, and the other side for alternating moves) with quick cuts,
+// because a slow fade makes the body see-through. A still picture shows the end position, which says
+// the most about the move.
+function Photos({ ex, frames, animate, thumb }) {
+  const { id } = ex
+  const [i, setI] = useState(animate || frames < 2 ? 0 : 1)
   useEffect(() => {
     if (!animate || frames < 2) return
-    const t = setInterval(() => setI((x) => (x + 1) % frames), 1100)
+    const t = setInterval(() => setI((x) => (x + 1) % frames), holdOf(ex))
     return () => clearInterval(t)
-  }, [animate, frames, id])
+  }, [animate, frames, ex])
   // Thumbnails are a square crop of the end position, framed on the person.
   if (thumb) return <div className="photos thumb"><img src={`./demo/${id}-t.webp`} alt="" draggable="false" /></div>
   return (
     <div className="photos">
       {Array.from({ length: frames }, (_, n) => (
-        <img key={n} src={`./demo/${id}-${n}.webp`} alt="" draggable="false" loading={n === 0 ? 'eager' : 'lazy'} style={{ opacity: n === i || n === 0 ? 1 : 0, zIndex: n === i ? 1 : 0 }} />
+        <img key={n} src={`./demo/${id}-${n}.webp`} alt="" draggable="false" className={n === i ? 'on' : ''} />
       ))}
     </div>
   )
@@ -111,6 +119,12 @@ export function coreSummary(session, t, L) {
   if (session.format === 'fortime') return t('sum_fortime', { n: core[0]?.rounds || session.rounds, x: names })
   return t(session.format === 'strength' ? 'sum_strength' : 'sum_intervals', { n: session.rounds, x: names, r: session.rest })
 }
+// How big the main block is: "4 rounds", or "12 min" when a clock sets the length.
+export const coreSize = (session, t) => {
+  if (session.format === 'amrap' || session.format === 'emom') return `${t('fmt_' + session.format)} ${Math.round(session.cap / 60)} ${t('min')}`
+  const n = session.steps.find((s) => s.section === 'core')?.rounds || 1
+  return n === 1 ? t('round1') : t('roundsN', { n })
+}
 // A drill repeats its moves; show each move once, with its range of reps when it is a ladder.
 function drillRows(steps) {
   const rows = new Map()
@@ -135,8 +149,8 @@ export function sessionSummary(session, t, L) {
 }
 
 // Preview of a session, then the guided player.
-export default function Session({ tpl, index, split: split0, onBack, onFinish }) {
-  const { state } = useStore()
+export default function Session({ tpl, index, split: split0, route, resume = null, onBack, onLeave, onFinish }) {
+  const { state, update } = useStore()
   const { t, L } = useT()
   const profile = activeProfile(state)
   const adapt = todayAdapt(profile)
@@ -144,9 +158,14 @@ export default function Session({ tpl, index, split: split0, onBack, onFinish })
   const [adapting, setAdapting] = useState(false)
   const [split, setSplit] = useState(split0 || 'summit')
   const session = useMemo(() => buildSession(tpl, index, profile, adapt, { split }), [tpl, index, profile, adapt, split])
-  const [playing, setPlaying] = useState(false)
+  const [live, setLive] = useState(resume)
+  const [removing, setRemoving] = useState(false)
 
-  if (playing) return <Player session={session} onExit={() => setPlaying(false)} onFinish={onFinish} />
+  if (live) return <Player live={live} onExit={onLeave} onFinish={onFinish} />
+  // The workout belongs to the day it starts on, and stays as it is now until it ends.
+  const start = () => { beep(660, 80); setLive({ v: 1, profileId: profile.id, date: dayStr(), route: { ...route, split }, session }) }
+  const key = tpl.pool ? null : pbKey(tpl.id, split)
+  const best = key && profile.pbs?.[key]
 
   const first = (list) => list.filter((s) => (s.type === 'emom' ? s.round <= 2 : (s.round || 1) === 1))
   const by = (sec, blk) => session.steps.filter((s) => s.section === sec && (blk == null || s.block === blk))
@@ -177,8 +196,15 @@ export default function Session({ tpl, index, split: split0, onBack, onFinish })
         <div className="stack" style={{ gap: 6 }}>
           <div className="seg">{SPLITS.map((sp) => <button key={sp} className={split === sp ? 'on' : ''} onClick={() => setSplit(sp)}>{t('split_' + sp)} · {splitRounds(tpl, sp)}</button>)}</div>
           <p className="muted small">{t('splitHelp')}</p>
+          {best > 0 && (
+            <div className="row between">
+              <span>{t('yourBest')}: <b className="num-font">{clock(best)}</b></span>
+              <button className="btn sm ghost plain-case" onClick={() => setRemoving(true)}>{t('removeTime')}</button>
+            </div>
+          )}
         </div>
       )}
+      <ul className="summary">{sessionSummary(session, t, L).map((line) => <li key={line}>{line}</li>)}</ul>
       <button className="btn ghost plain-case" onClick={() => setAdapting(true)}>
         <SlidersHorizontal size={17} /> {n ? `${t('adapted')} (${n})` : `${t('adaptBtn')} (${t('adaptHint')})`}
       </button>
@@ -208,67 +234,147 @@ export default function Session({ tpl, index, split: split0, onBack, onFinish })
       ))}
       <p className="muted small center">{t('stopNote')}</p>
       <div className="sticky-cta">
-        <button className="btn lg" onClick={() => { beep(660, 80); setPlaying(true) }}><Play size={20} fill="currentColor" /> {t('startWorkout')}</button>
+        <button className="btn lg" onClick={start}><Play size={20} fill="currentColor" /> {t('startWorkout')}</button>
       </div>
       {open && <ExerciseSheet ex={open} onClose={() => setOpen(null)} />}
       {adapting && <AdaptSheet canShorten={session.canShorten} onClose={() => setAdapting(false)} />}
+      {removing && (
+        <Sheet onClose={() => setRemoving(false)}>
+          <h2>{t('removeTimeQ', { t: clock(best), w: `${L(tpl.name)} · ${t('split_' + split)}` })}</h2>
+          <p className="muted">{t('removeTimeSub')}</p>
+          <button className="btn" onClick={() => { update((s) => removeTime(activeProfile(s), key)); setRemoving(false) }}>{t('removeYes')}</button>
+          <button className="btn ghost" onClick={() => setRemoving(false)}>{t('cancel')}</button>
+        </Sheet>
+      )}
     </div>
   )
 }
 
-function Player({ session, onExit, onFinish }) {
+const AWAY = 10 * 60 // seconds a Peak clock keeps running while the app is closed; longer than this, no time is recorded
+
+// A countdown ring that empties as the time runs out.
+function Ring({ left, total, children }) {
+  const R = 54, C = 2 * Math.PI * R
+  return (
+    <div className="ring" role="timer">
+      <svg viewBox="0 0 120 120" aria-hidden="true">
+        <circle cx="60" cy="60" r={R} className="ring-bg" />
+        <circle cx="60" cy="60" r={R} className="ring-fg" strokeDasharray={C} strokeDashoffset={C * (1 - Math.min(1, Math.max(0, left / Math.max(1, total))))} />
+      </svg>
+      <b>{Math.max(0, left)}</b>
+      {children}
+    </div>
+  )
+}
+
+// Said once per phone and language: there is no voice, so beeps are used.
+const toldKey = (lang) => `${APP.storageKey}_novoice_${lang}`
+function useVoiceCheck(lang, on) {
+  const [able, setAble] = useState(true)
+  const [tell, setTell] = useState(false)
+  useEffect(() => {
+    let alive = true
+    Promise.resolve(canSpeak(lang)).then((ok) => {
+      if (!alive) return
+      setAble(ok)
+      if (ok || !on) return
+      try { if (localStorage.getItem(toldKey(lang))) return; localStorage.setItem(toldKey(lang), '1') } catch { /* storage blocked: say it anyway */ }
+      setTell(true)
+    })
+    return () => { alive = false }
+  }, [lang, on])
+  useEffect(() => { if (!tell) return; const id = setTimeout(() => setTell(false), 9000); return () => clearTimeout(id) }, [tell])
+  return [able, tell]
+}
+
+// The guided player. `live` is the workout being done: the session as it was built at the start, the
+// day it started, and (when carrying on) `pos`, the place to continue from. Nothing here is rebuilt
+// from the profile, so changing a setting cannot change a running workout.
+function Player({ live, onExit, onFinish }) {
   const { state, update } = useStore()
   const { t, L, lang } = useT()
   const { voice, sound } = state.settings
+  const { session } = live
   const steps = session.steps
+  const from = live.pos || {}
   const amrap = session.format === 'amrap'
-  const [i, setI] = useState(0)
+  const [i, setI] = useState(from.i || 0)
   const [phase, setPhase] = useState('ready') // ready | work | rest
   const [left, setLeft] = useState(5)
   const [total, setTotal] = useState(5)
-  const [capLeft, setCapLeft] = useState(session.cap)
-  const [loops, setLoops] = useState(0)
+  const [capLeft, setCapLeft] = useState(from.cap != null ? Math.ceil(from.cap / 1000) : session.cap)
+  const [pass, setPass] = useState(from.pass || 0) // times round an AMRAP loop
+  const [rounds, setRounds] = useState(from.rounds || 0) // of those, the ones with nothing skipped
   const [emomDone, setEmomDone] = useState(false)
   const [paused, setPaused] = useState(false)
   const [asking, setAsking] = useState(false)
   const [flash, setFlash] = useState('')
-  const elapsed = useRef(0)
-  const coreTime = useRef(0) // seconds spent in the core block: what a for-time result measures
+  const [cueing, setCueing] = useState(true) // the cue shows for the first seconds of a move, then what is next
+  const [able, tellVoice] = useVoiceCheck(lang, voice)
+  // Clocks in milliseconds, measured by the time of day so a phone that sleeps loses nothing.
+  const T = useRef(null)
+  if (!T.current) T.current = { left: 5000, cap: from.cap ?? session.cap * 1000, all: from.all || 0, core: from.core || 0, last: Date.now() }
   // Every set done, keyed by where it came in the workout so going back never counts one twice.
-  const sets = useRef(new Map())
+  const sets = useRef(null)
+  if (!sets.current) sets.current = new Map(from.sets || [])
+  const marks = useRef(null) // which steps were done (true) or skipped (false)
+  if (!marks.current) marks.current = { ...from.marks }
   const [did, setDid] = useState(null) // reps of the set just finished, corrected on the rest screen
-  const finished = useRef(false)
-  const live = useRef({})
+  const over = useRef(false)
   const step = steps[i]
   const ex = EX[step.ex]
-  live.current = { phase, loop: !!step.loop, core: !!step.timed }
   const timed = phase !== 'work' || step.type !== 'reps'
-  const upcoming = phase === 'ready' ? steps[i] : steps[i + 1] || (step.loop ? steps.find((s) => s.loop) : null)
+  const upcoming = phase === 'ready' ? step : steps[i + 1] || (step.loop ? steps.find((s) => s.loop) : null)
+  const now = useRef(null)
+  now.current = { i, phase, pass, rounds, timed, run: !paused && !asking, loop: !!step.loop && phase === 'work', core: !!step.timed && phase === 'work' }
 
-  const say = (ids, text) => { if (voice) sayClips(ids, lang, text) }
+  // ---------- place in the workout, kept on the phone ----------
+  const save = () => {
+    if (over.current) return
+    const c = now.current
+    const at = c.phase === 'rest' ? c.i + 1 : c.i
+    const peak = steps.some((s, n) => s.timed && n < at) && steps[at]?.timed
+    saveLive({ ...live, pos: { i: at, pass: c.pass, rounds: c.rounds, cap: T.current.cap, all: T.current.all, core: T.current.core, sets: [...sets.current], marks: marks.current, inPeak: !!peak || c.core, away: from.away } })
+  }
+  const saver = useRef(save)
+  saver.current = save
+  useEffect(() => { saver.current() }, [i, phase, pass, did])
+  useEffect(() => {
+    const id = setInterval(() => saver.current(), 5000)
+    const hide = () => saver.current()
+    window.addEventListener('pagehide', hide)
+    return () => { clearInterval(id); window.removeEventListener('pagehide', hide) }
+  }, [])
+
+  const say = (ids, text, tone) => { if (voice) sayClips(ids, lang, text, tone) }
+  const GO = [880, 260], REST = [520, 260]
   const announce = (n) => {
     const s = steps[n]
     const amt = s.type === 'emom' ? (s.reps ? `${s.reps} ${t('times')}` : `${s.hold} ${t('sec')}`) : s.type === 'reps' ? `${s.amount} ${t('times')}` : `${s.amount} ${t('sec')}`
     const newRound = s.section === 'core' && s.type !== 'emom' && s.round > 1 && steps[n - 1]?.round !== s.round
     const lead = newRound ? [s.round === s.rounds ? 'round_final' : s.round % 2 ? 'round_b' : 'round_a'] : []
     const tail = n === steps.length - 1 && steps.length > 1 ? ['last_one'] : []
-    say([...lead, 'ex_' + s.ex, ...tail], `${L(EX[s.ex].name)}. ${amt}.`)
+    say([...lead, 'ex_' + s.ex, ...tail], `${L(EX[s.ex].name)}. ${amt}.`, GO)
   }
-  const count = (n) => { setLeft(n); setTotal(n) }
+  const count = (n) => { T.current.left = n * 1000; T.current.last = Date.now(); setLeft(n); setTotal(n) }
   const startWork = (n) => {
-    setI(n); setPhase('work'); setEmomDone(false); setFlash('')
+    setI(n); setPhase('work'); setEmomDone(false); setFlash(''); setPaused(false)
     count(steps[n].type === 'reps' ? 0 : steps[n].amount)
     if (sound) buzz(60)
     announce(n)
   }
   const finish = () => {
-    finished.current = true
-    stopSpeaking(); say(['done'], '')
-    if (sound) buzz([80, 60, 160])
-    onFinish({ seconds: elapsed.current, coreSeconds: coreTime.current, session, loops, ...tallySets(sets.current.values()) })
+    if (over.current) return
+    over.current = true
+    clearLive()
+    const res = outcome(session, marks.current)
+    stopSpeaking()
+    if (res.share >= ENOUGH) say(['done'], t('sayDone'), [660, 420])
+    const { reps, done } = tallySets(sets.current.values())
+    onFinish({ live, seconds: Math.round(T.current.all / 1000), coreSeconds: Math.round(T.current.core / 1000), rounds, reps, done, ...res, away: !!from.away })
   }
   // A finished set counts as done as prescribed; the rest screen lets the athlete correct the number.
-  const setKey = `${i}-${loops}`
+  const setKey = markOf(step, i, pass)
   const logSet = (n) => {
     if (step.type === 'emom' && !step.reps) return
     sets.current.set(setKey, { ex: step.ex, n: n ?? (step.type === 'emom' ? step.reps : step.amount), main: !['warm', 'cool'].includes(step.section), time: step.type === 'time', emom: step.type === 'emom' })
@@ -282,39 +388,61 @@ function Player({ session, onExit, onFinish }) {
   const advance = (completed = true) => {
     if (phase === 'ready') return startWork(i)
     if (phase === 'rest') return startWork(i + 1)
-    if (completed || (step.type === 'emom' && emomDone)) logSet(); else sets.current.delete(setKey)
-    setDid(completed && step.type === 'reps' ? step.amount : null)
-    if (step.loop && !steps[i + 1]?.loop && capLeft > 0) { setLoops((x) => x + 1); return startWork(steps.findIndex((s) => s.loop)) }
+    const ok = completed || (step.type === 'emom' && emomDone)
+    marks.current[setKey] = ok
+    if (ok) logSet(); else sets.current.delete(setKey)
+    setDid(ok && step.type === 'reps' ? step.amount : null)
+    setPaused(false)
+    if (step.loop && !steps[i + 1]?.loop && capLeft > 0) {
+      if (steps.every((s, n) => !s.loop || marks.current[markOf(s, n, pass)])) setRounds((x) => x + 1)
+      setPass((x) => x + 1)
+      return startWork(steps.findIndex((s) => s.loop))
+    }
     if (i >= steps.length - 1) return finish()
     if (step.rest > 0) {
       setPhase('rest'); count(step.rest); setFlash('')
       if (sound) buzz(30)
-      say(['rest_next', 'ex_' + steps[i + 1].ex], `${t('rest')}. ${t('next')}: ${L(EX[steps[i + 1].ex].name)}`)
+      say(['rest_next', 'ex_' + steps[i + 1].ex], `${t('rest')}. ${t('next')}: ${L(EX[steps[i + 1].ex].name)}`, REST)
       return
     }
     startWork(i + 1)
   }
-  const prev = () => { if (i > 0 || phase !== 'ready') startWork(Math.max(0, phase === 'work' ? i - 1 : i)) }
+  const prev = () => { if (i > 0) startWork(i - 1) }
   const emomTap = () => { if (!emomDone) { setEmomDone(true); if (sound) buzz(40) } }
 
+  useBackLayer(() => setAsking(true), true)
   useEffect(() => {
-    let lock
-    keepAwake().then((l) => { lock = l })
-    say(['get_ready', 'ex_' + steps[0].ex], `${t('getReady')}. ${L(EX[steps[0].ex].name)}`)
-    return () => { lock?.release?.(); if (!finished.current) stopSpeaking() }
+    // The phone drops the wake lock whenever the app is hidden, so ask again on return.
+    let lock, gone = false
+    const hold = async () => { const l = await keepAwake(); if (gone) l?.release?.(); else lock = l }
+    const seen = () => { if (document.visibilityState === 'visible') hold(); else saver.current() }
+    hold()
+    document.addEventListener('visibilitychange', seen)
+    say(['get_ready', 'ex_' + step.ex], `${t('getReady')}. ${L(ex.name)}`, REST)
+    return () => { gone = true; lock?.release?.(); document.removeEventListener('visibilitychange', seen); if (!over.current) stopSpeaking() }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   useEffect(() => {
-    if (paused || asking) return
-    const id = setInterval(() => {
-      if (live.current.phase !== 'ready') elapsed.current += 1
-      if (live.current.core && live.current.phase !== 'ready') coreTime.current += 1
-      if (live.current.loop && live.current.phase === 'work') setCapLeft((c) => c - 1)
-      setLeft((l) => l - 1)
-    }, 1000)
-    return () => clearInterval(id)
-  }, [paused, asking])
+    const tick = () => {
+      const c = now.current, k = T.current
+      const at = Date.now()
+      const dt = Math.max(0, at - k.last)
+      k.last = at
+      if (!c.run || over.current) return
+      if (c.phase !== 'ready') {
+        // Time asleep counts in full against a Peak or an AMRAP; elsewhere a forgotten phone does not
+        // turn a rest or a set into an hour of training.
+        k.all += c.core || c.loop ? dt : Math.min(dt, c.timed ? Math.max(0, k.left) : AWAY * 1000)
+        if (c.core) k.core += dt
+        if (c.loop) { k.cap -= dt; setCapLeft(Math.ceil(k.cap / 1000)) }
+      }
+      if (c.timed) { k.left -= dt; setLeft(Math.ceil(k.left / 1000)) }
+    }
+    const id = setInterval(tick, 200)
+    document.addEventListener('visibilitychange', tick)
+    return () => { clearInterval(id); document.removeEventListener('visibilitychange', tick) }
+  }, [])
 
   useEffect(() => {
     if (!timed) return
@@ -327,7 +455,7 @@ function Player({ session, onExit, onFinish }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [left])
 
-  // AMRAP: when the clock runs out, leave the loop for the cool-down.
+  // AMRAP: when the clock runs out, leave the loop for what comes next.
   useEffect(() => {
     if (!amrap || capLeft > 0 || !step.loop || phase === 'ready') return
     if (sound) { beep(1100, 300); buzz([120, 60, 120]) }
@@ -337,100 +465,125 @@ function Player({ session, onExit, onFinish }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [capLeft])
 
-  const label = step.type === 'emom' ? t('minuteN', { n: step.round, t: step.rounds })
-    : step.section === 'skill' ? `${t('skill')} · ${t('setN', { n: step.round, t: step.rounds })}`
-    : step.section === 'drill' ? `${L(DRILLS[session.drill.id].name)} ${session.drill.level} · ${step.round}/${step.rounds}`
-    : step.section === 'core' && step.block > 1 ? `${t('accessory')} · ${t('roundN', { n: step.round, t: step.rounds })}`
-    : step.loop ? `${t('fmt_amrap')} · ${t('roundsLbl')} ${loops}`
-    : step.section === 'core' && step.rounds > 1 ? t('roundN', { n: step.round, t: step.rounds })
-    : t(step.section)
+  useEffect(() => {
+    if (phase !== 'work') return
+    setCueing(true)
+    const id = setTimeout(() => setCueing(false), 7000)
+    return () => clearTimeout(id)
+  }, [i, pass, phase])
+
+  // ---------- what is on screen ----------
+  const shown = phase === 'rest' && upcoming ? upcoming : step
+  const label = shown.type === 'emom' ? t('minuteN', { n: shown.round, t: shown.rounds })
+    : shown.section === 'skill' ? `${t('skill')} · ${t('setN', { n: shown.round, t: shown.rounds })}`
+    : shown.section === 'drill' ? `${L(DRILLS[session.drill.id].name)} · ${shown.rounds > 1 ? t('roundOf', { n: shown.round, t: shown.rounds }) : t('drill')}`
+    : shown.section === 'core' && shown.block > 1 ? `${t('accessory')} · ${t('setN', { n: shown.round, t: shown.rounds })}`
+    : shown.loop ? t('roundsSoFar', { n: rounds })
+    : shown.section === 'core' && shown.rounds > 1 ? t('roundOf', { n: shown.round, t: shown.rounds })
+    : t(shown.section)
   const progress = step.loop ? 1 - capLeft / session.cap : (i + (phase === 'ready' ? 0 : 1)) / steps.length
   const isLast = i === steps.length - 1
-  return (
-    <div className={`player ${phase}`}>
-      <div className="player-in">
-        <div className="hud">
-          <button className="iconbtn" onClick={() => setAsking(true)} aria-label={t('close')}><X size={20} /></button>
-          <span className="grow">{label}</span>
-          {session.forTime && step.timed && <span className="clock accent"><Timer size={15} /> {clock(coreTime.current)}</span>}
-          {step.loop && phase !== 'ready' && <span className="clock accent"><Timer size={15} /> {clock(capLeft)}</span>}
-          <button className="row" style={{ gap: 4, color: voice ? 'var(--brand)' : 'var(--muted)', fontWeight: 700 }} onClick={() => { if (voice) stopSpeaking(); update((s) => { s.settings.voice = !voice }) }}>
-            {voice ? <Volume2 size={16} /> : <VolumeX size={16} />}<span className="small">{voice ? t('voiceOn') : t('voiceOff')}</span>
-          </button>
-        </div>
-        <div className={`pbar ${step.loop ? 'tick' : ''}`}><i style={{ width: `${Math.round(progress * 100)}%` }} /></div>
+  const clockNow = session.forTime && step.timed && phase === 'work' ? clock(T.current.core / 1000) : step.loop && phase !== 'ready' ? clock(capLeft) : ''
+  const secs = (n) => (n > 99 ? clock(n) : Math.max(0, n))
+  const waiting = step.type === 'emom' && emomDone
+  const big = step.type === 'reps' ? step.amount : waiting ? secs(left) : step.type === 'emom' ? step.reps || step.hold : secs(left)
+  const unit = step.type === 'reps' || (step.type === 'emom' && step.reps && !waiting) ? t('times') : t('sec')
+  const nameOf = (x) => L(EX[x.ex].name)
+  const small = flash ? <strong className="pl-flash" role="status">{flash}</strong>
+    : paused ? <strong>{t('paused')}</strong>
+    : waiting ? t('emomRest')
+    : cueing ? L(ex.cue)
+    : step.type === 'emom' ? (step.reps ? t('emomDo', { n: step.reps }) : t('emomHold', { n: step.hold }))
+    : isLast ? <strong>{t('lastOne')}</strong>
+    : upcoming ? <>{t('next')}: <strong>{nameOf(upcoming)}</strong></> : null
 
-        {phase === 'work' ? (
-          <>
-            <div className="vid">
-              <Demo ex={ex} size={230} animate={!paused} />
-              {step.section === 'skill' && <span className="chip blue tagline"><Zap size={11} /> {t('skill')}</span>}
-              {step.section === 'drill' && <span className="chip blue tagline"><Zap size={11} /> {L(DRILLS[session.drill.id].name)}</span>}
-            </div>
-            <div className="stage" key={`${i}-${loops}`}>
-              {step.type === 'reps' && <div className="repnum">{step.amount}</div>}
-              {step.type === 'time' && <div className="repnum">{left >= 60 ? clock(left) : Math.max(0, left)}<small>{left < 60 ? t('sec') : ''}</small></div>}
-              {step.type === 'emom' && <div className="repnum" style={emomDone ? { color: 'var(--muted)' } : null}>{step.reps || step.hold}<small>{step.reps ? '' : t('sec')}</small></div>}
-              <div className="ex-name">{L(ex.name)}</div>
-              {step.type === 'emom'
-                ? <div className="cue">{emomDone ? t('emomRest') : step.reps ? t('emomDo', { n: step.reps }) : t('emomHold', { n: step.hold })} · <b className="num-font" style={{ color: 'var(--ink)' }}>{clock(left)}</b></div>
-                : <div className="cue">{L(ex.cue)}</div>}
-              {flash ? <span className="chip flash">{flash}</span>
-                : paused ? <span className="chip gold">{t('paused')}</span>
-                : isLast ? <span className="chip gold">{t('lastOne')}</span>
-                : step.loop ? <span className="muted small">{t('amrapGo')}</span>
-                : upcoming && <span className="muted small">{t('next')}: {L(EX[upcoming.ex].name)}</span>}
-            </div>
-          </>
-        ) : (
-          <div className="stage" key={`${phase}-${i}`}>
-            <h2 className="eyebrow">{phase === 'ready' ? t('getReady') : t('rest')}</h2>
-            <div className="restnum" style={phase === 'rest' ? { color: 'var(--brand)' } : null}>{Math.max(0, left)}</div>
-            {phase === 'rest' && did != null && (
-              <div className="did" role="group" aria-label={t('didTitle', { x: L(ex.name) })}>
-                <span className="muted small">{t('didTitle', { x: L(ex.name) })}</span>
-                <div className="row">
-                  <button className="iconbtn" onClick={() => correct(-1)} aria-label={t('didLess')}><Minus size={20} /></button>
-                  <b aria-live="polite">{t('didN', { n: did })}</b>
-                  <button className="iconbtn" onClick={() => correct(1)} aria-label={t('didMore')}><Plus size={20} /></button>
-                </div>
-              </div>
-            )}
-            {upcoming && (
-              <div className="card row nextcard">
-                <div className="figbox" style={{ width: 84, height: 84, position: 'relative' }}><Demo ex={EX[upcoming.ex]} size={84} /></div>
-                <div className="grow">
-                  <div className="eyebrow">{t('nextUp')}</div>
-                  <b>{L(EX[upcoming.ex].name)}</b>
-                  <div className="muted small"><Amount step={upcoming} /></div>
-                </div>
-              </div>
-            )}
-            {phase === 'rest' && <button className="btn sm ghost" onClick={() => { setLeft((l) => l + 15); setTotal((x) => x + 15) }}>{t('more15')}</button>}
-          </div>
-        )}
-
-        <div className="dock">
-          <button className="btn-circle" onClick={prev} aria-label={t('back')}><SkipBack size={22} /></button>
-          {phase !== 'work' ? (
-            <button className="btn-circle go" onClick={() => advance()} aria-label={phase === 'ready' ? t('start') : t('skip')}><Play size={30} fill="currentColor" /></button>
-          ) : step.type === 'reps' ? (
-            <button className="btn-circle go" onClick={() => advance(true)} aria-label={t('done')}><Check size={34} strokeWidth={3} /></button>
-          ) : step.type === 'emom' ? (
-            <button className="btn-circle go" onClick={emomTap} disabled={emomDone} style={emomDone ? { opacity: 0.35 } : null} aria-label={t('done')}><Check size={34} strokeWidth={3} /></button>
-          ) : (
-            <button className="btn-circle go" onClick={() => setPaused(!paused)} aria-label={paused ? t('resume') : t('pause')}>{paused ? <Play size={30} fill="currentColor" /> : <Pause size={30} fill="currentColor" />}</button>
-          )}
-          <button className="btn-circle" onClick={() => advance(false)} aria-label={t('skip')}><SkipForward size={22} /></button>
-        </div>
+  const voiceLabel = !voice ? t('voiceOff') : able ? t('voiceOn') : t('voiceBeeps')
+  const hud = (
+    <>
+      <div className="pl-total" aria-hidden="true"><i style={{ width: `${Math.round(progress * 100)}%` }} /></div>
+      <div className="pl-hud">
+        <button className="pl-icon" onClick={() => setAsking(true)} aria-label={t('close')}><X size={24} /></button>
+        <b className="grow">{phase === 'ready' ? t('getReady') : phase === 'rest' ? t('rest') : label}</b>
+        {clockNow && <span className="pl-clock"><Timer size={18} /> {clockNow}</span>}
+        <button className={`pl-icon ${voice ? '' : 'off'}`} onClick={() => { if (voice) stopSpeaking(); update((s) => { s.settings.voice = !voice }) }} aria-label={voiceLabel} aria-pressed={voice}>
+          {!voice ? <VolumeX size={24} /> : able ? <Volume2 size={24} /> : <Bell size={24} />}
+        </button>
+        {tellVoice && <p className="pl-tell" role="status">{t('noVoice')}</p>}
       </div>
+    </>
+  )
+
+  return (
+    <div className={`player ${phase} ${session.steps.length > 1 ? '' : 'solo'}`}>
+      {phase === 'work' ? (
+        <div className="pl" key="work">
+          {hud}
+          <div className="pl-photo"><Demo ex={ex} size={230} animate={!paused && !asking && !waiting} /></div>
+          <div className={`pl-bar ${step.type === 'reps' ? 'none' : ''}`} aria-hidden="true"><i style={{ width: `${(Math.max(0, left) / Math.max(1, total)) * 100}%` }} /></div>
+          <div className={`pl-stage ${waiting ? 'waiting' : ''} ${paused ? 'paused' : ''}`}>
+            <b className="pl-num repnum">{big}</b>
+            <span className="pl-unit">{unit}{step.type === 'emom' && !waiting && <em> · {clock(left)}</em>}</span>
+            <h1 className="pl-name">{L(ex.name)}</h1>
+            <p className="pl-cue">{small}</p>
+          </div>
+          <div className="dock">
+            <button className="btn-circle" onClick={prev} disabled={i === 0} aria-label={t('back')}><SkipBack size={24} /></button>
+            {step.type === 'reps' ? (
+              <button className="btn-circle go" onClick={() => advance(true)}><Check size={30} strokeWidth={3} /> {t('done')}</button>
+            ) : step.type === 'emom' ? (
+              <button className="btn-circle go" onClick={emomTap} disabled={emomDone}><Check size={30} strokeWidth={3} /> {t('done')}</button>
+            ) : (
+              <button className="btn-circle go" onClick={() => setPaused(!paused)}>{paused ? <Play size={26} fill="currentColor" /> : <Pause size={26} fill="currentColor" />} {paused ? t('resume') : t('pause')}</button>
+            )}
+            <button className="btn-circle" onClick={() => advance(false)} aria-label={t('skip')}><SkipForward size={24} /></button>
+          </div>
+        </div>
+      ) : (
+        <div className="pl" key="rest">
+          <div className="rs-field">
+            {hud}
+            <div className="rs-top">
+              <Ring left={left} total={total} />
+              {phase === 'rest' && did != null && (
+                <div className="did" role="group" aria-label={t('didTitle', { x: L(ex.name) })}>
+                  <span>{t('didTitle', { x: L(ex.name) })}</span>
+                  <div className="row">
+                    <button className="rs-round" onClick={() => correct(-1)} aria-label={t('didLess')}><Minus size={24} /></button>
+                    <b aria-live="polite">{t('didN', { n: did })}</b>
+                    <button className="rs-round" onClick={() => correct(1)} aria-label={t('didMore')}><Plus size={24} /></button>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+          {upcoming && (
+            <div className="rs-next">
+              <div className="pl-photo"><Demo ex={EX[upcoming.ex]} size={200} /></div>
+              <div className="rs-info">
+                <span>{phase === 'rest' ? `${t('next')} · ${label}` : label}</span>
+                <h2 className="pl-name">{nameOf(upcoming)}</h2>
+                <b className="rs-amount"><Amount step={upcoming} /></b>
+              </div>
+            </div>
+          )}
+          <div className="rs-dock">
+            {phase === 'rest' ? (
+              <>
+                <button onClick={() => { T.current.left += 15000; setLeft((l) => l + 15); setTotal((x) => x + 15) }}>{t('more15')}</button>
+                <button onClick={() => setPaused(!paused)}>{paused ? t('resume') : t('pause')}</button>
+                <button className="main" onClick={() => advance()}>{t('skipRest')}</button>
+              </>
+            ) : <button className="main" onClick={() => advance()}><Play size={22} fill="currentColor" /> {t('startNow')}</button>}
+          </div>
+        </div>
+      )}
 
       {asking && (
         <Sheet onClose={() => setAsking(false)}>
-            <h2>{t('quit')}</h2>
-            <p className="muted">{t('quitSub')}</p>
-            <button className="btn" onClick={() => setAsking(false)}>{t('keepGoing')}</button>
-            <button className="btn ghost" onClick={() => { stopSpeaking(); onExit() }}>{t('endIt')}</button>
+          <h2>{t('leaveTitle')}</h2>
+          <p className="muted">{t('leaveSub')}</p>
+          <button className="btn lg" onClick={() => setAsking(false)}>{t('keepGoing')}</button>
+          <button className="btn ghost" onClick={() => { saver.current(); stopSpeaking(); onExit() }}>{t('leaveIt')}</button>
         </Sheet>
       )}
     </div>
