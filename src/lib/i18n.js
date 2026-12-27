@@ -533,7 +533,7 @@ Object.assign(S, {
   hidePw: ['Hide password', 'पासवर्ड छिपाएँ'],
   weekTitle: ['Your first week, {name}', '{name}, आपका पहला हफ़्ता'],
   weekSub: ['It starts today. Each workout adjusts to how the last one felt.', 'शुरुआत आज से। हर कसरत पिछली के हिसाब से बदलेगी।'],
-  weekTest: ['A short test that shows your coach your level.', 'एक छोटा टेस्ट, जिससे कोच को आपका स्तर पता चले।'],
+  weekTest: ['A short timed test. The same one ends your journey.', 'घड़ी के साथ एक छोटा टेस्ट। यही यात्रा के अंत में फिर होगा।'],
   weekRest: ['The days in between are for rest. You can train on another day if you miss one.', 'बीच के दिन आराम के हैं। कोई दिन छूट जाए तो किसी और दिन कर लें।'],
   seeToday: ["See today's workout", 'आज की कसरत देखें'],
 
