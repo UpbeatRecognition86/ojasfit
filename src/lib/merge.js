@@ -14,6 +14,7 @@
 // ---------- comparing ----------
 const sorted = (_, v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, v[k]])) : v)
 const text = (v) => JSON.stringify(v, sorted) ?? ''
+export const equal = (a, b) => text(a) === text(b)
 const omit = (o, keys) => Object.fromEntries(Object.entries(o).filter(([k]) => !keys.includes(k)))
 const only = (o, keys) => Object.fromEntries(keys.filter((k) => o[k] !== undefined).map((k) => [k, o[k]]))
 
@@ -123,7 +124,7 @@ export function merge(a, b) {
 // Called after every change made on this phone. Marks what changed and when, and remembers removed
 // profiles. `next` is a fresh copy and is stamped in place; returns `prev` when nothing changed.
 export function stamp(prev, next, now) {
-  if (text(prev) === text(next)) return prev
+  if (JSON.stringify(prev) === JSON.stringify(next)) return prev
   const before = new Map(prev.profiles.map((p) => [p.id, p]))
   const after = (t) => Math.max(now, (t || 0) + 1) // still counts as later if another phone's clock runs ahead
   for (const p of next.profiles) {

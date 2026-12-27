@@ -9,22 +9,27 @@ export const ACCOUNTS_ON = !!CONFIG.apiKey
 
 // One shared start-up, even when several callers ask at once.
 let sdk = null
-const fb = () => (sdk ||= start())
+const fb = () => (sdk ||= start().catch((e) => { sdk = null; throw e }))
 async function start() {
-  const [{ initializeApp }, auth, store] = await Promise.all([import('firebase/app'), import('firebase/auth'), import('firebase/firestore')])
+  // The small Firestore build: it only talks to the server, which is what a safe merge needs.
+  const [{ initializeApp }, auth, store] = await Promise.all([import('firebase/app'), import('firebase/auth'), import('firebase/firestore/lite')])
   const app = initializeApp(CONFIG)
-  const a = auth.initializeAuth(app, {
-    persistence: [auth.indexedDBLocalPersistence, auth.browserLocalPersistence],
-    popupRedirectResolver: auth.browserPopupRedirectResolver,
-  })
-  // Keeps a local copy so reads work offline and writes made offline are sent later.
-  const db = store.initializeFirestore(app, { localCache: store.persistentLocalCache() })
+  // No popup/redirect resolver here: with one, phones wait for apis.google.com before they open.
+  // The Google calls pass it themselves.
+  const a = auth.initializeAuth(app, { persistence: [auth.indexedDBLocalPersistence, auth.browserLocalPersistence] })
+  const db = store.getFirestore(app)
   if (EMU) {
     auth.connectAuthEmulator(a, `http://${EMU}:9099`, { disableWarnings: true })
     store.connectFirestoreEmulator(db, EMU, 8080)
   }
+  // Earlier versions queued whole-state writes here; sent late, they would overwrite newer progress.
+  try { indexedDB.deleteDatabase(`firestore/[DEFAULT]/${CONFIG.projectId}/main`) } catch { /* not there */ }
+  try {
+    if (sessionStorage.getItem(REDIRECT)) { sessionStorage.removeItem(REDIRECT); auth.getRedirectResult(a, auth.browserPopupRedirectResolver).catch(() => {}) }
+  } catch { /* storage blocked */ }
   return { auth, store, a, db }
 }
+const REDIRECT = 'ojasfit_redirect'
 
 // Calls back with the signed-in user (or null) whenever it changes.
 export async function watchUser(cb) {
@@ -43,24 +48,28 @@ export async function signInGoogle() {
   const provider = new auth.GoogleAuthProvider()
   provider.setCustomParameters({ prompt: 'select_account' })
   try {
-    await auth.signInWithPopup(a, provider)
+    await auth.signInWithPopup(a, provider, auth.browserPopupRedirectResolver)
   } catch (e) {
     // Some in-app browsers block popups; a full-page redirect works everywhere.
-    if (e.code === 'auth/popup-blocked' || e.code === 'auth/operation-not-supported-in-this-environment') return auth.signInWithRedirect(a, provider)
+    if (e.code === 'auth/popup-blocked' || e.code === 'auth/operation-not-supported-in-this-environment') {
+      try { sessionStorage.setItem(REDIRECT, '1') } catch { /* storage blocked */ }
+      return auth.signInWithRedirect(a, provider, auth.browserPopupRedirectResolver)
+    }
     throw e
   }
 }
 
 let verifier = null, verifierEl = null
 // Sends an SMS code. `button` is the element the invisible reCAPTCHA attaches to.
-export async function sendPhoneCode(number, button) {
+// With `again`, the code proves who is asking instead of signing in.
+export async function sendPhoneCode(number, button, again) {
   const { auth, a } = await fb()
   a.languageCode = document.documentElement.lang || 'en'
   // A new sign-in screen (after signing out) has a new button, so the old widget is stale.
   if (verifier && verifierEl !== button) { verifier.clear(); verifier = null }
   if (!verifier) { verifier = new auth.RecaptchaVerifier(a, button, { size: 'invisible' }); verifierEl = button }
   try {
-    return await auth.signInWithPhoneNumber(a, number, verifier)
+    return await (again ? auth.reauthenticateWithPhoneNumber(a.currentUser, number, verifier) : auth.signInWithPhoneNumber(a, number, verifier))
   } catch (e) {
     verifier.clear(); verifier = null
     throw e
@@ -90,9 +99,7 @@ async function ref(uid) {
   return store.doc(db, 'users', uid)
 }
 
-export async function loadUser(uid) {
-  const { store } = await fb()
-  const snap = await store.getDoc(await ref(uid))
+const read = (snap) => {
   if (!snap.exists()) return null
   const d = snap.data()
   let data = null
@@ -100,22 +107,42 @@ export async function loadUser(uid) {
   return { account: d.account || null, data }
 }
 
-export async function saveAccount(uid, account) {
-  const { store } = await fb()
-  return store.setDoc(await ref(uid), { account }, { merge: true })
+// The only way progress reaches the cloud. `plan` gets the saved copy ({ account, data } or null) and
+// returns what to write, or null for nothing. A write happens in a transaction, so when two phones
+// save at once the second one plans again on top of the first. May call `plan` more than once.
+// `changed`: a write is expected, so go straight to the transaction.
+// `known`: this phone has seen a saved copy before; if it is gone the account may have been deleted.
+export async function syncUser(uid, { plan, changed, known }) {
+  const { store, db, a } = await fb()
+  const at = await ref(uid)
+  const planFor = async (snap) => {
+    if (known && !snap.exists()) await a.currentUser.getIdToken(true) // fails when the login is gone
+    return plan(read(snap))
+  }
+  if (!changed && !(await planFor(await store.getDoc(at)))) return
+  await store.runTransaction(db, async (tx) => {
+    const write = await planFor(await tx.get(at))
+    if (write) tx.set(at, write.data ? { ...write, savedAt: store.serverTimestamp() } : write, { merge: true })
+  })
 }
 
-export async function saveData(uid, state) {
-  const { store } = await fb()
-  return store.setDoc(await ref(uid), { data: JSON.stringify(state), savedAt: store.serverTimestamp() }, { merge: true })
+// The login behind this phone no longer works: deleted, disabled, or the password was changed.
+export const loginGone = (e) => /user-token-expired|user-not-found|user-disabled|invalid-user-token/.test(e?.code || '')
+
+// Google deletes a login only shortly after a sign-in, so prove it again first:
+// { password } for email, { confirm, code } for a mobile number, nothing for Google (opens a popup).
+export async function reauthenticate({ password, confirm, code } = {}) {
+  const { auth, a } = await fb()
+  const u = a.currentUser
+  if (password) return auth.reauthenticateWithCredential(u, auth.EmailAuthProvider.credential(u.email, password))
+  if (confirm) return confirm.confirm(code)
+  return auth.reauthenticateWithPopup(u, new auth.GoogleAuthProvider(), auth.browserPopupRedirectResolver)
 }
 
-// Deletes the backup and the sign-in. Google requires a recent sign-in for this;
-// the caller handles 'auth/requires-recent-login' by asking the user to sign in again.
+// Deletes the backup, then the login. Call reauthenticate() first.
 export async function deleteAccount() {
   const { store, a } = await fb()
   const u = a.currentUser
-  if (!u) return
   await store.deleteDoc(await ref(u.uid))
   await u.delete()
 }
