@@ -42,7 +42,24 @@ function pickVoice(lang) {
   if (best) voiceCache[lang] = best
   return best
 }
-try { window.speechSynthesis?.addEventListener?.('voiceschanged', () => { voiceCache = {} }) } catch { /* ignore */ }
+try { window.speechSynthesis?.addEventListener?.('voiceschanged', () => { voiceCache = {} }); window.speechSynthesis?.getVoices() /* starts loading them */ } catch { /* ignore */ }
+
+// Whether this phone can speak the language: true, false, or a promise of it while the phone is
+// still loading its voices. Reading Hindi text with an English voice helps nobody.
+const mute = new Set() // languages the phone listed a voice for but could not speak
+export function canSpeak(lang) {
+  if (hasVoicePack(lang)) return true
+  try {
+    const synth = window.speechSynthesis
+    if (!synth || mute.has(lang)) return false
+    if (synth.getVoices().length) return !!pickVoice(lang)
+    return new Promise((resolve) => {
+      const end = () => { clearTimeout(timer); synth.removeEventListener?.('voiceschanged', end); resolve(!!pickVoice(lang)) }
+      const timer = setTimeout(end, 1500)
+      synth.addEventListener?.('voiceschanged', end)
+    })
+  } catch { return false }
+}
 
 export function speak(text, lang) {
   try {
@@ -53,6 +70,7 @@ export function speak(text, lang) {
     const v = pickVoice(lang)
     if (v) u.voice = v
     u.lang = v ? v.lang : lang === 'hi' ? 'hi-IN' : 'en-IN'
+    u.onerror = (e) => { if (/language-unavailable|voice-unavailable/.test(e.error)) mute.add(lang) }
     u.rate = 1
     u.pitch = 1
     synth.speak(u)
@@ -72,15 +90,18 @@ export async function loadVoicePack() {
 }
 export const hasVoicePack = (lang) => Array.isArray(manifest[lang]) && manifest[lang].length > 0
 
-export function sayClips(ids, lang, fallbackText) {
+// `tone` ([frequency, milliseconds]) plays instead when the phone has no voice for the language.
+export function sayClips(ids, lang, fallbackText, tone) {
   stopSpeaking()
   const have = manifest[lang]
-  if (!have || !ids.every((id) => have.includes(id))) {
-    if (fallbackText) speak(fallbackText, lang)
-    return
-  }
   const token = { audio: null }
   current = token
+  if (!have || !ids.every((id) => have.includes(id))) {
+    const say = (able) => { if (current !== token) return; if (able) speak(fallbackText, lang); else if (tone) beep(...tone) }
+    const able = canSpeak(lang)
+    if (able instanceof Promise) able.then(say); else say(able)
+    return
+  }
   const play = (n) => {
     if (current !== token || n >= ids.length) return
     const a = new Audio(`./audio/${lang}/${ids[n]}.mp3`)

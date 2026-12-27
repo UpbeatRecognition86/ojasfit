@@ -1,123 +1,228 @@
 import { createContext, useContext, useEffect, useRef, useState, useCallback } from 'react'
-import { useStore } from './store.jsx'
+import { useStore, revive, keepView, dayStr } from './store.jsx'
+import { merge, content, covers, pack } from './merge.js'
 import * as cloud from './cloud.js'
-import { tr as T } from './i18n.js'
 
 // Who is signed in, their account details, and keeping their progress backed up.
-// status: 'off' (accounts not configured) | 'loading' | 'out' | 'syncing' | 'in'
+// status: 'off' (accounts not configured) | 'loading' | 'out' | 'syncing' | 'offline' | 'in'
+// backup: 'saved' | 'waiting' (changes not in the cloud yet) | 'failed'
+//
+// Every save reads the cloud copy, merges it with this phone and writes the result only if it
+// differs (see merge.js), so no phone can write over progress it has not seen.
 const Ctx = createContext(null)
 
+// ---------- kept on this phone ----------
+// { uid, account, dirty: account details not saved yet, synced: a cloud copy has been seen }
 const KEY = 'ojasfit_account'
-const readCachedAccount = (uid) => { try { const a = JSON.parse(localStorage.getItem(KEY)); return a?.uid === uid ? a.account : null } catch { return null } }
-const cacheAccount = (uid, account) => { try { localStorage.setItem(KEY, JSON.stringify({ uid, account })) } catch { /* storage full or blocked */ } }
-const forgetAccount = () => { try { localStorage.removeItem(KEY) } catch { /* ignore */ } }
+const readCache = (uid) => { try { const a = JSON.parse(localStorage.getItem(KEY)); return a?.uid === uid && a.account?.created ? a : null } catch { return null } }
+const writeCache = (c) => { try { localStorage.setItem(KEY, JSON.stringify(c)) } catch { /* storage full or blocked */ } }
+const forget = (key = KEY) => { try { localStorage.removeItem(key) } catch { /* ignore */ } }
 
-const workouts = (s) => (s?.profiles || []).reduce((n, p) => n + (p.history?.length || 0), 0)
+// If someone else signs in on a phone that still holds another person's progress (their login ended
+// without a sign-out), that progress is put aside and joins their account when they come back.
+const ASIDE = 'ojasfit_aside'
+const putAside = (s) => { if (s.profiles.length) try { localStorage.setItem(ASIDE, JSON.stringify(s)) } catch { /* storage full */ } }
+const readAside = (uid) => { try { const s = JSON.parse(localStorage.getItem(ASIDE)); return s?.owner === uid ? revive(s) : null } catch { return null } }
+
+const within = (ms, work) => {
+  let t
+  return Promise.race([work, new Promise((_, no) => { t = setTimeout(() => no(new Error('network timeout')), ms) })]).finally(() => clearTimeout(t))
+}
+const trained = (p) => p.history.length > 0 || p.weights.length > 0
+
+// One round trip: bring in the cloud copy, send back what it was missing.
+async function exchange(uid, mine, { changed = false, first = false } = {}) {
+  const cache = readCache(uid)
+  const today = dayStr()
+  let merged, account
+  await within(20000, cloud.syncUser(uid, {
+    changed,
+    known: !!cache?.synced,
+    plan: (saved) => {
+      const theirs = saved?.data ? { ...revive(saved.data), owner: uid } : null
+      // An unused profile made before signing in is only clutter next to the real ones.
+      const ours = first && theirs?.profiles.length ? { ...mine, profiles: mine.profiles.filter(trained) } : mine
+      merged = theirs ? merge(theirs, ours) : ours
+      const write = {}
+      if (cache && (cache.dirty || !saved?.account?.created)) write.account = cache.account
+      account = write.account || saved?.account || null
+      if (theirs ? !covers(theirs, merged, today) : merged.profiles.length) write.data = pack(keepView(merged, mine), today)
+      return Object.keys(write).length ? write : null
+    },
+  }))
+  const now = readCache(uid)
+  const dirty = !!now?.dirty && JSON.stringify(now.account) !== JSON.stringify(account) // edited meanwhile
+  if (account?.created && !dirty) writeCache({ uid, account, synced: true })
+  return { merged, account: dirty ? now.account : account, dirty }
+}
 
 export function AccountProvider({ children }) {
-  const { state, replace } = useStore()
-  const [status, setStatus] = useState(cloud.ACCOUNTS_ON ? 'loading' : 'off')
-  const [user, setUser] = useState(null)
-  const [account, setAccountState] = useState(null)
+  const { state, replace, absorb } = useStore()
+  // A phone that already holds this account's progress opens straight away; signing in is checked behind it.
+  const [start] = useState(() => (cloud.ACCOUNTS_ON && state.owner ? readCache(state.owner) : null))
+  const [status, setStatus] = useState(!cloud.ACCOUNTS_ON ? 'off' : start ? 'in' : 'loading')
+  const [user, setUser] = useState(() => start && { uid: start.uid, name: '', phone: '', email: start.account.email, via: start.account.via })
+  const [account, setAccountState] = useState(start?.account || null)
+  const [backup, setBackup] = useState('waiting')
   const latest = useRef(state)
   latest.current = state
+  const live = useRef(null) // uid once the login is confirmed; nothing is sent before that
+  const inCloud = useRef(null) // content known to be in the cloud
+  const job = useRef(null)
+  const timer = useRef(null)
+  const tries = useRef(0)
+  const at = useRef(0) // when the last sync finished
+  const turn = useRef(0)
 
-  // Brings this phone in line with the signed-in account. Called on sign-in and on "Try again".
-  const sync = useCallback(async (u) => {
-    const local = latest.current
-    const cached = readCachedAccount(u.uid)
-    // This phone already holds this account's progress (it is backed up as it changes),
-    // so open straight away and refresh the account details in the background.
-    if (local.owner === u.uid && cached) {
-      setAccountState(cached); setStatus('in')
-      cloud.loadUser(u.uid).then((saved) => { if (saved?.account) { setAccountState(saved.account); cacheAccount(u.uid, saved.account) } }).catch(() => {})
-      return
-    }
+  const changed = useCallback(() => inCloud.current !== null && content(latest.current, dayStr()) !== inCloud.current, [])
+
+  // Resolves once everything on this phone is in the cloud; rejects when that did not work.
+  const sync = useCallback((uid) => (job.current ||= (async () => {
+    try {
+      for (;;) {
+        const mine = latest.current
+        if (live.current !== uid || mine.owner !== uid) throw new Error('not signed in')
+        const got = await exchange(uid, mine, { changed: changed() })
+        if (live.current !== uid) return
+        if (got.account?.created) setAccountState(got.account)
+        absorb(got.merged)
+        inCloud.current = content(got.merged, dayStr())
+        if (latest.current === mine && !got.dirty) break // otherwise something changed meanwhile: go again
+      }
+      at.current = Date.now(); tries.current = 0
+      setBackup('saved')
+    } catch (e) {
+      if (live.current === uid) setBackup(navigator.onLine === false ? 'waiting' : 'failed')
+      if (cloud.loginGone(e)) cloud.signOut().catch(() => {})
+      throw e
+    } finally { job.current = null }
+  })()), [absorb, changed])
+
+  // Sync now, and keep trying (less and less often) until it works.
+  const attempt = useCallback((uid) => {
+    clearTimeout(timer.current)
+    sync(uid).catch(() => {
+      if (live.current !== uid) return
+      timer.current = setTimeout(() => attempt(uid), Math.min(600, 15 * 2 ** tries.current++) * 1000)
+    })
+  }, [sync])
+
+  // Called when someone is signed in: at opening, after signing in, and on "Try again".
+  const enter = useCallback(async (u) => {
+    const me = ++turn.current // a slow answer to an earlier try must not undo what happened since
+    live.current = u.uid
+    const mine = latest.current
+    const cache = readCache(u.uid)
+    if (mine.owner === u.uid && cache) { setAccountState(cache.account); setStatus('in'); attempt(u.uid); return }
     setStatus('syncing')
-    let saved
-    try { saved = await cloud.loadUser(u.uid) } catch {
-      // Without the saved copy we cannot tell what to keep, so wait for a connection rather than guess.
-      setStatus('offline'); return
-    }
-    // Progress on this phone that belongs to someone else is never mixed into this account.
-    const localMine = !local.owner || local.owner === u.uid
-    const remote = saved?.data
-    if (remote?.profiles?.length && (!localMine || workouts(remote) >= workouts(local) || !local.profiles.length)) {
-      replace({ ...remote, owner: u.uid, lang: local.lang || remote.lang })
-    } else if (!localMine) {
-      replace({ lang: local.lang, settings: local.settings, owner: u.uid })
-    } else {
-      replace({ ...local, owner: u.uid })
-    }
-    const acc = saved?.account || { name: u.name, email: u.email, phone: u.phone, via: u.via }
-    setAccountState(acc)
-    if (acc.created) cacheAccount(u.uid, acc)
-    setStatus('in')
-  }, [replace])
+    const slow = setTimeout(() => { if (turn.current === me) setStatus('offline') }, 8000)
+    try {
+      // Progress on this phone that belongs to someone else is never mixed into this account.
+      const foreign = mine.owner && mine.owner !== u.uid
+      if (foreign) putAside(mine)
+      let ours = foreign ? revive({ lang: mine.lang, owner: u.uid }) : { ...mine, owner: u.uid }
+      const left = readAside(u.uid)
+      if (left) ours = merge(ours, left)
+      const got = await exchange(u.uid, ours, { first: !mine.owner })
+      if (turn.current !== me || live.current !== u.uid) return
+      if (left) forget(ASIDE)
+      inCloud.current = content(got.merged, dayStr())
+      replace(keepView(got.merged, ours))
+      setAccountState(got.account || { name: u.name, email: u.email, phone: u.phone, via: u.via })
+      setBackup('saved')
+      setStatus('in')
+    } catch (e) {
+      // Without the saved copy we cannot tell what is there, so wait for a connection rather than guess.
+      if (cloud.loginGone(e)) cloud.signOut().catch(() => {})
+      else if (turn.current === me) setStatus('offline')
+    } finally { clearTimeout(slow) }
+  }, [attempt, replace])
 
   useEffect(() => {
     if (!cloud.ACCOUNTS_ON) return
     let stop = () => {}
     let alive = true
+    // Never sit on the logo: after a while, say so and offer to try again.
+    const slow = setTimeout(() => setStatus((s) => (s === 'loading' ? 'offline' : s)), 8000)
     cloud.watchUser((u) => {
       if (!alive) return
+      if (!u) { live.current = null; inCloud.current = null; setUser(null); setAccountState(null); setStatus('out'); return }
       setUser(u)
-      if (!u) { setAccountState(null); setStatus('out'); return }
-      sync(u)
-    }).then((fn) => { if (alive) stop = fn; else fn() }).catch(() => setStatus('out'))
-    return () => { alive = false; stop() }
-  }, [sync])
-  const retry = useCallback(() => { if (user) sync(user) }, [user, sync])
+      enter(u)
+    }).then((fn) => { if (alive) stop = fn; else fn() }).catch(() => { setBackup('failed'); setStatus((s) => (s === 'loading' ? 'offline' : s)) })
+    return () => { alive = false; clearTimeout(slow); stop() }
+  }, [enter])
 
-  // Back up a few seconds after each change, and right away when the app goes to the background.
-  const timer = useRef(null)
+  // Back up a few seconds after each change.
   useEffect(() => {
     if (status !== 'in' || !user || state.owner !== user.uid) return
+    if (content(state, dayStr()) === inCloud.current) return
+    setBackup((b) => (b === 'failed' ? b : 'waiting'))
     clearTimeout(timer.current)
-    timer.current = setTimeout(() => cloud.saveData(user.uid, latest.current).catch(() => {}), 2500)
-  }, [state, status, user])
+    timer.current = setTimeout(() => attempt(user.uid), 2500)
+  }, [state, status, user, attempt])
+
+  // Right away when the app goes to the background; again when it returns or the connection does.
   useEffect(() => {
     if (status !== 'in' || !user) return
-    const flush = () => { if (document.visibilityState === 'hidden') cloud.saveData(user.uid, latest.current).catch(() => {}) }
-    document.addEventListener('visibilitychange', flush)
-    return () => document.removeEventListener('visibilitychange', flush)
-  }, [status, user])
+    const onView = () => {
+      if (live.current !== user.uid) return
+      if (document.visibilityState === 'hidden' ? changed() : changed() || Date.now() - at.current > 60000) attempt(user.uid)
+    }
+    const onLine = () => { if (live.current === user.uid) attempt(user.uid) }
+    document.addEventListener('visibilitychange', onView)
+    window.addEventListener('online', onLine)
+    return () => { document.removeEventListener('visibilitychange', onView); window.removeEventListener('online', onLine) }
+  }, [status, user, attempt, changed])
+  useEffect(() => () => clearTimeout(timer.current), [])
 
+  const retry = useCallback(() => { if (live.current && user) enter(user); else location.reload() }, [user, enter])
+  const saveNow = useCallback(async () => {
+    if (!live.current) { location.reload(); return }
+    clearTimeout(timer.current)
+    setBackup('waiting')
+    attempt(live.current)
+  }, [attempt])
+
+  // Saved on this phone at once and sent with the next sync.
   const setAccount = useCallback(async (a) => {
     const next = { ...a, via: user.via, created: a.created || new Date().toISOString() }
+    writeCache({ uid: user.uid, account: next, dirty: true, synced: !!readCache(user.uid)?.synced })
     setAccountState(next)
-    cacheAccount(user.uid, next)
-    await cloud.saveAccount(user.uid, next)
-  }, [user])
+    setBackup('waiting')
+    if (live.current === user.uid) attempt(user.uid)
+  }, [user, attempt])
 
-  const signOut = useCallback(async () => {
+  // Leaves this phone empty for the next person; the progress stays in the account.
+  const leave = useCallback(() => {
+    live.current = null; inCloud.current = null
     clearTimeout(timer.current)
-    try { await cloud.saveData(user.uid, latest.current) } catch { /* saved later by the offline queue */ }
-    await cloud.signOut()
-    forgetAccount()
-    // Clear this phone so the next person starts fresh; their progress stays in their account.
+    forget()
     replace({ lang: latest.current.lang, settings: latest.current.settings })
-  }, [user, replace])
-
-  const deleteAccount = useCallback(async () => {
-    clearTimeout(timer.current)
-    const keep = { lang: latest.current.lang, settings: latest.current.settings }
-    try {
-      await cloud.deleteAccount()
-    } catch (e) {
-      if (e?.code !== 'auth/requires-recent-login') throw e
-      // The progress is already gone; Google wants a fresh sign-in before removing the login itself.
-      await cloud.signOut()
-      forgetAccount()
-      replace(keep)
-      alert(T(keep.lang, 'deleteRelogin'))
-      return
-    }
-    forgetAccount()
-    replace(keep)
+    setStatus('out')
   }, [replace])
 
-  return <Ctx.Provider value={{ status, user, account, setAccount, signOut, deleteAccount, retry }}>{children}</Ctx.Provider>
+  // Signs out only once the cloud has confirmed the latest progress; otherwise it rejects and nothing changes.
+  const signOut = useCallback(async () => {
+    if (navigator.onLine === false || live.current !== user.uid) throw new Error('offline')
+    clearTimeout(timer.current)
+    try { await within(12000, sync(user.uid)) } catch (e) { attempt(user.uid); throw e }
+    await cloud.signOut()
+    leave()
+  }, [user, sync, attempt, leave])
+
+  // `proof`: see cloud.reauthenticate. If deleting fails half-way the phone's copy is saved again,
+  // so the account is either gone completely or still complete.
+  const deleteAccount = useCallback(async (proof) => {
+    await cloud.reauthenticate(proof)
+    live.current = null
+    clearTimeout(timer.current)
+    await job.current?.catch(() => {})
+    try { await cloud.deleteAccount() } catch (e) { live.current = user.uid; inCloud.current = null; attempt(user.uid); throw e }
+    leave()
+  }, [user, attempt, leave])
+
+  return <Ctx.Provider value={{ status, user, account, backup, setAccount, signOut, deleteAccount, retry, saveNow }}>{children}</Ctx.Provider>
 }
 
 export const useAccount = () => useContext(Ctx)

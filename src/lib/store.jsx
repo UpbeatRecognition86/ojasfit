@@ -1,8 +1,9 @@
-import { createContext, useContext, useEffect, useState, useCallback } from 'react'
+import { createContext, useContext, useEffect, useRef, useState, useCallback } from 'react'
 import { APP, PLANS, FREE_PROFILES, PAYMENTS } from '../config.js'
 import { defaultLength } from '../data/journeys.js'
 import { START_TIERS } from '../data/exercises.js'
 import { migrate } from './migrate.js'
+import { merge, stamp, erase, restore, equal, pack } from './merge.js'
 
 // While the app is free, everyone gets full access and no paywall is shown anywhere.
 export const FREE_LAUNCH = PAYMENTS.mode === 'free'
@@ -19,14 +20,83 @@ function load() {
 
 const Ctx = createContext(null)
 
+const readRaw = () => { try { return localStorage.getItem(APP.storageKey) } catch { return null } }
+function writeRaw(state) {
+  const raw = JSON.stringify(state)
+  try { localStorage.setItem(APP.storageKey, raw); return raw } catch { /* full: store old workouts short, as the cloud does */ }
+  try { const short = pack(state, dayStr()); localStorage.setItem(APP.storageKey, short); return short } catch { return raw /* storage blocked */ }
+}
+
+// Another copy of the state (cloud, backup file, other tab), in the current shape.
+export const revive = (s) => migrate({ ...blank(), ...structuredClone(s) })
+
+// The language, the open profile and the order of the list stay as they are on this phone.
+export function keepView(merged, mine) {
+  const at = (p) => { const i = mine.profiles.findIndex((x) => x.id === p.id); return i < 0 ? mine.profiles.length : i }
+  return {
+    ...merged,
+    lang: mine.lang || merged.lang,
+    activeId: merged.profiles.some((p) => p.id === mine.activeId) ? mine.activeId : merged.activeId,
+    viewAt: mine.viewAt ?? merged.viewAt,
+    profiles: [...merged.profiles].sort((p, q) => at(p) - at(q)),
+  }
+}
+
+// `merged` as the next state. Profiles without news stay the same objects (and `mine` itself does if
+// there is no news at all), so nothing on screen, such as a running workout, is rebuilt for nothing.
+function settle(merged, mine) {
+  const self = merge(mine, mine)
+  const next = keepView(merged, mine)
+  if (equal(next, keepView(self, mine))) return mine
+  return { ...next, profiles: next.profiles.map((p) => (equal(p, self.profiles.find((x) => x.id === p.id)) ? mine.profiles.find((x) => x.id === p.id) : p)) }
+}
+
+// Takes in what another tab saved. A different owner means it signed in or out: follow it.
+// `lacking`: storage now misses something this tab has.
+function fromTab(mine, raw) {
+  let theirs
+  try { theirs = revive(JSON.parse(raw)) } catch { return { next: mine, lacking: true } }
+  if (theirs.owner !== mine.owner) return { next: theirs }
+  const m = merge(mine, theirs)
+  return { next: settle(m, mine), lacking: !equal(m, merge(theirs, theirs)) }
+}
+
 export function StoreProvider({ children }) {
+  const seen = useRef(undefined) // what this tab last read from or wrote to storage
+  if (seen.current === undefined) seen.current = readRaw()
   const [state, setState] = useState(load)
+  const latest = useRef(state)
+  latest.current = state
   useEffect(() => {
-    try { localStorage.setItem(APP.storageKey, JSON.stringify(state)) } catch { /* ignore quota errors */ }
+    const raw = readRaw()
+    if (raw && raw !== seen.current) {
+      seen.current = raw
+      const { next } = fromTab(state, raw)
+      if (next !== state) { setState(next); return } // saved on the next pass
+    }
+    seen.current = writeRaw(state)
   }, [state])
-  const update = useCallback((fn) => setState((prev) => { const next = structuredClone(prev); fn(next); return next }), [])
-  const replace = useCallback((s) => setState(migrate({ ...blank(), ...s })), [])
-  return <Ctx.Provider value={{ state, update, replace }}>{children}</Ctx.Provider>
+  useEffect(() => {
+    const onStorage = (e) => {
+      if (e.key !== APP.storageKey || !e.newValue || e.newValue === seen.current) return
+      seen.current = e.newValue
+      const { next, lacking } = fromTab(latest.current, e.newValue)
+      if (next !== latest.current) setState((mine) => fromTab(mine, e.newValue).next)
+      else if (lacking) seen.current = writeRaw(latest.current)
+    }
+    window.addEventListener('storage', onStorage)
+    return () => window.removeEventListener('storage', onStorage)
+  }, [])
+  const update = useCallback((fn) => setState((prev) => { const next = structuredClone(prev); fn(next); return stamp(prev, next, Date.now()) }), [])
+  // Swaps the whole state: signing in and out only. Everything else merges.
+  const replace = useCallback((s) => setState(revive(s)), [])
+  const absorb = useCallback((s) => setState((mine) => {
+    if (mine.owner !== s.owner) return mine // signed out in the meantime
+    return settle(merge(mine, s), mine)
+  }), [])
+  const eraseAll = useCallback(() => setState((mine) => revive(erase(mine, Date.now()))), [])
+  const restoreBackup = useCallback((file) => setState((mine) => restore(mine, revive(file), Date.now())), [])
+  return <Ctx.Provider value={{ state, update, replace, absorb, eraseAll, restoreBackup }}>{children}</Ctx.Provider>
 }
 
 export const useStore = () => useContext(Ctx)

@@ -1,9 +1,11 @@
 import { useEffect } from 'react'
 import { createPortal } from 'react-dom'
+import { useBackLayer } from '../lib/back.js'
 
 // Bottom sheet. Rendered into <body> so it is always positioned against the visible
 // screen, whatever the page underneath is doing, and the page behind cannot scroll.
 export default function Sheet({ onClose, children }) {
+  useBackLayer(onClose) // the phone's Back button closes the sheet
   useEffect(() => {
     const prev = document.body.style.overflow
     document.body.style.overflow = 'hidden'
