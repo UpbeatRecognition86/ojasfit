@@ -115,19 +115,32 @@ const read = (snap) => {
 export async function syncUser(uid, { plan, changed, known }) {
   const { store, db, a } = await fb()
   const at = await ref(uid)
-  const planFor = async (snap) => {
-    if (known && !snap.exists()) await a.currentUser.getIdToken(true) // fails when the login is gone
-    return plan(read(snap))
+  // Login errors have to surface here: thrown inside a transaction, the SDK never settles it.
+  await a.currentUser.getIdToken()
+  const once = async () => {
+    const gone = (snap) => known && !snap.exists()
+    if (!changed) {
+      const snap = await store.getDoc(at)
+      if (gone(snap)) return true
+      if (!plan(read(snap))) return false
+    }
+    return store.runTransaction(db, async (tx) => {
+      const snap = await tx.get(at)
+      if (gone(snap)) return true
+      const write = plan(read(snap))
+      if (write) tx.set(at, write.data ? { ...write, savedAt: store.serverTimestamp() } : write, { merge: true })
+      return false
+    })
   }
-  if (!changed && !(await planFor(await store.getDoc(at)))) return
-  await store.runTransaction(db, async (tx) => {
-    const write = await planFor(await tx.get(at))
-    if (write) tx.set(at, write.data ? { ...write, savedAt: store.serverTimestamp() } : write, { merge: true })
-  })
+  if (await once()) {
+    await a.currentUser.getIdToken(true) // fails when the login is gone too
+    known = false
+    await once()
+  }
 }
 
 // The login behind this phone no longer works: deleted, disabled, or the password was changed.
-export const loginGone = (e) => /user-token-expired|user-not-found|user-disabled|invalid-user-token/.test(e?.code || '')
+export const loginGone = (e) => /user-token-expired|user-not-found|user-disabled|invalid-user-token|invalid-refresh-token/.test(e?.code || '')
 
 // Google deletes a login only shortly after a sign-in, so prove it again first:
 // { password } for email, { confirm, code } for a mobile number, nothing for Google (opens a popup).

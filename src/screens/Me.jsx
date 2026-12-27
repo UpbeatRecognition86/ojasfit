@@ -251,7 +251,7 @@ function AccountCard() {
         <Toggle label={t('updatesTitle')} on={!!a.updates} onChange={(v) => acct.setAccount({ ...a, updates: v })} />
       </div>
       <p className="muted small" role="status">
-        {t(saved)}{acct.backup === 'failed' && <> <button className="link small" style={{ padding: '10px 4px' }} onClick={acct.saveNow}>{t('tryAgain')}</button></>}
+        {t(saved)}{acct.backup === 'failed' && <> <button className="link small" style={{ padding: '10px 4px' }} onClick={() => { setErr(''); acct.saveNow() }}>{t('tryAgain')}</button></>}
       </p>
       {err && <p className="note warn" role="alert">{err}</p>}
       <button className="btn ghost" disabled={busy} onClick={out}><LogOut size={18} /> {busy ? t('syncWaiting') : t('signOut')}</button>
