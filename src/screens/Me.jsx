@@ -1,7 +1,9 @@
 import { useRef, useState } from 'react'
 import { ArrowLeft, Check, Crown, Plus, Trash2, Share2, Download, Upload, Pencil, LogOut, ChevronDown, Trophy } from 'lucide-react'
 import { useAccount } from '../lib/account.jsx'
-import { useStore, activeProfile, stats, isPlus, maxProfiles, dayStr, addDays, weekStart, badges, rank, FREE_LAUNCH } from '../lib/store.jsx'
+import * as cloud from '../lib/cloud.js'
+import { rescaleProgress } from '../lib/merge.js'
+import { useStore, activeProfile, stats, isPlus, maxProfiles, dayStr, addDays, weekStart, badges, rank, revive, FREE_LAUNCH } from '../lib/store.jsx'
 import { useT, LANGS } from '../lib/i18n.js'
 import { JMAP, PMAP } from '../data/journeys.js'
 import { APP, PLANS, PAYMENTS } from '../config.js'
@@ -272,6 +274,7 @@ function EditSheet({ onClose }) {
   const save = () => {
     update((s) => {
       const pp = activeProfile(s)
+      pp.progress = rescaleProgress(pp.progress, pp.days || 3, d.days || 3) // same place in the journey
       Object.assign(pp, { name: d.name.trim() || pp.name, level: d.level, days: d.days, limits: d.limits, quiet: d.quiet, length: d.length, kg: Number(d.kg) || null, cm: Number(d.cm) || null })
     })
     onClose()
@@ -327,23 +330,56 @@ function HoldsCard() {
   )
 }
 
+// Deleting needs proof that it is really you, in the way you signed in.
+function DeleteSheet({ onClose }) {
+  const { t } = useT()
+  const { user, account, deleteAccount } = useAccount()
+  const [value, setValue] = useState('') // password or SMS code
+  const [sent, setSent] = useState(null)
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+  const btn = useRef(null)
+  const via = user.via === 'phone' || user.via === 'password' ? user.via : 'google'
+  const code = via === 'phone' && !sent
+  const go = async () => {
+    setBusy(true); setErr('')
+    try {
+      if (code) setSent(await cloud.sendPhoneCode(user.phone || account.phone, btn.current, true))
+      else return await deleteAccount(via === 'password' ? { password: value } : via === 'phone' ? { confirm: sent, code: value } : undefined)
+    } catch (e) {
+      const k = cloud.errorKey(e)
+      if (k) setErr(t(via === 'password' && k === 'authErrLogin' ? 'delPwWrong' : k))
+    }
+    setBusy(false)
+  }
+  return (
+    <Sheet onClose={busy ? undefined : onClose}>
+      <h2>{t('deleteAccount')}</h2>
+      <p>{t('delWhat')}</p>
+      {via === 'password' && <label className="field">{t('delPw')}<input className="input" type="password" autoComplete="current-password" value={value} onChange={(e) => setValue(e.target.value)} autoFocus /></label>}
+      {via === 'phone' && sent && <label className="field">{t('codeTitle')}<input className="input otp" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={value} onChange={(e) => setValue(e.target.value.replace(/\D/g, '').slice(0, 6))} autoFocus /></label>}
+      {via === 'google' && <p className="muted small">{t('delGoogle')}</p>}
+      {err && <p className="note warn" role="alert">{err}</p>}
+      <button ref={btn} className="btn" style={{ background: 'var(--danger)', color: '#fff' }} disabled={busy || (via === 'password' && !value) || (via === 'phone' && !!sent && value.length !== 6)} onClick={go}>{busy ? t('delBusy') : code ? t('sendCode') : t('delNow')}</button>
+      <button className="btn ghost" disabled={busy} onClick={onClose}>{t('cancel')}</button>
+    </Sheet>
+  )
+}
+
 function AccountCard() {
   const { t } = useT()
   const acct = useAccount()
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
+  const [deleting, setDeleting] = useState(false)
   if (acct.status !== 'in') return null
   const a = acct.account || {}
   const out = async () => {
     if (!confirm(t('signOutAsk'))) return
-    setBusy(true)
-    try { await acct.signOut() } catch { setErr(t('authErrNetwork')); setBusy(false) }
-  }
-  const del = async () => {
-    if (!confirm(t('deleteAsk'))) return
     setBusy(true); setErr('')
-    try { await acct.deleteAccount() } catch { setErr(t('authErrNetwork')); setBusy(false) }
+    try { await acct.signOut() } catch { setErr(t('signOutWait')); setBusy(false) }
   }
+  const saved = { saved: 'syncSaved', failed: 'syncFailed' }[acct.backup] || (navigator.onLine === false ? 'syncOffline' : 'syncWaiting')
   return (
     <div className="card stack">
       <h2 className="h3">{t('account')}</h2>
@@ -351,18 +387,21 @@ function AccountCard() {
         <div className="li"><span className="grow"><b>{a.name}</b>
           <span className="muted small" style={{ display: 'block' }}>{[a.phone && a.phone.replace(/^\+91(\d{5})(\d{5})$/, '+91 $1 $2'), a.email].filter(Boolean).join(' · ')}</span></span>
         </div>
-        <Toggle label={t('updatesTitle')} on={!!a.updates} onChange={(v) => acct.setAccount({ ...a, updates: v }).catch(() => setErr(t('authErrNetwork')))} />
+        <Toggle label={t('updatesTitle')} on={!!a.updates} onChange={(v) => acct.setAccount({ ...a, updates: v })} />
       </div>
-      <p className="muted small">{t('syncNote')}</p>
+      <p className="muted small" role="status">
+        {t(saved)}{acct.backup === 'failed' && <> <button className="link small" style={{ padding: '10px 4px' }} onClick={() => { setErr(''); acct.saveNow() }}>{t('tryAgain')}</button></>}
+      </p>
       {err && <p className="note warn" role="alert">{err}</p>}
-      <button className="btn ghost" disabled={busy} onClick={out}><LogOut size={18} /> {t('signOut')}</button>
-      <button className="link small taplink" style={{ alignSelf: 'center', color: 'var(--danger)' }} disabled={busy} onClick={del}>{t('deleteAccount')}</button>
+      <button className="btn ghost" disabled={busy} onClick={out}><LogOut size={18} /> {busy ? t('syncWaiting') : t('signOut')}</button>
+      <button className="link small taplink" style={{ alignSelf: 'center', color: 'var(--danger)' }} disabled={busy} onClick={() => setDeleting(true)}>{t('deleteAccount')}</button>
+      {deleting && <DeleteSheet onClose={() => setDeleting(false)} />}
     </div>
   )
 }
 
 export function Profile({ nav }) {
-  const { state, update, replace } = useStore()
+  const { state, update, eraseAll, restoreBackup } = useStore()
   const { t, L } = useT()
   const p = activeProfile(state)
   const plus = isPlus(state)
@@ -395,7 +434,7 @@ export function Profile({ nav }) {
     try {
       const data = JSON.parse(await f.text())
       if (!Array.isArray(data.profiles) || !data.profiles.length || !data.profiles.every((x) => x.id && Array.isArray(x.history))) throw new Error('bad')
-      replace({ ...data, owner: state.owner })
+      restoreBackup(revive(data)) // added to what is here, so newer workouts stay
       setMsg('')
     } catch { setMsg(t('importBad')) }
   }
@@ -459,7 +498,7 @@ export function Profile({ nav }) {
         <button className="btn ghost" onClick={() => file.current.click()}><Upload size={18} /> {t('import')}</button>
         <input ref={file} type="file" accept="application/json,.json" hidden onChange={importData} />
         {msg && <p className="note warn">{msg}</p>}
-        <button className="link small taplink" style={{ alignSelf: 'center' }} onClick={() => { if (confirm(t('resetAsk'))) replace({ lang: state.lang, owner: state.owner }) }}>{t('reset')}</button>
+        <button className="link small taplink" style={{ alignSelf: 'center' }} onClick={() => { if (confirm(t('resetAsk'))) eraseAll() }}>{t('reset')}</button>
       </div>
 
       <p className="muted small center">{t('disclaimer')}</p>

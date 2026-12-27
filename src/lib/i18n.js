@@ -453,12 +453,9 @@ Object.assign(S, {
   updatesTitle: ['Tips and updates', 'टिप्स और अपडेट'],
   updatesSub: ['Occasional workout tips and news by email or WhatsApp. Turn off any time.', 'कभी-कभार ईमेल या व्हाट्सऐप पर कसरत की टिप्स और ख़बरें। कभी भी बंद करें।'],
   account: ['Account', 'अकाउंट'],
-  syncNote: ['Your progress is backed up to your account automatically.', 'आपकी प्रगति अपने-आप आपके अकाउंट में सेव होती है।'],
   signOut: ['Sign out', 'साइन आउट'],
   signOutAsk: ['Sign out? Your progress stays in your account and comes back when you sign in.', 'साइन आउट करें? आपकी प्रगति अकाउंट में रहेगी और साइन इन करने पर वापस आ जाएगी।'],
   deleteAccount: ['Delete account', 'अकाउंट मिटाएँ'],
-  deleteAsk: ['Delete your account and all your progress for good? This cannot be undone.', 'अपना अकाउंट और सारी प्रगति हमेशा के लिए मिटाएँ? यह वापस नहीं होगा।'],
-  deleteRelogin: ['Your progress has been deleted. To remove your sign-in as well, sign in again and tap Delete account once more.', 'आपकी प्रगति मिटा दी गई है। साइन-इन भी हटाने के लिए दोबारा साइन इन करें और फिर से "अकाउंट मिटाएँ" दबाएँ।'],
   authErrNetwork: ['No internet connection. Check it and try again.', 'इंटरनेट नहीं है। जाँचकर फिर कोशिश करें।'],
   authErrPhone: ['That mobile number does not look right.', 'यह मोबाइल नंबर सही नहीं लग रहा।'],
   authErrCode: ['That code is wrong or has expired. Try again.', 'कोड ग़लत है या उसकी अवधि ख़त्म हो गई। फिर कोशिश करें।'],
@@ -608,6 +605,21 @@ Object.assign(S, {
   pgBadges: ['{n} of {t}', '{t} में से {n}'],
 })
 // ===== end of design batch A =====
+
+// ---- Backup status, signing out and deleting the account (data safety)
+Object.assign(S, {
+  syncSaved: ['Your progress is saved to your account.', 'आपकी प्रगति आपके अकाउंट में सेव है।'],
+  syncWaiting: ['Saving your progress…', 'आपकी प्रगति सेव हो रही है…'],
+  syncOffline: ['No internet. Your progress is safe on this phone and will be saved to your account when you are online.', 'इंटरनेट नहीं है। आपकी प्रगति इस फ़ोन में सुरक्षित है और इंटरनेट आते ही अकाउंट में सेव हो जाएगी।'],
+  syncFailed: ['Could not save to your account. Your progress is safe on this phone.', 'अकाउंट में सेव नहीं हो पाया। आपकी प्रगति इस फ़ोन में सुरक्षित है।'],
+  signOutWait: ['You are still signed in: your latest progress is not saved to your account yet. Connect to the internet and try again.', 'आप अभी साइन इन ही हैं: आपकी ताज़ा प्रगति अभी अकाउंट में सेव नहीं हुई है। इंटरनेट से जुड़कर फिर कोशिश करें।'],
+  delWhat: ['This deletes your account, your contact details and all your progress straight away, for every profile. It cannot be undone.', 'इससे आपका अकाउंट, संपर्क जानकारी और सभी प्रोफ़ाइल की सारी प्रगति तुरंत मिट जाएगी। यह वापस नहीं होगा।'],
+  delPw: ['Enter your password to confirm', 'पुष्टि के लिए अपना पासवर्ड डालिए'],
+  delPwWrong: ['That password is wrong. Nothing has been deleted.', 'पासवर्ड ग़लत है। कुछ भी नहीं मिटाया गया।'],
+  delGoogle: ['Google will ask you to confirm that it is you.', 'Google आपसे पुष्टि करने को कहेगा कि यह आप ही हैं।'],
+  delNow: ['Delete everything', 'सब कुछ मिटाएँ'],
+  delBusy: ['One moment…', 'एक पल…'],
+})
 
 // For code outside React components.
 export const tr = (lang, key) => (S[key] ? S[key][lang === 'hi' ? 1 : 0] : key)
