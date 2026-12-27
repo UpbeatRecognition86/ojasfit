@@ -521,6 +521,24 @@ Object.assign(S, {
   ladderStep: ['{x}: goal reached ({c} of {n} clean workouts to move up)', '{x}: लक्ष्य पूरा ({n} में से {c} साफ़ कसरतें, फिर अगली)'],
 })
 
+// ===== Design batch A: first minute and progress =====
+Object.assign(S, {
+  heroLine: ['Stronger at home. No equipment.', 'घर पर मज़बूत बनें। बिना किसी सामान के।'],
+  heroSub: ['A coach that plans your week and adjusts it after every workout.', 'एक कोच जो आपका हफ़्ता प्लान करे और हर कसरत के बाद उसे आपके हिसाब से बदले।'],
+  haveAccountShort: ['I have an account', 'मेरा अकाउंट है'],
+  emailWelcomeBack: ['Welcome back', 'फिर से स्वागत है'],
+  emailCreateSub: ['Your progress is saved to it, even if you change phones.', 'आपकी प्रगति इसमें सेव रहती है, फ़ोन बदलने पर भी।'],
+  emailSignInSub: ['Sign in to carry on where you stopped.', 'साइन इन करें और वहीं से आगे बढ़ें जहाँ रुके थे।'],
+  showPw: ['Show password', 'पासवर्ड दिखाएँ'],
+  hidePw: ['Hide password', 'पासवर्ड छिपाएँ'],
+  weekTitle: ['Your first week, {name}', '{name}, आपका पहला हफ़्ता'],
+  weekSub: ['It starts today. Each workout adjusts to how the last one felt.', 'शुरुआत आज से। हर कसरत पिछली के हिसाब से बदलेगी।'],
+  weekTest: ['A short test that shows your coach your level.', 'एक छोटा टेस्ट, जिससे कोच को आपका स्तर पता चले।'],
+  weekRest: ['The days in between are for rest. You can train on another day if you miss one.', 'बीच के दिन आराम के हैं। कोई दिन छूट जाए तो किसी और दिन कर लें।'],
+  seeToday: ["See today's workout", 'आज की कसरत देखें'],
+})
+// ===== end of design batch A =====
+
 // For code outside React components.
 export const tr = (lang, key) => (S[key] ? S[key][lang === 'hi' ? 1 : 0] : key)
 
