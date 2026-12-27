@@ -89,7 +89,7 @@ export default function App() {
     case 'paywall': body = <Paywall nav={nav} />; break
     case 'calibrate': body = <Calibrate hid={route.hid} nav={nav} />; break
     case 'recap': body = <Recap hid={route.hid} nav={nav} />; break
-    case 'addProfile': body = <Onboarding add onDone={nav.back} />; break
+    case 'addProfile': body = <Onboarding add onCancel={nav.back} onDone={() => swap('home')} />; break
     case 'session': {
       const tpl = route.jid ? JMAP[route.jid] : PMAP[route.pid]
       body = tpl

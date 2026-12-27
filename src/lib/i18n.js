@@ -553,6 +553,62 @@ Object.assign(S, {
   holdClear: ['Bring back', 'वापस लाएँ'],
 })
 
+// ===== Design batch A: first minute and progress =====
+Object.assign(S, {
+  heroLine: ['Stronger at home. No equipment.', 'घर पर मज़बूत बनें। बिना किसी सामान के।'],
+  heroSub: ['A coach that plans your week and adjusts it after every workout.', 'एक कोच जो आपका हफ़्ता प्लान करे और हर कसरत के बाद उसे आपके हिसाब से बदले।'],
+  haveAccountShort: ['I have an account', 'मेरा अकाउंट है'],
+  emailWelcomeBack: ['Welcome back', 'फिर से स्वागत है'],
+  emailCreateSub: ['Your progress is saved to it, even if you change phones.', 'आपकी प्रगति इसमें सेव रहती है, फ़ोन बदलने पर भी।'],
+  emailSignInSub: ['Sign in to carry on where you stopped.', 'साइन इन करें और वहीं से आगे बढ़ें जहाँ रुके थे।'],
+  showPw: ['Show password', 'पासवर्ड दिखाएँ'],
+  hidePw: ['Hide password', 'पासवर्ड छिपाएँ'],
+  weekTitle: ['Your first week, {name}', '{name}, आपका पहला हफ़्ता'],
+  weekSub: ['It starts today. Each workout adjusts to how the last one felt.', 'शुरुआत आज से। हर कसरत पिछली के हिसाब से बदलेगी।'],
+  weekTest: ['A short timed test. The same one ends your journey.', 'घड़ी के साथ एक छोटा टेस्ट। यही यात्रा के अंत में फिर होगा।'],
+  weekRest: ['The days in between are for rest. You can train on another day if you miss one.', 'बीच के दिन आराम के हैं। कोई दिन छूट जाए तो किसी और दिन कर लें।'],
+  seeToday: ["See today's workout", 'आज की कसरत देखें'],
+
+  // Progress
+  pgEmpty: ['Finish your first workout and your starting numbers will appear here.', 'पहली कसरत पूरी करें, फिर आपके शुरुआती नंबर यहाँ दिखेंगे।'],
+  pgSince: ['Since {d}', '{d} से अब तक'],
+  pgMoreReps: ['more reps in one set', 'रेप्स ज़्यादा, एक सेट में'],
+  pgMoreSec: ['more seconds in one set', 'सेकंड ज़्यादा, एक सेट में'],
+  pgRepsOne: ['reps in one set', 'रेप्स, एक सेट में'],
+  pgSecOne: ['seconds in one set', 'सेकंड, एक सेट में'],
+  pgFasterOn: ['faster on the same Peak', 'कम समय, उसी चोटी पर'],
+  pgStart: ['Your starting point', 'आपकी शुरुआत'],
+  pgStartNote: ['Do this move in another workout with strict form and effort 3 or less, and the change shows here.', 'यही कसरत किसी और सेशन में सही तरीक़े से और 3 या उससे कम मेहनत पर करें, बदलाव यहाँ दिखेगा।'],
+  pgLevel: ['Level so far', 'अभी बराबर'],
+  pgLevelNote: ['No clean set has beaten your first one yet. A bigger set or a faster Peak will show here.', 'अभी कोई साफ़ सेट पहले वाले से बड़ा नहीं हुआ। बड़ा सेट या चोटी पर कम समय यहाँ दिखेगा।'],
+  pgNoClean: ['No clean set yet', 'अभी कोई साफ़ सेट नहीं'],
+  pgNoCleanNote: ['Rate a workout with strict form and effort 3 or less to set your starting numbers.', 'किसी कसरत को सही तरीक़े और 3 या उससे कम मेहनत के साथ रेट करें, शुरुआती नंबर बन जाएँगे।'],
+  pgMoves: ['Stronger in {n} moves', '{n} कसरतों में ज़्यादा ताक़त'],
+  pgMoves1: ['Stronger in 1 move', '1 कसरत में ज़्यादा ताक़त'],
+  pgMovesSub: ['Your first clean set and your best one since.', 'आपका पहला साफ़ सेट और उसके बाद का सबसे अच्छा।'],
+  pgAll: ['Show all {n}', 'सभी {n} देखें'],
+  pgLess: ['Show fewer', 'कम देखें'],
+  pgRest: ['{n} more moves are waiting for a set bigger than the first.', '{n} और कसरतों में पहले से बड़ा सेट बाक़ी है।'],
+  pgPeaks: ['Peaks, first and latest', 'चोटियाँ, पहली बार और अब'],
+  pgPeaksSub: ['Same work each time, so the clock tells the truth.', 'हर बार वही कसरत, इसलिए घड़ी सच बताती है।'],
+  pgFirst: ['First', 'पहली बार'],
+  pgLatest: ['Latest', 'ताज़ा'],
+  pgFaster: ['{x} faster', '{x} कम समय'],
+  pgSlower: ['{x} slower', '{x} ज़्यादा समय'],
+  pgSame: ['Same time', 'वही समय'],
+  pgOnce: ['Climbed once. Climb the same Peak and split again to compare.', 'एक बार चढ़ी। तुलना के लिए वही चोटी उसी हिस्से तक फिर चढ़ें।'],
+  pgNoPeak: ['Climb the same Peak twice and both times show here.', 'एक ही चोटी दो बार चढ़ें, दोनों समय यहाँ दिखेंगे।'],
+  pgWeek: ['{n} of {g} minutes this week', 'इस हफ़्ते {g} में से {n} मिनट'],
+  pgGoal: ['Goal {n}', 'लक्ष्य {n}'],
+  pgLaddersSub: ['The move you train now on each ladder.', 'हर सीढ़ी पर आप अभी कौन-सी कसरत करते हैं।'],
+  pgStep: ['Step {n} of {t}', 'पायदान {n} / {t}'],
+  pgUp1: ['1 step up', '1 पायदान ऊपर'],
+  pgUp: ['{n} steps up', '{n} पायदान ऊपर'],
+  pgTotals: ['{n} workouts · {m} min', '{n} कसरतें · {m} मिनट'],
+  pgBadges: ['{n} of {t}', '{t} में से {n}'],
+})
+// ===== end of design batch A =====
+
 // For code outside React components.
 export const tr = (lang, key) => (S[key] ? S[key][lang === 'hi' ? 1 : 0] : key)
 
