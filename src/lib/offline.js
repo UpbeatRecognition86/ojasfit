@@ -36,7 +36,7 @@ export function startOffline() {
       const look = () => {
         if (document.visibilityState !== 'visible' || Date.now() - last < 6 * 36e5) return
         last = Date.now()
-        reg.update().catch(() => {})
+        reg?.update().catch(() => {})
       }
       setTimeout(look, 3000)
       document.addEventListener('visibilitychange', look)
