@@ -1,0 +1,41 @@
+/* Anek Devanagari, the same variable font files as @fontsource-variable/anek-devanagari/wght.css,
+   declared here so two faults in the package's faces can be corrected:
+   1. Its line box is 101% above the baseline and 69% below, which puts capitals (64% tall) 16% of the
+      type size above the centre of any button, chip or row. 117/53 keeps the same total height and
+      centres capitals and the Devanagari headline-to-baseline body exactly.
+   2. Its middle dot (U+00B7) is a combining mark with no width, so "Nilgiri · Summit" lost a space.
+      That one character is left out of the Latin range and comes from the phone's own font.
+   If the package is updated, check the file names and ranges against its wght.css. */
+@font-face {
+  font-family: 'Anek Devanagari Variable';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 800;
+  ascent-override: 117%;
+  descent-override: 53%;
+  line-gap-override: 0%;
+  src: url('@fontsource-variable/anek-devanagari/files/anek-devanagari-devanagari-wght-normal.woff2') format('woff2');
+  unicode-range: U+0900-097F, U+1CD0-1CF9, U+200C-200D, U+20A8, U+20B9, U+20F0, U+25CC, U+A830-A839, U+A8E0-A8FF, U+11B00-11B09;
+}
+@font-face {
+  font-family: 'Anek Devanagari Variable';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 800;
+  ascent-override: 117%;
+  descent-override: 53%;
+  line-gap-override: 0%;
+  src: url('@fontsource-variable/anek-devanagari/files/anek-devanagari-latin-ext-wght-normal.woff2') format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Anek Devanagari Variable';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 800;
+  ascent-override: 117%;
+  descent-override: 53%;
+  line-gap-override: 0%;
+  src: url('@fontsource-variable/anek-devanagari/files/anek-devanagari-latin-wght-normal.woff2') format('woff2');
+  unicode-range: U+0000-00B6, U+00B8-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}

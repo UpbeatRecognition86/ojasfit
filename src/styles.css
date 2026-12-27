@@ -317,3 +317,12 @@ label.field { display: flex; flex-direction: column; gap: 6px; font-weight: 650;
 .pip { width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--ok); }
 .pip.on { background: var(--ok); }
 button.rung { width: 100%; text-align: left; border-top: 1px solid var(--line); }
+
+/* ================= Design batch A: type =================
+   Hindi: letter-spacing pulls the headline stroke of a word apart, and vowel signs need 97% above and
+   39% below the baseline (measured at weight 800), so tight Latin line heights make two lines collide. */
+html[lang='hi'] * { letter-spacing: 0 !important; }
+html[lang='hi'] h1 { line-height: 1.36; }
+html[lang='hi'] h2, html[lang='hi'] .ex-name { line-height: 1.38; }
+/* Inputs clip to their own line box: give it the font's full 170%. */
+.input, .input input { line-height: 1.7; }
