@@ -11,6 +11,8 @@
 //                                                           state.erasedAt   "Erase everything"
 // Progress saved by versions without stamps counts as changed at its last workout.
 
+import { dropStruck } from './result.js'
+
 // ---------- comparing ----------
 const sorted = (_, v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, v[k]])) : v)
 const text = (v) => JSON.stringify(v, sorted) ?? ''
@@ -26,7 +28,7 @@ const rank = (a, b, at, of) => {
 
 // ---------- what belongs together ----------
 const PROFILE_SETTINGS = ['name', 'goal', 'level', 'limits', 'quiet', 'kg', 'cm', 'days', 'length', 'journeyId', 'adapt']
-const PROFILE_JOINED = ['id', 'history', 'weights', 'pbs', 'points', 'progress', 'completed', 'updatedAt', 'coachAt', 'born']
+const PROFILE_JOINED = ['id', 'history', 'weights', 'pbs', 'points', 'progress', 'completed', 'updatedAt', 'coachAt', 'born', 'struck']
 const VIEW = ['lang', 'activeId']
 const STATE_JOINED = ['profiles', 'gone', 'erasedAt', 'owner', 'v', 'updatedAt', 'viewAt']
 const settingsOf = (p) => only(p, PROFILE_SETTINGS)
@@ -80,6 +82,12 @@ function mergeProfile(a, b) {
     coachAt: Math.max(...[a, b].map((p) => p.coachAt ?? lastId(p))),
   }
   if (a.born || b.born) out.born = top(a.born, b.born)
+  // Peak times taken off as wrong stay off, whichever copy still has them.
+  if (a.struck || b.struck) {
+    out.struck = {}
+    for (const k of new Set([...Object.keys(a.struck || {}), ...Object.keys(b.struck || {})])) out.struck[k] = [...new Set([...(a.struck?.[k] || []), ...(b.struck?.[k] || [])])].sort((x, y) => x - y)
+    dropStruck(out)
+  }
   return out
 }
 
@@ -156,20 +164,42 @@ export function restore(state, file, now) {
 // ---------- the copy in the cloud ----------
 // firestore.rules refuses 900,000 characters, and Firestore itself refuses about 1 MB.
 const MAX_CHARS = 890000, MAX_BYTES = 1000000
-const SHORT = ['id', 'date', 'title', 'jid', 'idx', 'pid', 'split', 'minutes', 'seconds', 'time', 'kcal', 'points', 'pb', 'reps', 'loops', 'rpe', 'tech', 'weekDone']
-const TOTALS = ['id', 'date', 'minutes', 'kcal', 'points', 'pid', 'split', 'time']
+const SHORT = ['id', 'date', 'title', 'jid', 'idx', 'pid', 'split', 'minutes', 'seconds', 'time', 'kcal', 'points', 'pb', 'reps', 'loops', 'rpe', 'tech', 'weekDone', 'goal', 'first', 'noTime', 'done', 'fb']
+const TOTALS = ['id', 'date', 'minutes', 'kcal', 'points', 'pid', 'split', 'time', 'goal', 'rpe', 'tech', 'done', 'fb']
 // Full detail for [days] or the last [n] workouts, short for the next, totals only for the rest.
 const LEVELS = [{ full: [90, 30], short: [Infinity, 0] }, { full: [30, 20], short: [365, 30] }, { full: [0, 12], short: [0, 30] }]
 
 function compact(state, today, level) {
   const { full, short } = LEVELS[level]
   const age = (h) => (Date.parse(today) - Date.parse(h.date)) / 864e5
+  // Shortened workouts keep what the Progress tab compares with: each move's first clean set, and
+  // which ladders moved.
+  const slim = (h, firsts) => {
+    const { done, fb, ...rest } = h
+    const keep = Object.fromEntries(Object.entries(done || {}).filter(([ex]) => firsts.get(ex) === h))
+    const moved = ['promoted', 'regressed'].filter((k) => fb?.[k]?.length).map((k) => [k, fb[k].map((x) => ({ tree: x.tree, ex: x.ex }))])
+    return { ...rest, ...(Object.keys(keep).length && { done: keep }), ...(moved.length && { fb: Object.fromEntries(moved) }) }
+  }
   const pick = (h, keys) => Object.fromEntries(keys.filter((k) => h[k] != null && h[k] !== false).map((k) => [k, h[k]]))
-  return { ...state, profiles: state.profiles.map((p) => ({ ...p, history: (p.history || []).map((h, i, all) => {
-    const back = all.length - i
-    if (back <= full[1] || age(h) <= full[0]) return h
-    return pick(h, back <= short[1] || age(h) <= short[0] ? SHORT : TOTALS)
-  }) })) }
+  return { ...state, profiles: state.profiles.map((p) => {
+    const firsts = firstClean(p.history || [])
+    return { ...p, history: (p.history || []).map((h, i, all) => {
+      const back = all.length - i
+      if (back <= full[1] || age(h) <= full[0]) return h
+      return pick(slim(h, firsts), back <= short[1] || age(h) <= short[0] ? SHORT : TOTALS)
+    }) }
+  }) }
+}
+
+// Each move's first workout with a clean set, as moveGains in progress.js counts it.
+function firstClean(history) {
+  const firsts = new Map()
+  for (const h of [...history].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0))) {
+    if (!h.done || h.tech !== 1 || !(h.rpe <= 3)) continue
+    const hurt = (h.flags || []).filter((f) => f.how === 'pain').map((f) => f.ex)
+    for (const [ex, n] of Object.entries(h.done)) if (n > 0 && !hurt.includes(ex) && !firsts.has(ex)) firsts.set(ex, h)
+  }
+  return firsts
 }
 
 // The text to store: as much detail as fits.

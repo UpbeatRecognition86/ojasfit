@@ -21,7 +21,8 @@ export function moveGains(p) {
       m.to = Math.max(m.to, n)
     }
   }
-  for (const m of Object.values(moves)) if (m.times > 1) m.to = Math.max(m.to, p.best?.[m.ex] || 0)
+  // The best set counts even when the workout it came from has been shortened (see compact in merge.js).
+  for (const m of Object.values(moves)) m.to = Math.max(m.to, p.best?.[m.ex] || 0)
   const all = Object.values(moves)
   return {
     better: all.filter((m) => m.to > m.from).sort((a, b) => b.to / b.from - a.to / a.from || b.times - a.times),

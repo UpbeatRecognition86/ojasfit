@@ -2,6 +2,8 @@
 // Usage: node scripts/check-merge.mjs
 import assert from 'node:assert/strict'
 import { merge, stamp, erase, restore, content, pack, rescaleProgress } from '../src/lib/merge.js'
+import { moveGains, stepsClimbed, peakTimes } from '../src/lib/progress.js'
+import { removeTime } from '../src/lib/result.js'
 
 let n = 0
 const test = (name, fn) => { try { fn(); n++ } catch (e) { console.error(`FAIL ${name}\n${e.message}`); process.exitCode = 1 } }
@@ -215,6 +217,28 @@ test('an athlete who stopped months ago keeps the details of their last workouts
   const s = big(60, 2)
   const h = JSON.parse(pack(s, '2027-12-31')).profiles[0].history
   assert.ok(h.at(-1).moves && h.at(-10).fb)
+})
+
+// ---- what the Progress tab says survives the shortened backup
+test('gains, ladder steps and Peak times read the same from an old, shortened backup', () => {
+  const start = Date.UTC(2026, 0, 5)
+  const history = Array.from({ length: 120 }, (_, k) => work(start + k * 3 * DAY, {
+    rpe: k % 7 === 5 ? 4 : 3, tech: 1, done: { squat: 10 + Math.floor(k / 12), ...(k % 2 ? { plank: 20 + k / 4 } : { lunge: 8 }) }, flags: k === 0 ? [{ ex: 'squat', how: 'pain' }] : [],
+    fb: { msg: 'x', promoted: k % 30 === 20 ? [{ tree: 'legs', ex: 'lunge' }] : [], regressed: [] },
+  }))
+  const p = prof('a', { history, best: { squat: 19, plank: 49, lunge: 8 } })
+  const back = JSON.parse(pack(state([p]), '2026-12-31')).profiles[0]
+  assert.equal(back.history[50].moves, undefined)
+  const brief = (x) => moveGains(x).better.map((m) => [m.ex, m.from, m.to, m.since]).sort()
+  assert.deepEqual(brief(back), brief(p))
+  assert.deepEqual(stepsClimbed(back), stepsClimbed(p))
+  assert.deepEqual(peakTimes(back), peakTimes(p))
+})
+test('a Peak time removed on one phone does not come back from another', () => {
+  const h = [work(T0, { pid: 'nilgiri', split: 'summit', time: 1, pb: true }), work(T0 + DAY, { pid: 'nilgiri', split: 'summit', time: 400 })]
+  const mine = prof('a', { history: structuredClone(h), pbs: { 'nilgiri:summit': 1 } }), other = structuredClone(mine)
+  removeTime(mine, 'nilgiri:summit')
+  for (const m of [merge(state([mine]), state([other])), merge(state([other]), state([mine]))]) assert.equal(m.profiles[0].pbs['nilgiri:summit'], 400)
 })
 
 if (!process.exitCode) console.log(`Progress merge: ${n} checks hold.`)
