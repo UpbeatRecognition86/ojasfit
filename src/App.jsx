@@ -5,12 +5,13 @@ import { useT } from './lib/i18n.js'
 import { JMAP, PMAP, pbKey } from './data/journeys.js'
 import { totalSessions, daysPerWeek, mainMoves } from './lib/plan.js'
 import { ENOUGH, hasStruck, dropStruck } from './lib/result.js'
+import { keepLive } from './lib/live.js'
 import { startHistory, pushScreen, swapScreen, resetScreen } from './lib/back.js'
 import Onboarding from './screens/Onboarding.jsx'
 import { SignIn, Details, Splash } from './screens/Account.jsx'
 import { useAccount } from './lib/account.jsx'
 import Session from './screens/Session.jsx'
-import { Home, Journeys, JourneyDetail, Explore, Finish, Short, Calibrate, Recap } from './screens/Main.jsx'
+import { Home, Journeys, JourneyDetail, Explore, Finish, Short, Gone, Calibrate, Recap } from './screens/Main.jsx'
 import { Progress, Profile, Paywall } from './screens/Me.jsx'
 
 const TABS = [['home', Sparkles], ["journeys", MapIcon], ['explore', Dumbbell], ['progress', BarChart3], ['profile', User]]
@@ -58,6 +59,13 @@ export default function App() {
   // A copy from another phone can bring back a Peak time that was removed here: take it off again.
   useEffect(() => { if (profile && hasStruck(profile)) update((s) => s.profiles.forEach(dropStruck)) }, [profile, update])
 
+  // Unfinished workouts of someone who is no longer here go too.
+  useEffect(() => { keepLive(state.profiles.map((p) => p.id)) }, [state.profiles])
+  // A workout goes on to its end even if the profile is removed on another phone meanwhile.
+  const [playing, setPlaying] = useState(false)
+  useEffect(() => { if (route.name !== 'session') setPlaying(false) }, [route])
+  const alone = (playing && route.name === 'session') || route.name === 'gone'
+
   const go = useCallback((name, params = {}) => { const r = { name, ...params }; pushScreen(r); setRoute(r) }, [])
   const swap = useCallback((name, params = {}) => { const r = { name, ...params }; swapScreen(r); setRoute(r) }, [])
   const resuming = useRef(null) // the workout being carried on, until it is left or finished
@@ -71,18 +79,22 @@ export default function App() {
   if (acct.status === 'syncing') return <div className="app"><Splash text={t('loadingProgress')} /></div>
   if (acct.status === 'offline') return <div className="app"><Splash text={t('authErrNetwork')} onRetry={acct.retry} /></div>
   if (acct.status === 'in' && !acct.account?.created) return <div className="app"><Details /></div>
-  if (!onboarded || !profile) return <div className="app"><Onboarding name={acct.account?.name} onDone={() => { setOnboarded(true); swap('home') }} /></div>
+  if (!alone && (!onboarded || !profile)) return <div className="app"><Onboarding name={acct.account?.name} onDone={() => { setOnboarded(true); swap('home') }} /></div>
 
   const finish = ({ live, seconds, coreSeconds, reps, rounds, done, share, clean, skipped, away }) => {
     const { route: from, session: ses, date } = live
     const tpl = from.jid ? JMAP[from.jid] : null
     const index = from.idx || 0
+    // Always saved to the person who started it, whoever is open now.
+    if (!state.profiles.some((x) => x.id === live.profileId)) { swap('gone', { who: live.name }); return }
     if (share < ENOUGH) { swap('short', { jid: from.jid, pid: from.pid, idx: index, split: from.split }); return }
     const minutes = Math.max(1, Math.round(seconds / 60))
     const kcal = Math.round(ses.kcalPerSec * seconds)
     const hid = Date.now()
     update((s) => {
-      const p = activeProfile(s)
+      const p = s.profiles.find((x) => x.id === live.profileId)
+      if (!p) return
+      s.activeId = p.id
       const st = stats(p)
       const firstToday = !st.days.has(date)
       p.pbs = p.pbs || {}
@@ -124,6 +136,7 @@ export default function App() {
     case 'paywall': body = <Paywall nav={nav} />; break
     case 'finish': body = <Finish hid={route.hid} nav={nav} />; break
     case 'short': body = <Short route={route} nav={nav} />; break
+    case 'gone': body = <Gone name={route.who} nav={nav} />; break
     case 'calibrate': body = <Calibrate hid={route.hid} nav={nav} />; break
     case 'recap': body = <Recap hid={route.hid} nav={nav} />; break
     case 'addProfile': body = <Onboarding add onCancel={nav.back} onDone={() => swap('home')} />; break
@@ -132,7 +145,7 @@ export default function App() {
       const live = route.resume ? resuming.current : null
       const tpl = jid ? JMAP[jid] : PMAP[pid]
       body = tpl
-        ? <Session key={live ? 'live' : `${jid}${pid}${idx}`} tpl={tpl} index={idx || 0} split={split} route={{ jid, pid, idx: idx || 0 }} resume={live} onBack={nav.back} onLeave={home} onFinish={finish} />
+        ? <Session key={live ? 'live' : `${jid}${pid}${idx}`} tpl={tpl} index={idx || 0} split={split} route={{ jid, pid, idx: idx || 0 }} resume={live} onPlay={() => setPlaying(true)} onBack={nav.back} onLeave={home} onFinish={finish} />
         : <Home nav={nav} today={today} />
       break
     }

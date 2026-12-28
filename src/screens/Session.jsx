@@ -150,10 +150,11 @@ export function sessionSummary(session, t, L) {
 }
 
 // Preview of a session, then the guided player.
-export default function Session({ tpl, index, split: split0, route, resume = null, onBack, onLeave, onFinish }) {
+export default function Session({ tpl, index, split: split0, route, resume = null, onPlay, onBack, onLeave, onFinish }) {
   const { state, update } = useStore()
   const { t, L } = useT()
-  const profile = activeProfile(state)
+  const last = useRef(null) // stays when the profile is removed on another phone during the workout
+  const profile = (last.current = activeProfile(state) || last.current)
   const adapt = todayAdapt(profile)
   const [open, setOpen] = useState(null)
   const [adapting, setAdapting] = useState(false)
@@ -163,10 +164,11 @@ export default function Session({ tpl, index, split: split0, route, resume = nul
   useEffect(() => { keepPhotos(session.steps.map((x) => x.ex)) }, [session])
   const [live, setLive] = useState(resume)
   const [removing, setRemoving] = useState(false)
+  useEffect(() => { if (live) onPlay() }, [live]) // eslint-disable-line react-hooks/exhaustive-deps
 
   if (live) return <Player live={live} onExit={onLeave} onFinish={onFinish} />
   // The workout belongs to the day it starts on, and stays as it is now until it ends.
-  const start = () => { beep(660, 80); setLive({ v: 1, profileId: profile.id, date: dayStr(), route: { ...route, split }, session }) }
+  const start = () => { beep(660, 80); setLive({ v: 1, profileId: profile.id, name: profile.name, date: dayStr(), route: { ...route, split }, session }) }
   const key = tpl.pool ? null : pbKey(tpl.id, split)
   const best = key && profile.pbs?.[key]
 

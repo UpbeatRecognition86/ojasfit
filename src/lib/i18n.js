@@ -649,6 +649,8 @@ Object.assign(S, {
   shortTitle: ['We stop here today, {name}', '{name}, आज यहीं तक'],
   shortSub: ['Less than half of the main workout was done, so it does not count yet. Nothing is lost: the same session is waiting whenever you are ready.', 'मुख्य कसरत आधी से कम हुई, इसलिए अभी यह गिनी नहीं जाएगी। कुछ भी नहीं गया: यही सेशन आपका इंतज़ार करेगा।'],
   shortTip: ['Short on time or energy? Adapt session cuts it to 15 or 20 minutes.', 'समय या दम कम है? "सेशन बदलें" से इसे 15 या 20 मिनट का कर लें।'],
+  goneTitle: ['This workout cannot be saved', 'यह कसरत सेव नहीं हो सकती'],
+  goneSub: ['The profile {name} was removed on another phone while you were training. The workout has not been added to anyone else.', 'कसरत के दौरान {name} की प्रोफ़ाइल दूसरे फ़ोन से हटा दी गई। यह कसरत किसी और के रिकॉर्ड में नहीं जोड़ी गई है।'],
   shortHome: ['Back to Coach', 'कोच पर वापस'],
   shortAgain: ['Look at the session again', 'सेशन दोबारा देखें'],
   // finish, rating, recap

@@ -540,6 +540,21 @@ export function Short({ route, nav }) {
   )
 }
 
+// The profile was removed on another phone while its workout was going on.
+export function Gone({ name, nav }) {
+  const { t } = useT()
+  return (
+    <div className="cheer">
+      <div className="cheer-photo"><Demo ex={EX.breathing} size={300} animate={false} /></div>
+      <div className="cheer-text">
+        <h1>{t('goneTitle')}</h1>
+        <p className="cheer-sub">{t('goneSub', { name: name || '' })}</p>
+      </div>
+      <button className="btn lg" onClick={nav.home}>{t('shortHome')}</button>
+    </div>
+  )
+}
+
 export function Calibrate({ hid, nav }) {
   const { state, update } = useStore()
   const { t, L } = useT()
