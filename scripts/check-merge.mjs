@@ -4,6 +4,9 @@ import assert from 'node:assert/strict'
 import { merge, stamp, erase, restore, content, pack, rescaleProgress } from '../src/lib/merge.js'
 import { moveGains, stepsClimbed, peakTimes } from '../src/lib/progress.js'
 import { removeTime } from '../src/lib/result.js'
+import { applyFeedback, clearHold, holds, buildSession, ladderStatus } from '../src/lib/plan.js'
+import { migrate } from '../src/lib/migrate.js'
+import { JMAP } from '../src/data/journeys.js'
 
 let n = 0
 const test = (name, fn) => { try { fn(); n++ } catch (e) { console.error(`FAIL ${name}\n${e.message}`); process.exitCode = 1 } }
@@ -239,6 +242,91 @@ test('a Peak time removed on one phone does not come back from another', () => {
   const mine = prof('a', { history: structuredClone(h), pbs: { 'nilgiri:summit': 1 } }), other = structuredClone(mine)
   removeTime(mine, 'nilgiri:summit')
   for (const m of [merge(state([mine]), state([other])), merge(state([other]), state([mine]))]) assert.equal(m.profiles[0].pbs['nilgiri:summit'], 400)
+})
+
+// ---- pain on one phone, ratings on the other
+const HOUR = 36e5
+const day = (t) => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
+// Someone on incline push-ups, one clean workout away from the next rung.
+const athlete = (o = {}) => migrate(state([withWork(prof('a', { level: 'inter', ladders: 3, rest: 75, journeyId: 'strength', length: 45, tiers: { push: 1, shoulders: 1, legs: 1, hips: 1, core: 1, engine: 1 }, loads: { incline_pushup: 1, squat: 1 }, mastery: { push: { clean: 1, hard: 0, ex: 'incline_pushup', at: day(T0 - 5 * DAY), got: [T0 - 5 * DAY] }, legs: { clean: 1, hard: 0, ex: 'squat', at: day(T0 - 5 * DAY), got: [T0 - 5 * DAY] } }, ...o }), T0 - 5 * DAY)]))
+const rate = (s, t, { pain, part, rpe = 3 } = {}) => edit(s, t, (x) => {
+  const p = x.profiles[0]
+  const done = { incline_pushup: 12, squat: 18 }
+  const h = work(t, { rpe, tech: 1, done, trees: ['push', 'legs'], date: day(t) })
+  p.history.push(h); p.points += 300
+  h.fb = applyFeedback(p, { trees: ['push', 'legs'], plan: done }, rpe, 1, pain ? [{ ex: pain, how: 'pain', part }] : [], done, day(t), t)
+})
+const back = (s, t, what) => edit(s, t, (x) => clearHold(x.profiles[0], what, t))
+const p0 = (s) => s.profiles[0]
+const heldOn = (s, t) => holds(p0(s), day(t)).map((h) => h.ex || h.part).sort()
+
+test('pain flagged on one phone survives a rating made on another, whichever came last', () => {
+  const base = athlete()
+  for (const [painAt, rateAt] of [[T0, T0 + HOUR], [T0 + HOUR, T0]]) {
+    const m = both(rate(base, painAt, { pain: 'incline_pushup', part: 'wrists' }), rate(base, rateAt))
+    assert.deepEqual(heldOn(m, T0 + DAY), ['incline_pushup', 'wrists'])
+    assert.ok(p0(m).frozen.push && p0(m).swaps.incline_pushup && p0(m).avoids.wrists)
+    assert.equal(p0(m).tiers.push, 1, 'no promotion on the ladder that hurt')
+    assert.equal(p0(m).mastery.push.clean, 0)
+    assert.ok(p0(m).loads.incline_pushup <= 0.65)
+    for (let i = 1; i < 6; i++) for (const x of buildSession(JMAP.strength, i, p0(m), {}, { date: day(T0 + DAY) }).steps) assert.ok(!['incline_pushup', 'pushup', 'knee_pushup'].includes(x.ex), x.ex)
+  }
+})
+test('a promotion earned before the pain, and other ladders, are kept', () => {
+  const base = athlete()
+  const b = rate(base, T0)
+  assert.deepEqual([p0(b).tiers.push, p0(b).tiers.legs], [2, 2])
+  const later = rate(b, T0 + 3 * DAY) // same phone again, still unaware
+  const m = both(rate(base, T0 + HOUR, { pain: 'squat', part: 'knees' }), later)
+  assert.equal(p0(m).tiers.push, 2)
+  assert.equal(p0(m).tiers.legs, 2, 'earned an hour before it hurt')
+  assert.equal(p0(m).mastery.legs.clean, 0)
+  assert.equal(ladderStatus(p0(m), null, day(T0 + 4 * DAY)).legs.frozen, p0(m).frozen.legs)
+})
+test('a body part on hold also takes back what other ladders that load it were given', () => {
+  const base = athlete()
+  const a = rate(base, T0, { pain: 'jumping_jacks', part: 'knees' })
+  const m = both(a, rate(base, T0 + HOUR))
+  assert.equal(p0(m).tiers.legs, 1)
+  assert.equal(p0(m).tiers.push, 2, 'push loads no knees')
+})
+test('three phones: the hold is there and the ladder waits, in every order', () => {
+  const base = athlete()
+  const a = rate(base, T0, { pain: 'incline_pushup', part: 'wrists' }), b = rate(base, T0 + HOUR), c = rate(rate(base, T0 + 2 * HOUR), T0 + 3 * DAY, { rpe: 2 })
+  const all = merge(merge(a, b), c)
+  for (const m of [merge(a, merge(b, c)), merge(merge(c, a), b), merge(merge(b, c), a), merge(c, merge(b, a)), merge(all, b), merge(all, a), merge(c, all)]) same(m, all, 'order must not matter')
+  assert.deepEqual([heldOn(all, T0 + 4 * DAY), p0(all).tiers.push], [['incline_pushup', 'wrists'], 1])
+})
+test('"Bring back" wins over the older hold on a phone that had not heard of it', () => {
+  const a = rate(athlete(), T0, { pain: 'incline_pushup', part: 'wrists' })
+  const lifted = back(a, T0 + DAY, { ex: 'incline_pushup' })
+  const m = both(lifted, rate(a, T0 + 2 * DAY)) // the stale phone trains on
+  assert.deepEqual(heldOn(m, T0 + 3 * DAY), ['wrists'])
+  assert.equal(p0(m).frozen.push, undefined)
+  assert.deepEqual(heldOn(both(back(lifted, T0 + DAY + 5, { part: 'wrists' }), a), T0 + 2 * DAY), [])
+  // Lifting it on a phone whose clock is behind counts all the same.
+  assert.deepEqual(heldOn(both(back(a, T0 - DAY, { ex: 'incline_pushup' }), a), T0 + DAY), ['wrists'])
+})
+test('pain again after "Bring back" is a new hold', () => {
+  const a = rate(athlete(), T0, { pain: 'incline_pushup', part: 'wrists' })
+  const lifted = back(a, T0 + HOUR, { ex: 'incline_pushup' })
+  const again = rate(lifted, T0 + 2 * HOUR, { pain: 'incline_pushup' }) // even the same day
+  for (const old of [a, lifted]) assert.ok(heldOn(both(again, old), T0 + DAY).includes('incline_pushup'))
+  // Flagged on a phone that never heard of the lifting.
+  assert.ok(heldOn(both(lifted, rate(a, T0 + 2 * HOUR, { pain: 'incline_pushup' })), T0 + DAY).includes('incline_pushup'))
+})
+test('lifting one of two moves on a ladder keeps the other on hold', () => {
+  const a = rate(athlete(), T0, { pain: 'incline_pushup' }), b = rate(athlete(), T0 + 5, { pain: 'wall_pushup' })
+  const m = both(back(a, T0 + HOUR, { ex: 'incline_pushup' }), b)
+  assert.deepEqual([heldOn(m, T0 + DAY), !!p0(m).frozen.push], [['wall_pushup'], true])
+})
+test('holds saved by the earlier version are kept, and still combine', () => {
+  const old = athlete(); const until = day(T0 + 28 * DAY)
+  for (const p of old.profiles) { delete p.holds; Object.assign(p, { swaps: { incline_pushup: until }, avoids: { wrists: until }, frozen: { push: until } }) }
+  const now = migrate(structuredClone(old))
+  assert.deepEqual(migrate(structuredClone(now)), now)
+  assert.deepEqual(heldOn(both(now, rate(athlete(), T0 + DAY)), T0 + DAY), ['incline_pushup', 'wrists'])
+  assert.deepEqual(heldOn(both(back(now, T0 + DAY, { ex: 'incline_pushup' }), now), T0 + DAY), ['wrists'])
 })
 
 if (!process.exitCode) console.log(`Progress merge: ${n} checks hold.`)

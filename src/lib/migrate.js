@@ -1,5 +1,6 @@
 import { JMAP, PMAP, recommend, defaultLength } from '../data/journeys.js'
 import { START_TIERS, TREES, TREE_OF } from '../data/exercises.js'
+import { loadHolds } from './holds.js'
 
 const OLD_LIMITS = { knee: 'knees', shoulder: 'shoulders', back: 'back', knees: 'knees', shoulders: 'shoulders', wrists: 'wrists' }
 
@@ -39,6 +40,7 @@ export function migrate(s) {
     p.ladders = 3
     p.loads = p.loads || {}
     p.frozen = p.frozen || {}
+    loadHolds(p) // when each hold was set and lifted, so that copies from two phones can be combined
     p.volume = p.volume || p.difficulty || 1
     p.rest = p.rest || 75
     p.streaks = p.streaks || {}

@@ -2,6 +2,7 @@
 // losing a workout. Pure functions, checked by scripts/check-merge.mjs.
 //
 // Kept from both sides: workouts (by id), weights (by date), best times, finished journeys.
+// Moves and body parts on hold are combined one by one (holds.js): pain is never forgotten.
 // Taken whole from one side, the one changed last: a profile's settings, its coaching state,
 // the app settings. Each has its own time stamp, so a renamed profile does not undo coaching.
 // Stamps, all in milliseconds:
@@ -12,6 +13,8 @@
 // Progress saved by versions without stamps counts as changed at its last workout.
 
 import { dropStruck } from './result.js'
+import { joinHolds } from './holds.js'
+import { takeBack } from './plan.js'
 
 // ---------- comparing ----------
 const sorted = (_, v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, v[k]])) : v)
@@ -28,7 +31,7 @@ const rank = (a, b, at, of) => {
 
 // ---------- what belongs together ----------
 const PROFILE_SETTINGS = ['name', 'goal', 'level', 'limits', 'quiet', 'kg', 'cm', 'days', 'length', 'journeyId', 'adapt']
-const PROFILE_JOINED = ['id', 'history', 'weights', 'pbs', 'points', 'progress', 'completed', 'updatedAt', 'coachAt', 'born', 'struck']
+const PROFILE_JOINED = ['id', 'history', 'weights', 'pbs', 'points', 'progress', 'completed', 'updatedAt', 'coachAt', 'born', 'struck', 'holds', 'swaps', 'avoids', 'frozen']
 const VIEW = ['lang', 'activeId']
 const STATE_JOINED = ['profiles', 'gone', 'erasedAt', 'owner', 'v', 'updatedAt', 'viewAt']
 const settingsOf = (p) => only(p, PROFILE_SETTINGS)
@@ -81,6 +84,9 @@ function mergeProfile(a, b) {
     updatedAt: Math.max(...[a, b].map((p) => p.updatedAt ?? lastId(p))),
     coachAt: Math.max(...[a, b].map((p) => p.coachAt ?? lastId(p))),
   }
+  // What hurts on one phone is on hold on all of them, and coaching given without knowing is taken back.
+  const news = joinHolds(out, a, b, c1)
+  if (news.length) takeBack(out, news)
   if (a.born || b.born) out.born = top(a.born, b.born)
   // Peak times taken off as wrong stay off, whichever copy still has them.
   if (a.struck || b.struck) {

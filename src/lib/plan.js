@@ -1,4 +1,5 @@
 import { EX, TREES, TREE_OF, PATTERN, LANDING, ALTERNATING, EARN, START_TIERS, LADDER_CLEAN, LADDER_GAP } from '../data/exercises.js'
+import { loadHolds, setHold, dropHold } from './holds.js'
 import { JMAP, PMAP, PEAKS, DRILLS, SPLITS, splitRounds, phaseOf } from '../data/journeys.js'
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v))
@@ -18,6 +19,7 @@ const dayDiff = (a, b) => { const u = (x) => { const [y, m, d] = x.split('-').ma
 // profile.swaps  { exercise: until }  moves replaced by an easier one
 // profile.avoids { part: until }      parts that hurt, on top of the permanent limits
 // profile.frozen { ladder: until }    ladders that cannot progress because a move on them hurt
+// All three are made from profile.holds (see holds.js); change them only through setHold and clearHold.
 const live = (map, date) => Object.keys(map || {}).filter((k) => map[k] >= date)
 export const activeSwaps = (profile, date = today()) => live(profile.swaps, date)
 export const activeAvoids = (profile, date = today()) => live(profile.avoids, date)
@@ -28,12 +30,9 @@ export function holds(profile, date = today()) {
     ...activeAvoids(profile, date).map((part) => ({ part, until: profile.avoids[part] })),
   ]
 }
-export function clearHold(profile, { ex, part }) {
-  if (part) delete profile.avoids?.[part]
-  if (!ex) return
-  delete profile.swaps?.[ex]
-  const tr = TREE_OF[ex]
-  if (tr && !Object.keys(profile.swaps || {}).some((id) => TREE_OF[id] === tr)) delete profile.frozen?.[tr]
+export function clearHold(profile, { ex, part }, now = Date.now()) {
+  if (part) dropHold(profile, 'part', part, now)
+  if (ex) dropHold(profile, 'ex', ex, now)
 }
 
 // Which weekdays (Monday = 0) a week of N training days uses, spread to leave recovery days.
@@ -548,7 +547,7 @@ export function ladderStatus(profile, journey = null, date = today()) {
 // Ladders: a clean exposure (strict form, effort 3 or less, at least what was asked) adds a little to
 // the load. A hard one holds it, a second in a row lowers it, a very hard one lowers it at once. The
 // rung moves up after LADDER_CLEAN clean workouts at its goal, at most once in LADDER_GAP days.
-export function applyFeedback(profile, session, rpe, tech, moves = [], done = {}, date = today()) {
+export function applyFeedback(profile, session, rpe, tech, moves = [], done = {}, date = today(), now = Date.now()) {
   const pain = moves.some((m) => m.how === 'pain')
   const light = !!session.light
   const before = profile.volume || 1
@@ -563,11 +562,10 @@ export function applyFeedback(profile, session, rpe, tech, moves = [], done = {}
   profile.tiers = tiers
   const mastery = JSON.parse(JSON.stringify(profile.mastery || {}))
   const best = { ...(profile.best || {}) }
-  profile.swaps = { ...(profile.swaps || {}) }
-  profile.avoids = { ...(profile.avoids || {}) }
-  profile.frozen = { ...(profile.frozen || {}) }
+  loadHolds(profile)
   profile.loads = { ...(profile.loads || {}) }
   profile.moved = { ...(profile.moved || {}) } // date of each ladder's last promotion
+  profile.ups = { ...(profile.ups || {}) } // the latest promotions, [time, rung before], so they can be taken back
   const { loads } = profile
   const promoted = []
   const regressed = []
@@ -577,7 +575,6 @@ export function applyFeedback(profile, session, rpe, tech, moves = [], done = {}
   const clean = tech === 1 && rpe <= 3
   const veryHard = tech === 3 || rpe === 5
   const flagged = new Set()
-  const later = (map, key, until) => { map[key] = map[key] > until ? map[key] : until }
   const down = (tr, k) => {
     mastery[tr] = { clean: 0 }
     const from = TREES[tr].steps[k]
@@ -594,11 +591,10 @@ export function applyFeedback(profile, session, rpe, tech, moves = [], done = {}
     const k = tr ? TREES[tr].steps.indexOf(m.ex) : -1
     if (m.how === 'pain') {
       const until = plusDays(date, PAIN_WEEKS * 7)
-      later(profile.swaps, m.ex, until)
-      if (m.part && m.part !== 'other') later(profile.avoids, m.part, until)
+      setHold(profile, 'ex', m.ex, until, true, now)
+      if (m.part && m.part !== 'other') setHold(profile, 'part', m.part, until, true, now)
       if (tr) {
         flagged.add(tr)
-        later(profile.frozen, tr, until)
         mastery[tr] = { clean: 0 }
         const st = standing(profile, tr, quiet)
         for (const id of [m.ex, st?.ex]) if (id) loads[id] = Math.min(loadOf(profile, id), START_LOAD) // starts light when it comes back
@@ -606,7 +602,7 @@ export function applyFeedback(profile, session, rpe, tech, moves = [], done = {}
       swapped.push({ ex: m.ex, how: 'pain', part: m.part && m.part !== 'other' ? m.part : null, weeks: PAIN_WEEKS, until })
     } else if (m.how === 'hard') {
       if (tr && k <= tiers[tr]) { if (!flagged.has(tr)) { flagged.add(tr); down(tr, k) } } else {
-        later(profile.swaps, m.ex, plusDays(date, HARD_WEEKS * 7))
+        setHold(profile, 'ex', m.ex, plusDays(date, HARD_WEEKS * 7), false, now)
         swapped.push({ ex: m.ex, how: 'hard', weeks: HARD_WEEKS, until: plusDays(date, HARD_WEEKS * 7) })
       }
     }
@@ -646,6 +642,7 @@ export function applyFeedback(profile, session, rpe, tech, moves = [], done = {}
       loads[cur] = round2(Math.min(1, Math.max(was + LOAD_STEP * (rpe <= 2 ? 2 : 1), Math.min(did / st.goal, was + 0.2))))
       if (did >= st.goal) {
         m.clean = Math.min(LADDER_CLEAN, (m.clean || 0) + 1)
+        m.got = [...(m.got || []), now].slice(-m.clean) // when each was earned
         const waited = !profile.moved[tr] || dayDiff(profile.moved[tr], date) >= LADDER_GAP
         if (m.clean >= LADDER_CLEAN && st.next && waited) ups.push({ tr, st, last: profile.moved[tr] || '' })
         if (st.next) progress.push({ tree: tr, ex: cur, clean: m.clean, need: LADDER_CLEAN })
@@ -656,6 +653,7 @@ export function applyFeedback(profile, session, rpe, tech, moves = [], done = {}
   }
   // The ladders that have waited longest go first; the others follow after their next clean workout.
   for (const { tr, st } of ups.sort((a, b) => a.last.localeCompare(b.last)).slice(0, MAX_UPS)) {
+    profile.ups[tr] = [...(profile.ups[tr] || []), [now, tiers[tr]]].slice(-4)
     tiers[tr] = st.nextK
     mastery[tr] = { clean: 0 }
     profile.moved[tr] = date
@@ -670,6 +668,42 @@ export function applyFeedback(profile, session, rpe, tech, moves = [], done = {}
   const msg = pain ? 'fb_pain' : regressed.length ? 'fb_regress' : veryHard ? 'fb_ease' : light && clean ? 'fb_light' : tech >= 2 || rpe >= 4 ? 'fb_down' : rpe <= 2 ? 'fb_up' : 'fb_sweet'
   const change = Math.round((profile.volume / before - 1) * 100)
   return { delta, msg, pain, promoted, regressed, swapped, progress, amounts, rest: profile.rest, restBefore, change }
+}
+
+// Two phones met: this coaching state was built without knowing that something hurt (`news`, from
+// joinHolds). Takes back what the ladders on hold were given after that moment: promotions, clean
+// workouts and, on the ladder of the move that hurt, the higher load.
+export function takeBack(profile, news) {
+  const dayOf = (t) => fmtDate(new Date(t))
+  const pain = news.filter((h) => h.hurt)
+  const during = (h, at) => h.at <= at && dayOf(at) <= h.until
+  for (const [tr, t] of Object.entries(TREES)) {
+    const stops = (h, rung) => (h.kind === 'ex' ? TREE_OF[h.key] === tr : !!rung && EX[rung].stress.includes(h.key))
+    const m = profile.mastery?.[tr]
+    const ups = profile.ups?.[tr] || []
+    const k = ups.findIndex(([at, from]) => pain.some((h) => during(h, at) && stops(h, t.steps[from])))
+    const now = profile.tiers?.[tr] ?? 0
+    // An earlier version kept only the day of the last promotion.
+    const old = !ups.length && now > 0 && profile.moved?.[tr] && pain.some((h) => dayOf(h.at) < profile.moved[tr] && profile.moved[tr] <= h.until && stops(h, t.steps[now - 1]))
+    if (k >= 0 || old) {
+      profile.tiers = { ...profile.tiers, [tr]: Math.min(now, k >= 0 ? ups[k][1] : now - 1) }
+      profile.mastery = { ...profile.mastery, [tr]: { clean: 0 } }
+      profile.ups = { ...profile.ups, [tr]: ups.slice(0, Math.max(0, k)) }
+      const { [tr]: _, ...moved } = profile.moved || {}
+      profile.moved = k > 0 ? { ...moved, [tr]: dayOf(ups[k - 1][0]) } : moved
+    } else if (m?.clean) {
+      const hits = pain.filter((h) => stops(h, m.ex || t.steps[now]))
+      const got = (m.got || []).filter((at) => !hits.some((h) => during(h, at)))
+      const clean = m.got ? got.length : hits.some((h) => dayOf(h.at) <= m.at && m.at <= h.until) ? 0 : m.clean
+      if (clean !== m.clean) profile.mastery = { ...profile.mastery, [tr]: { ...m, clean, ...(m.got && { got }) } }
+    }
+    const own = pain.filter((h) => h.kind === 'ex' && TREE_OF[h.key] === tr && !(m?.at > h.until))
+    if (own.length) {
+      profile.mastery = { ...profile.mastery, [tr]: { clean: 0 } }
+      profile.loads = { ...profile.loads }
+      for (const id of [...own.map((h) => h.key), standing(profile, tr)?.ex]) if (id) profile.loads[id] = Math.min(loadOf(profile, id), START_LOAD)
+    }
+  }
 }
 
 export { JMAP }
