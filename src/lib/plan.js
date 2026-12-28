@@ -492,9 +492,39 @@ export function buildSession(tpl, index, profile, adapt = {}, opts = {}) {
     title: peak ? peak.name : src.name, format, cap, rounds, rest: format === 'intervals' ? rest : pairRest, steps, skill, drill, accessory: blocks.length, target, phase: phase?.key || null, light, quiet,
     benchmark: isBench ? peak.id : null, peakId: peak ? peak.id : null, split: peak ? split : null,
     forTime: format === 'fortime', week: week + 1, day: day + 1, trees: [...new Set(core.map((x) => x.tree))], plan, seconds,
+    rules: { quiet: ctx.quiet, tight: ctx.tight, avoid: ctx.avoid },
     canShorten: isJourney, hasJumps: steps.some((x) => EX[x.ex].jump || (x.swapped && EX[x.swapped].jump)),
     minutes: Math.max(1, Math.round(seconds / 60)), kcal: Math.round(kcal), kcalPerSec: kcal / Math.max(1, seconds),
   }
+}
+
+// A session already under way when a move or body part goes on hold (pain flagged on another phone).
+// Steps from `from` on, and an AMRAP loop that is still running, get the same substitute the Coach
+// would plan, or are left out (`off`, so the others keep their place). `busy` is the step being done
+// right now. Returns the session, the same one when nothing changes, and [{ ex, to }].
+export function applyHolds(session, from, profile, date = today(), busy = -1) {
+  const { skip } = contextFor(profile, {}, {}, date)
+  const parts = activeAvoids(profile, date)
+  const rules = session.rules || { quiet: session.quiet, tight: false, avoid: [] }
+  const ctx = { ...rules, skip, avoid: [...rules.avoid, ...parts] }
+  const looping = from <= session.steps.findLastIndex((x) => x.loop)
+  const steps = [...session.steps]
+  const changes = new Map()
+  session.steps.forEach((s, n) => {
+    if (n === busy || s.off || !(n >= from || (s.loop && looping))) return
+    if (!skip.includes(s.ex) && !EX[s.ex].stress.some((part) => parts.includes(part))) return
+    let to = resolve(s.ex, ctx)
+    // Two moves with the same substitute in one round: it is done once.
+    if (to && steps.some((x, k) => k !== n && !x.off && x.ex === to && x.section === s.section && x.block === s.block && x.round === s.round)) to = null
+    if (!changes.get(s.ex)) changes.set(s.ex, to)
+    if (!to) { steps[n] = { ...s, off: true }; return }
+    const e = EX[to]
+    const amt = amount(e, (s.type === 'emom' ? s.reps ?? s.hold : s.amount) / EX[s.ex].base)
+    const size = s.type !== 'emom' ? { type: e.type, amount: amt }
+      : e.type === 'time' ? { reps: null, hold: clamp(amt, 15, 40) } : { reps: Math.min(amt, 2 * Math.floor(20 / e.spr)), hold: null }
+    steps[n] = { ...s, ...size, ex: to, swapped: s.ex, tree: null, held: true }
+  })
+  return changes.size ? { session: { ...session, steps }, changes: [...changes].map(([ex, to]) => ({ ex, to })) } : { session, changes: [] }
 }
 
 const RPE_DELTA = { 1: 1.15, 2: 1.08, 3: 1.02, 4: 0.95, 5: 0.85 }
@@ -507,7 +537,7 @@ const MAX_UPS = 2 // ladders that may move up after one workout (coach's judgeme
 // The main moves of a session (not warm-up or cool-down), once each: what the athlete can rate.
 export function mainMoves(session) {
   const seen = new Set()
-  return session.steps.filter((x) => !['warm', 'cool'].includes(x.section) && !seen.has(x.ex) && seen.add(x.ex)).map((x) => ({ ex: x.ex, tree: x.tree || null }))
+  return session.steps.filter((x) => !x.off && !['warm', 'cool'].includes(x.section) && !seen.has(x.ex) && seen.add(x.ex)).map((x) => ({ ex: x.ex, tree: x.tree || null }))
 }
 
 // Totals from the sets actually done: every rep, and the largest set of each main move.

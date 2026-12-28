@@ -117,7 +117,7 @@ export function Home({ nav, today }) {
   const sessionsByIdx = useMemo(() => Object.fromEntries(days.filter((d) => d.kind === 'session').map((d, k) => [d.idx, k === 0 && d.date === today ? session : buildSession(j, d.idx, p, d.date === today ? adapt : {}, { date: d.date })])), [p, j, idx, adapt, session, today]) // eslint-disable-line react-hooks/exhaustive-deps
   const lastFb = !!(lastH?.fb && lastH.jid === j.id)
   const [dropped, setDropped] = useState(0)
-  const live = useMemo(() => readLive(p.id, today), [p.id, today, dropped]) // eslint-disable-line react-hooks/exhaustive-deps
+  const live = useMemo(() => readLive(p, today), [p, today, dropped]) // eslint-disable-line react-hooks/exhaustive-deps
   const run = weekRun(p, today)
   const done = Math.min(st.weekCount, p.days)
 
@@ -136,7 +136,7 @@ export function Home({ nav, today }) {
         </div>
       } render={(d, k) => {
         const dayLabel = k === 0 ? t('todayLong', { d: weekday(d.date, lang) }) : weekday(d.date, lang)
-        const carryOn = k === 0 && live ? <CarryOn live={live} nav={nav} onDrop={() => { clearLive(); setDropped((x) => x + 1) }} /> : null
+        const carryOn = k === 0 && live ? <CarryOn live={live} nav={nav} onDrop={() => { clearLive(p.id); setDropped((x) => x + 1) }} /> : null
         if (d.kind === 'done') return (
           <>
           {carryOn}
