@@ -50,7 +50,7 @@ html[lang='en-IN'] [lang='hi'] { font-family: system-ui, 'Noto Sans Devanagari',
 
 .wrap { max-width: 1080px; margin: 0 auto; padding-inline: 16px; }
 main > section { padding-block: 36px; }
-.lead { margin-top: 10px; color: var(--soft); max-width: 60ch; }
+.lead { margin-top: 10px; color: var(--soft); max-width: 68ch; }
 .muted { color: var(--muted); }
 .small { font-size: 0.94rem; }
 .btn { display: inline-flex; align-items: center; justify-content: center; min-height: 58px; padding: 10px 26px; border-radius: 14px; background: var(--brand); color: var(--brand-ink); font-weight: 800; font-size: 1.12rem; text-decoration: none; text-align: center; }
@@ -97,7 +97,8 @@ td { color: var(--soft); }
 .try { background: linear-gradient(to bottom, transparent, #12162e 80px, #12162e calc(100% - 80px), transparent); }
 .try .btn { width: 100%; }
 .peak { margin-top: 18px; font-size: 1.14rem; }
-.watch { position: sticky; top: 8px; z-index: 4; display: flex; align-items: center; gap: 10px; margin-top: 16px; padding: 10px 10px 10px 18px; border-radius: 18px; background: var(--card-2); box-shadow: 0 12px 28px -8px rgba(0, 0, 0, 0.7); }
+.watch.used { position: sticky; top: 8px; z-index: 4; } /* stays in view once started */
+.watch { display: flex; align-items: center; gap: 10px; margin-top: 16px; padding: 10px 10px 10px 18px; border-radius: 18px; background: var(--card-2); box-shadow: 0 12px 28px -8px rgba(0, 0, 0, 0.7); }
 .watch[hidden] { display: none; }
 .watch time { margin-right: auto; font-size: 2rem; line-height: 1.2; font-weight: 800; font-variant-numeric: tabular-nums; }
 .watch .btn { width: auto; min-height: 50px; padding: 8px 20px; font-size: 1rem; }
@@ -127,6 +128,7 @@ td { color: var(--soft); }
 .plans p { color: var(--soft); }
 .gap { margin-top: 18px; padding: 14px 16px; border-radius: 14px; background: var(--card); }
 
+.ask p a { display: flex; align-items: center; min-height: 44px; width: fit-content; }
 dl { margin: 18px 0 0; }
 dt { font-weight: 750; padding-top: 14px; border-top: 1px solid var(--line); }
 dt:first-of-type { border-top: 0; padding-top: 0; }

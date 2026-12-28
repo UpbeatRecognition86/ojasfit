@@ -116,5 +116,5 @@ for (const home of [null, '../']) {
   app({ onLine: false, worker: true }, 'offline with the app stored')
 }
 const manifest = JSON.parse(read('public/manifest.webmanifest'))
-assert.deepEqual([manifest.id, manifest.start_url, manifest.scope], ['./', './?app', './'], 'installed copies keep their identity')
+assert.deepEqual([manifest.id, manifest.start_url, manifest.scope], ['/', './?app', './'], 'installed copies keep their identity')
 console.log('Public pages: every claim matches the app, in both languages, and people who use the app go straight to it.')

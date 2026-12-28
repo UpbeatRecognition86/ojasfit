@@ -11,8 +11,9 @@
     if (from) { sum += Date.now() - from; from = 0; clearInterval(timer) } else { from = Date.now(); timer = setInterval(show, 250) }
     go.textContent = go.getAttribute(from ? 'data-stop' : 'data-more')
     zero.hidden = !!from
+    box.classList.add('used')
     show()
   }
-  zero.onclick = function () { sum = 0; go.textContent = go.getAttribute('data-go'); zero.hidden = true; show(); go.focus() }
+  zero.onclick = function () { sum = 0; go.textContent = go.getAttribute('data-go'); zero.hidden = true; box.classList.remove('used'); show(); go.focus() }
   box.hidden = false
 })()
