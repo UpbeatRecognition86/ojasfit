@@ -8,13 +8,14 @@ const isMain = (s) => s.section !== 'warm' && s.section !== 'cool'
 export const markOf = (step, i, pass) => (step.loop ? `${i}-${pass}` : `${i}`)
 
 // marks: { [markOf]: true when done, false when skipped }.
+// Steps left out because something went on hold do not count; a Peak changed that way has no time.
 // share: how much of the main work was done, by time. clean: nothing in the timed Peak was skipped.
 export function outcome(session, marks) {
   let all = 0
   let did = 0
   let skipped = 0
   session.steps.forEach((s, i) => {
-    if (!isMain(s) || s.loop) return
+    if (!isMain(s) || s.loop || s.off) return
     const sec = stepSeconds(s)
     all += sec
     if (marks[i]) did += sec; else skipped += 1
@@ -26,7 +27,7 @@ export function outcome(session, marks) {
     if (loop.length) did += (session.cap * done) / loop.length
     skipped += loop.length - done
   }
-  return { share: all ? did / all : 1, skipped, clean: session.steps.every((s, i) => !s.timed || marks[i] === true) }
+  return { share: all ? did / all : 1, skipped, clean: session.steps.every((s, i) => !s.timed || (marks[i] === true && !s.held && !s.off)) }
 }
 
 // ---------- Peak times ----------

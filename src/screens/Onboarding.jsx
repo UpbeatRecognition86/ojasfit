@@ -169,7 +169,7 @@ export default function Onboarding({ add = false, name = '', onDone, onCancel = 
       {step === 'level' && (
         <>
           <h1>{t('levelTitle')}</h1>
-          <div className="stack" role="radiogroup" aria-label={t('levelTitle')}>
+          <div className="stack low" role="radiogroup" aria-label={t('levelTitle')}>
             {LEVELS.map(([id, photo]) => <PhotoOption key={id} photo={photo} on={d.level === id} onClick={() => set({ level: id })} title={t('level_' + id)} sub={t(`level_${id}_d`)} />)}
           </div>
           <div><h2 className="h3">{t('daysTitle')}</h2><p className="muted small">{t('daysSub')}</p></div>

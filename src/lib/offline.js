@@ -26,6 +26,18 @@ export async function keepPhotos(ids = Object.keys(demoFrames)) {
   } catch { /* storage blocked or full */ }
 }
 
+// Versions until December 2026 kept everything in one cache. Once this version runs the page, its
+// photos move over and the rest goes.
+async function retireOld() {
+  const OLD = 'ojasfit-v1'
+  try {
+    if (!(await caches.has(OLD))) return
+    const [old, files] = await Promise.all([caches.open(OLD), caches.open(CACHE)])
+    for (const r of await old.keys()) if (r.url.includes('/demo/') && !(await files.match(r))) { const res = await old.match(r); if (res) await files.put(r, res) }
+    await caches.delete(OLD)
+  } catch { /* another time */ }
+}
+
 export function startOffline() {
   if (!import.meta.env.PROD || !('serviceWorker' in navigator)) return
   window.addEventListener('load', () => {
@@ -41,6 +53,11 @@ export function startOffline() {
       setTimeout(look, 3000)
       document.addEventListener('visibilitychange', look)
     }).catch(() => {})
+    // Now, or as soon as the new service worker has taken over from the old one.
+    if ('caches' in window) {
+      navigator.serviceWorker.addEventListener('controllerchange', retireOld)
+      caches.keys().then((keys) => { if (navigator.serviceWorker.controller && keys.some((k) => k.startsWith('ojasfit-app-'))) retireOld() }).catch(() => {})
+    }
     // Photos wait until the app is up and idle, and are not fetched ahead when the phone saves data.
     if (navigator.connection?.saveData) return
     setTimeout(() => (window.requestIdleCallback || setTimeout)(() => keepPhotos()), 4000)

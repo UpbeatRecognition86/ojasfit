@@ -3,7 +3,8 @@ import { ArrowLeft, Check, Crown, Plus, Trash2, Share2, Download, Upload, Pencil
 import { useAccount } from '../lib/account.jsx'
 import * as cloud from '../lib/cloud.js'
 import { rescaleProgress } from '../lib/merge.js'
-import { useStore, activeProfile, stats, isPlus, maxProfiles, dayStr, addDays, weekStart, badges, rank, revive, FREE_LAUNCH } from '../lib/store.jsx'
+import { isBackup } from '../lib/repair.js'
+import { useStore, activeProfile, stats, isPlus, maxProfiles, dayStr, addDays, weekStart, badges, rank, FREE_LAUNCH } from '../lib/store.jsx'
 import { useT, LANGS } from '../lib/i18n.js'
 import { JMAP, PMAP } from '../data/journeys.js'
 import { APP, PLANS, PAYMENTS } from '../config.js'
@@ -233,7 +234,7 @@ export function Progress() {
         })}
       </section>
 
-      <Fold title={t('history')} side={t('pgTotals', { n: st.workouts, m: st.minutes })}>
+      <Fold title={t('history')} side={t(st.workouts === 1 ? 'pgTotals1' : 'pgTotals', { n: st.workouts, m: st.minutes })}>
         <h3 className="eyebrow">{t('last12')}</h3>
         <div className="heat">{cells.map((d) => <i key={d} className={`${st.days.has(d) ? 'on' : ''} ${d > today ? 'future' : ''}`} />)}</div>
         <div className="list">
@@ -433,8 +434,8 @@ export function Profile({ nav }) {
     if (!f) return
     try {
       const data = JSON.parse(await f.text())
-      if (!Array.isArray(data.profiles) || !data.profiles.length || !data.profiles.every((x) => x.id && Array.isArray(x.history))) throw new Error('bad')
-      restoreBackup(revive(data)) // added to what is here, so newer workouts stay
+      if (!isBackup(data)) throw new Error('not a backup')
+      restoreBackup(data) // added to what is here, so newer workouts stay
       setMsg('')
     } catch { setMsg(t('importBad')) }
   }

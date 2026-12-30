@@ -4,11 +4,11 @@ import { useStore, activeProfile, dayStr } from '../lib/store.jsx'
 import { useT } from '../lib/i18n.js'
 import { keepPhotos } from '../lib/offline.js'
 import { EX } from '../data/exercises.js'
-import { buildSession, tallySets } from '../lib/plan.js'
+import { buildSession, tallySets, applyHolds } from '../lib/plan.js'
 import { DRILLS, SPLITS, splitRounds, pbKey } from '../data/journeys.js'
 import { beep, sayClips, stopSpeaking, canSpeak, keepAwake, buzz, hasVideo, demoCount } from '../lib/media.js'
 import { ENOUGH, markOf, outcome, removeTime } from '../lib/result.js'
-import { saveLive, clearLive } from '../lib/live.js'
+import { saveLive, clearLive, lastDay } from '../lib/live.js'
 import { useBackLayer } from '../lib/back.js'
 import { APP } from '../config.js'
 import Figure from '../components/Figure.jsx'
@@ -150,10 +150,11 @@ export function sessionSummary(session, t, L) {
 }
 
 // Preview of a session, then the guided player.
-export default function Session({ tpl, index, split: split0, route, resume = null, onBack, onLeave, onFinish }) {
+export default function Session({ tpl, index, split: split0, route, resume = null, onPlay, onBack, onLeave, onFinish }) {
   const { state, update } = useStore()
   const { t, L } = useT()
-  const profile = activeProfile(state)
+  const last = useRef(null) // stays when the profile is removed on another phone during the workout
+  const profile = (last.current = activeProfile(state) || last.current)
   const adapt = todayAdapt(profile)
   const [open, setOpen] = useState(null)
   const [adapting, setAdapting] = useState(false)
@@ -163,10 +164,11 @@ export default function Session({ tpl, index, split: split0, route, resume = nul
   useEffect(() => { keepPhotos(session.steps.map((x) => x.ex)) }, [session])
   const [live, setLive] = useState(resume)
   const [removing, setRemoving] = useState(false)
+  useEffect(() => { if (live) onPlay() }, [live]) // eslint-disable-line react-hooks/exhaustive-deps
 
   if (live) return <Player live={live} onExit={onLeave} onFinish={onFinish} />
   // The workout belongs to the day it starts on, and stays as it is now until it ends.
-  const start = () => { beep(660, 80); setLive({ v: 1, profileId: profile.id, date: dayStr(), route: { ...route, split }, session }) }
+  const start = () => { beep(660, 80); setLive({ v: 1, profileId: profile.id, name: profile.name, date: dayStr(), route: { ...route, split }, session }) }
   const key = tpl.pool ? null : pbKey(tpl.id, split)
   const best = key && profile.pbs?.[key]
 
@@ -292,13 +294,15 @@ function useVoiceCheck(lang, on) {
 
 // The guided player. `live` is the workout being done: the session as it was built at the start, the
 // day it started, and (when carrying on) `pos`, the place to continue from. Nothing here is rebuilt
-// from the profile, so changing a setting cannot change a running workout.
+// from the profile, so changing a setting cannot change a running workout. Only a move or body part
+// that goes on hold meanwhile (it hurt, says another phone) is replaced, from the next step on.
 function Player({ live, onExit, onFinish }) {
   const { state, update } = useStore()
   const { t, L, lang } = useT()
   const { voice, sound } = state.settings
-  const { session } = live
-  const steps = session.steps
+  const ses = useRef(live.session)
+  let session = ses.current
+  let { steps } = session
   const from = live.pos || {}
   const amrap = session.format === 'amrap'
   const [i, setI] = useState(from.i || 0)
@@ -324,10 +328,22 @@ function Player({ live, onExit, onFinish }) {
   if (!marks.current) marks.current = { ...from.marks }
   const [did, setDid] = useState(null) // reps of the set just finished, corrected on the rest screen
   const over = useRef(false)
+  const [held, setHeld] = useState(live.held?.length ? live.held : null) // what was just replaced, said once
+  const who = state.profiles.find((p) => p.id === live.profileId)
+  const next = (n) => steps.findIndex((s, k) => k > n && !s.off)
+  // Brings the steps from `first` on in line with what is on hold now.
+  const refit = (first, busy) => {
+    if (!who) return
+    const r = applyHolds(ses.current, first, who, undefined, busy)
+    if (r.session === ses.current) return
+    ses.current = session = r.session
+    steps = session.steps
+    setHeld(r.changes)
+  }
   const step = steps[i]
   const ex = EX[step.ex]
   const timed = phase !== 'work' || step.type !== 'reps'
-  const upcoming = phase === 'ready' ? step : steps[i + 1] || (step.loop ? steps.find((s) => s.loop) : null)
+  const upcoming = phase === 'ready' ? step : steps[next(i)] || (step.loop ? steps.find((s) => s.loop) : null)
   const now = useRef(null)
   now.current = { i, phase, pass, rounds, timed, run: !paused && !asking, loop: !!step.loop && phase === 'work', core: !!step.timed && phase === 'work' }
 
@@ -335,9 +351,9 @@ function Player({ live, onExit, onFinish }) {
   const save = () => {
     if (over.current) return
     const c = now.current
-    const at = c.phase === 'rest' ? c.i + 1 : c.i
+    const at = c.phase === 'rest' && next(c.i) > 0 ? next(c.i) : c.i
     const peak = steps.some((s, n) => s.timed && n < at) && steps[at]?.timed
-    saveLive({ ...live, pos: { i: at, pass: c.pass, rounds: c.rounds, cap: T.current.cap, all: T.current.all, core: T.current.core, sets: [...sets.current], marks: marks.current, inPeak: !!peak || c.core, away: from.away } })
+    saveLive({ ...live, session, pos: { i: at, pass: c.pass, rounds: c.rounds, cap: T.current.cap, all: T.current.all, core: T.current.core, sets: [...sets.current], marks: marks.current, inPeak: !!peak || c.core, away: from.away } })
   }
   const saver = useRef(save)
   saver.current = save
@@ -356,7 +372,7 @@ function Player({ live, onExit, onFinish }) {
     const amt = s.type === 'emom' ? (s.reps ? `${s.reps} ${t('times')}` : `${s.hold} ${t('sec')}`) : s.type === 'reps' ? `${s.amount} ${t('times')}` : `${s.amount} ${t('sec')}`
     const newRound = s.section === 'core' && s.type !== 'emom' && s.round > 1 && steps[n - 1]?.round !== s.round
     const lead = newRound ? [s.round === s.rounds ? 'round_final' : s.round % 2 ? 'round_b' : 'round_a'] : []
-    const tail = n === steps.length - 1 && steps.length > 1 ? ['last_one'] : []
+    const tail = next(n) < 0 && steps.length > 1 ? ['last_one'] : []
     say([...lead, 'ex_' + s.ex, ...tail], `${L(EX[s.ex].name)}. ${amt}.`, GO)
   }
   const count = (n) => { T.current.left = n * 1000; T.current.last = Date.now(); setLeft(n); setTotal(n) }
@@ -369,12 +385,12 @@ function Player({ live, onExit, onFinish }) {
   const finish = () => {
     if (over.current) return
     over.current = true
-    clearLive()
+    clearLive(live.profileId)
     const res = outcome(session, marks.current)
     stopSpeaking()
     if (res.share >= ENOUGH) say(['done'], t('sayDone'), [660, 420])
     const { reps, done } = tallySets(sets.current.values())
-    onFinish({ live, seconds: Math.round(T.current.all / 1000), coreSeconds: Math.round(T.current.core / 1000), rounds, reps, done, ...res, away: !!from.away })
+    onFinish({ live: { ...live, session }, seconds: Math.round(T.current.all / 1000), coreSeconds: Math.round(T.current.core / 1000), rounds, reps, done, ...res, away: !!from.away })
   }
   // A finished set counts as done as prescribed; the rest screen lets the athlete correct the number.
   const setKey = markOf(step, i, pass)
@@ -390,27 +406,34 @@ function Player({ live, onExit, onFinish }) {
   // completed=false when the athlete skipped the move
   const advance = (completed = true) => {
     if (phase === 'ready') return startWork(i)
-    if (phase === 'rest') return startWork(i + 1)
+    if (phase === 'rest') return next(i) < 0 ? finish() : startWork(next(i))
     const ok = completed || (step.type === 'emom' && emomDone)
     marks.current[setKey] = ok
     if (ok) logSet(); else sets.current.delete(setKey)
     setDid(ok && step.type === 'reps' ? step.amount : null)
     setPaused(false)
-    if (step.loop && !steps[i + 1]?.loop && capLeft > 0) {
-      if (steps.every((s, n) => !s.loop || marks.current[markOf(s, n, pass)])) setRounds((x) => x + 1)
+    refit(step.loop ? i : i + 1)
+    const then = next(i)
+    const again = steps.findIndex((s) => s.loop && !s.off)
+    if (step.loop && !steps[then]?.loop && capLeft > 0 && again >= 0) {
+      if (steps.every((s, n) => !s.loop || s.off || marks.current[markOf(s, n, pass)])) setRounds((x) => x + 1)
       setPass((x) => x + 1)
-      return startWork(steps.findIndex((s) => s.loop))
+      return startWork(again)
     }
-    if (i >= steps.length - 1) return finish()
+    if (then < 0) return finish()
     if (step.rest > 0) {
       setPhase('rest'); count(step.rest); setFlash('')
       if (sound) buzz(30)
-      say(['rest_next', 'ex_' + steps[i + 1].ex], `${t('rest')}. ${t('next')}: ${L(EX[steps[i + 1].ex].name)}`, REST)
+      say(['rest_next', 'ex_' + steps[then].ex], `${t('rest')}. ${t('next')}: ${L(EX[steps[then].ex].name)}`, REST)
       return
     }
-    startWork(i + 1)
+    startWork(then)
   }
-  const prev = () => { if (i > 0) startWork(i - 1) }
+  const prev = () => {
+    refit(Math.max(0, i - 1))
+    const n = steps.findLastIndex((s, k) => k < i && !s.off)
+    if (n >= 0) startWork(n)
+  }
   const emomTap = () => { if (!emomDone) { setEmomDone(true); if (sound) buzz(40) } }
 
   useBackLayer(() => setAsking(true), true)
@@ -448,6 +471,13 @@ function Player({ live, onExit, onFinish }) {
   }, [])
 
   useEffect(() => {
+    if (phase === 'ready') refit(i); else refit(i + 1, phase === 'work' ? i : -1)
+    if (phase === 'ready' && steps[i].off && next(i) > 0) setI(next(i))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [who])
+  useEffect(() => { if (!held) return; const id = setTimeout(() => setHeld(null), 10000); return () => clearTimeout(id) }, [held])
+
+  useEffect(() => {
     if (!timed) return
     if (left <= 0) return advance(true)
     if (left <= 3) { if (sound) beep(left === 1 ? 1100 : 800, 110) }
@@ -462,7 +492,7 @@ function Player({ live, onExit, onFinish }) {
   useEffect(() => {
     if (!amrap || capLeft > 0 || !step.loop || phase === 'ready') return
     if (sound) { beep(1100, 300); buzz([120, 60, 120]) }
-    const nxt = steps.findIndex((s, n) => n > i && !s.loop)
+    const nxt = steps.findIndex((s, n) => n > i && !s.loop && !s.off)
     if (nxt < 0) finish()
     else startWork(nxt)
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -485,7 +515,7 @@ function Player({ live, onExit, onFinish }) {
     : shown.section === 'core' && shown.rounds > 1 ? t('roundOf', { n: shown.round, t: shown.rounds })
     : t(shown.section)
   const progress = step.loop ? 1 - capLeft / session.cap : (i + (phase === 'ready' ? 0 : 1)) / steps.length
-  const isLast = i === steps.length - 1
+  const isLast = next(i) < 0
   const clockNow = session.forTime && step.timed && phase === 'work' ? clock(T.current.core / 1000) : step.loop && phase !== 'ready' ? clock(capLeft) : ''
   const secs = (n) => (n > 99 ? clock(n) : Math.max(0, n))
   const waiting = step.type === 'emom' && emomDone
@@ -511,7 +541,8 @@ function Player({ live, onExit, onFinish }) {
         <button className={`pl-icon ${voice ? '' : 'off'}`} onClick={() => { if (voice) stopSpeaking(); update((s) => { s.settings.voice = !voice }) }} aria-label={voiceLabel} aria-pressed={voice}>
           {!voice ? <VolumeX size={24} /> : able ? <Volume2 size={24} /> : <Bell size={24} />}
         </button>
-        {tellVoice && phase === 'ready' && <p className="pl-tell" role="status">{t('noVoice')}</p>}
+        {held ? <p className="pl-tell" role="status">{held.length > 1 ? t('heldMany', { n: held.length }) : held[0].to ? t('heldSwap', { x: nameOf(held[0]), y: L(EX[held[0].to].name) }) : t('heldOff', { x: nameOf(held[0]) })}</p>
+          : tellVoice && phase === 'ready' && <p className="pl-tell" role="status">{t('noVoice')}</p>}
       </div>
     </>
   )
@@ -584,7 +615,7 @@ function Player({ live, onExit, onFinish }) {
       {asking && (
         <Sheet onClose={() => setAsking(false)}>
           <h2>{t('leaveTitle')}</h2>
-          <p className="muted">{t('leaveSub')}{step.timed ? ` ${t('leavePeak')}` : ''}</p>
+          <p className="muted">{t(lastDay(Date.now()) > dayStr() ? 'leaveSubLate' : 'leaveSub')}{step.timed ? ` ${t('leavePeak')}` : ''}</p>
           <button className="btn lg" onClick={() => setAsking(false)}>{t('keepGoing')}</button>
           <button className="btn ghost" onClick={() => { saver.current(); stopSpeaking(); onExit() }}>{t('leaveIt')}</button>
         </Sheet>

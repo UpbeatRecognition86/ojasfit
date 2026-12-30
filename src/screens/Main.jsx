@@ -117,7 +117,7 @@ export function Home({ nav, today }) {
   const sessionsByIdx = useMemo(() => Object.fromEntries(days.filter((d) => d.kind === 'session').map((d, k) => [d.idx, k === 0 && d.date === today ? session : buildSession(j, d.idx, p, d.date === today ? adapt : {}, { date: d.date })])), [p, j, idx, adapt, session, today]) // eslint-disable-line react-hooks/exhaustive-deps
   const lastFb = !!(lastH?.fb && lastH.jid === j.id)
   const [dropped, setDropped] = useState(0)
-  const live = useMemo(() => readLive(p.id, today), [p.id, today, dropped]) // eslint-disable-line react-hooks/exhaustive-deps
+  const live = useMemo(() => readLive(p, today), [p, today, dropped]) // eslint-disable-line react-hooks/exhaustive-deps
   const run = weekRun(p, today)
   const done = Math.min(st.weekCount, p.days)
 
@@ -136,7 +136,7 @@ export function Home({ nav, today }) {
         </div>
       } render={(d, k) => {
         const dayLabel = k === 0 ? t('todayLong', { d: weekday(d.date, lang) }) : weekday(d.date, lang)
-        const carryOn = k === 0 && live ? <CarryOn live={live} nav={nav} onDrop={() => { clearLive(); setDropped((x) => x + 1) }} /> : null
+        const carryOn = k === 0 && live ? <CarryOn live={live} nav={nav} onDrop={() => { clearLive(p.id); setDropped((x) => x + 1) }} /> : null
         if (d.kind === 'done') return (
           <>
           {carryOn}
@@ -536,6 +536,21 @@ export function Short({ route, nav }) {
       </div>
       <button className="btn lg" onClick={nav.home}>{t('shortHome')}</button>
       <button className="btn ghost plain-case" onClick={() => nav.swap('session', route.jid ? { jid: route.jid, idx: route.idx } : { pid: route.pid, split: route.split })}>{t('shortAgain')}</button>
+    </div>
+  )
+}
+
+// The profile was removed on another phone while its workout was going on.
+export function Gone({ name, nav }) {
+  const { t } = useT()
+  return (
+    <div className="cheer">
+      <div className="cheer-photo"><Demo ex={EX.breathing} size={300} animate={false} /></div>
+      <div className="cheer-text">
+        <h1>{t('goneTitle')}</h1>
+        <p className="cheer-sub">{t('goneSub', { name: name || '' })}</p>
+      </div>
+      <button className="btn lg" onClick={nav.home}>{t('shortHome')}</button>
     </div>
   )
 }

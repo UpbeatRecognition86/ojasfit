@@ -16,7 +16,11 @@ function load() {
   try {
     const raw = localStorage.getItem(APP.storageKey)
     if (raw) s = migrate({ ...blank(), ...JSON.parse(raw) })
-  } catch { s = blank() /* storage unavailable or corrupt: start fresh */ }
+  } catch {
+    // Storage unavailable, or not readable any more: start fresh, but keep what was there.
+    try { localStorage.setItem(APP.storageKey + '_damaged', localStorage.getItem(APP.storageKey)) } catch { /* ignore */ }
+    s = blank()
+  }
   // The language of the public page someone starts from, unless this phone is already in use.
   if (!s.owner && !s.profiles.length) s.lang = startLang() || s.lang
   return s
@@ -99,7 +103,11 @@ export function StoreProvider({ children }) {
     return settle(merge(mine, s), mine)
   }), [])
   const eraseAll = useCallback(() => setState((mine) => revive(erase(mine, Date.now()))), [])
-  const restoreBackup = useCallback((file) => setState((mine) => restore(mine, revive(file), Date.now())), [])
+  // Tried out first, so a file that cannot be used is refused here (it throws) and changes nothing.
+  const restoreBackup = useCallback((file) => {
+    restore(latest.current, revive(file), Date.now())
+    setState((mine) => restore(mine, revive(file), Date.now()))
+  }, [])
   return <Ctx.Provider value={{ state, update, replace, absorb, eraseAll, restoreBackup }}>{children}</Ctx.Provider>
 }
 

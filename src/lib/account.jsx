@@ -2,6 +2,8 @@ import { createContext, useContext, useEffect, useRef, useState, useCallback } f
 import { useStore, revive, keepView, dayStr } from './store.jsx'
 import { merge, content, covers, pack } from './merge.js'
 import * as cloud from './cloud.js'
+import { keepLive } from './live.js'
+import { APP } from '../config.js'
 
 // Who is signed in, their account details, and keeping their progress backed up.
 // status: 'off' (accounts not configured) | 'loading' | 'out' | 'syncing' | 'offline' | 'in'
@@ -25,6 +27,11 @@ const forget = (key = KEY) => { try { localStorage.removeItem(key) } catch { /* 
 const ASIDE = 'ojasfit_aside'
 const putAside = (s) => { if (s.profiles.length) try { localStorage.setItem(ASIDE, JSON.stringify(s)) } catch { /* storage full */ } }
 const readAside = (uid) => { try { const s = JSON.parse(localStorage.getItem(ASIDE)); return s?.owner === uid ? revive(s) : null } catch { return null } }
+
+// An email belongs to one account at a time: a new account with it means the old one was deleted.
+const replaced = (old, u) => {
+  try { const c = JSON.parse(localStorage.getItem(KEY)); return c.uid === old && c.account.via === 'password' && u.via === 'password' && c.account.email.toLowerCase() === u.email.toLowerCase() } catch { return false }
+}
 
 const within = (ms, work) => {
   let t
@@ -121,7 +128,7 @@ export function AccountProvider({ children }) {
     try {
       // Progress on this phone that belongs to someone else is never mixed into this account.
       const foreign = mine.owner && mine.owner !== u.uid
-      if (foreign) putAside(mine)
+      if (foreign && !replaced(mine.owner, u)) putAside(mine)
       let ours = foreign ? revive({ lang: mine.lang, owner: u.uid }) : { ...mine, owner: u.uid }
       const left = readAside(u.uid)
       if (left) ours = merge(ours, left)
@@ -129,7 +136,8 @@ export function AccountProvider({ children }) {
       if (turn.current !== me || live.current !== u.uid) return
       if (left) forget(ASIDE)
       inCloud.current = content(got.merged, dayStr())
-      replace(keepView(got.merged, ours))
+      // The language chosen on this phone, or else the one this person used before.
+      replace({ ...keepView(got.merged, ours), lang: ours.lang || got.account?.lang || got.merged.lang || 'en' })
       setAccountState(got.account || { name: u.name, email: u.email, phone: u.phone, via: u.via })
       setBackup('saved')
       setStatus('in')
@@ -140,6 +148,25 @@ export function AccountProvider({ children }) {
     } finally { clearTimeout(slow) }
   }, [attempt, replace])
 
+  // Leaves this phone empty for the next person; the progress stays in the account.
+  const leave = useCallback(() => {
+    live.current = null; inCloud.current = null
+    clearTimeout(timer.current)
+    forget()
+    forget(APP.storageKey + '_damaged')
+    keepLive([])
+    replace({ lang: latest.current.lang, settings: latest.current.settings })
+    setStatus('out')
+  }, [replace])
+
+  // The login ended without a sign-out here. If the account was deleted, nothing of it stays on this
+  // phone; in every other case the progress waits here for the person to come back.
+  const checkGone = useCallback(async (uid) => {
+    if (!uid || !(await cloud.wasDeleted(uid))) return
+    if (readAside(uid)) forget(ASIDE)
+    if (latest.current.owner === uid) leave()
+  }, [leave])
+
   useEffect(() => {
     if (!cloud.ACCOUNTS_ON) return
     let stop = () => {}
@@ -149,12 +176,12 @@ export function AccountProvider({ children }) {
     cloud.watchUser((u) => {
       if (!alive) return
       mark(!!u)
-      if (!u) { live.current = null; inCloud.current = null; setUser(null); setAccountState(null); setStatus('out'); return }
+      if (!u) { live.current = null; inCloud.current = null; setUser(null); setAccountState(null); setStatus('out'); checkGone(latest.current.owner); return }
       setUser(u)
       enter(u)
     }).then((fn) => { if (alive) stop = fn; else fn() }).catch(() => { setBackup('failed'); setStatus((s) => (s === 'loading' ? 'offline' : s)) })
     return () => { alive = false; clearTimeout(slow); stop() }
-  }, [enter])
+  }, [enter, checkGone])
 
   // Back up a few seconds after each change.
   useEffect(() => {
@@ -189,21 +216,20 @@ export function AccountProvider({ children }) {
 
   // Saved on this phone at once and sent with the next sync.
   const setAccount = useCallback(async (a) => {
-    const next = { ...a, via: user.via, created: a.created || new Date().toISOString() }
+    const next = { ...a, lang: a.lang || latest.current.lang || 'en', via: user.via, created: a.created || new Date().toISOString() }
     writeCache({ uid: user.uid, account: next, dirty: true, synced: !!readCache(user.uid)?.synced })
     setAccountState(next)
     setBackup('waiting')
     if (live.current === user.uid) attempt(user.uid)
   }, [user, attempt])
 
-  // Leaves this phone empty for the next person; the progress stays in the account.
-  const leave = useCallback(() => {
-    live.current = null; inCloud.current = null
-    clearTimeout(timer.current)
-    forget()
-    replace({ lang: latest.current.lang, settings: latest.current.settings })
-    setStatus('out')
-  }, [replace])
+  // A change of language is remembered in the account, for the next phone.
+  const spoken = useRef(state.lang)
+  useEffect(() => {
+    const was = spoken.current
+    spoken.current = state.lang
+    if (was && state.lang && was !== state.lang && status === 'in' && account?.created && account.lang !== state.lang) setAccount({ ...account, lang: state.lang })
+  }, [state.lang, status, account, setAccount])
 
   // Signs out only once the cloud has confirmed the latest progress; otherwise it rejects and nothing changes.
   const signOut = useCallback(async () => {
@@ -222,6 +248,7 @@ export function AccountProvider({ children }) {
     clearTimeout(timer.current)
     await job.current?.catch(() => {})
     try { await cloud.deleteAccount() } catch (e) { live.current = user.uid; inCloud.current = null; attempt(user.uid); throw e }
+    if (readAside(user.uid)) forget(ASIDE)
     leave()
   }, [user, attempt, leave])
 

@@ -12,7 +12,8 @@ let sdk = null
 const fb = () => (sdk ||= start().catch((e) => { sdk = null; throw e }))
 async function start() {
   // The small Firestore build: it only talks to the server, which is what a safe merge needs.
-  const [{ initializeApp }, auth, store] = await Promise.all([import('firebase/app'), import('firebase/auth'), import('firebase/firestore/lite')])
+  const [{ initializeApp }, auth, store, saved] = await Promise.all([import('firebase/app'), import('firebase/auth'), import('firebase/firestore/lite'), savedLogin()])
+  login = saved
   const app = initializeApp(CONFIG)
   // No popup/redirect resolver here: with one, phones wait for apis.google.com before they open.
   // The Google calls pass it themselves.
@@ -31,10 +32,43 @@ async function start() {
 }
 const REDIRECT = 'ojasfit_redirect'
 
+// { uid, token } of the login on this phone. When a login stops working the SDK drops it without
+// saying why, so the one it saved is read before it starts, to be able to ask (see wasDeleted).
+let login = null
+const savedLogin = () => Promise.race([new Promise((done) => { setTimeout(() => done(null), 1000) }), new Promise((done) => {
+  try {
+    const q = indexedDB.open('firebaseLocalStorageDb')
+    q.onupgradeneeded = () => q.transaction.abort() // not there: do not create it
+    q.onerror = () => done(null)
+    q.onsuccess = () => {
+      const db = q.result
+      const end = (x) => { db.close(); done(x) }
+      try {
+        const get = db.transaction('firebaseLocalStorage').objectStore('firebaseLocalStorage').get(`firebase:authUser:${CONFIG.apiKey}:[DEFAULT]`)
+        get.onsuccess = () => { const u = get.result?.value; end(u?.uid ? { uid: u.uid, token: u.stsTokenManager?.refreshToken } : null) }
+        get.onerror = () => end(null)
+      } catch { end(null) }
+    }
+  } catch { done(null) }
+})])
+
+// Whether this account was deleted, on another phone for example. True only when Google says that
+// the user does not exist; signed out, a changed password, no connection or any other doubt is false.
+const DELETED = EMU ? /USER_NOT_FOUND|INVALID_REFRESH_TOKEN/ : /USER_NOT_FOUND/ // the emulator has its own word for it
+export async function wasDeleted(uid) {
+  if (login?.uid !== uid || !login.token) return false
+  try {
+    const r = await fetch(`${EMU ? `http://${EMU}:9099/` : 'https://'}securetoken.googleapis.com/v1/token?key=${CONFIG.apiKey}`, {
+      method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ grant_type: 'refresh_token', refresh_token: login.token }),
+    })
+    return !r.ok && DELETED.test((await r.json())?.error?.message || '')
+  } catch { return false }
+}
+
 // Calls back with the signed-in user (or null) whenever it changes.
 export async function watchUser(cb) {
   const { auth, a } = await fb()
-  return auth.onAuthStateChanged(a, (u) => cb(u ? describe(u) : null))
+  return auth.onAuthStateChanged(a, (u) => { if (u) login = { uid: u.uid, token: u.refreshToken }; cb(u ? describe(u) : null) })
 }
 
 function describe(u) {
