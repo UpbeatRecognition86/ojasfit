@@ -1,20 +1,228 @@
 <!doctype html>
-<html lang="en">
+<html lang="en-IN">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#0b0d1a" />
+    <title>OjasFit: Home Workouts in Hindi &amp; English, No Equipment</title>
+    <!-- landing:gate -->
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="OjasFit" />
-    <meta name="description" content="OjasFit — your home fitness coach. Guided workouts that adapt to you, in Hindi and English. No equipment needed." />
+    <meta name="description" content="Free home workouts set by how your last one felt. No gym, no equipment, no jumping if you live in a flat. In Hindi and English, with no ads." />
+    <link rel="canonical" href="https://ojasfit.co.in/" />
+    <link rel="alternate" hreflang="en" href="https://ojasfit.co.in/" />
+    <link rel="alternate" hreflang="hi" href="https://ojasfit.co.in/hi/" />
+    <link rel="alternate" hreflang="x-default" href="https://ojasfit.co.in/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="OjasFit" />
+    <meta property="og:locale" content="en_IN" />
+    <meta property="og:locale:alternate" content="hi_IN" />
+    <meta property="og:url" content="https://ojasfit.co.in/" />
+    <meta property="og:title" content="Tell it how today felt. It sets your next workout." />
+    <meta property="og:description" content="Free home workouts in Hindi and English. No equipment." />
+    <meta property="og:image" content="https://ojasfit.co.in/og-en.jpg" />
+    <meta property="og:image:type" content="image/jpeg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="OjasFit. Tell it how today felt. It sets your next workout. A man in black holds a push-up." />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Tell it how today felt. It sets your next workout." />
+    <meta name="twitter:description" content="Free home workouts in Hindi and English. No equipment." />
+    <meta name="twitter:image" content="https://ojasfit.co.in/og-en.jpg" />
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="icon" type="image/svg+xml" href="./icon.svg" />
     <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
-    <title>OjasFit</title>
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@graph": [
+        { "@type": "Organization", "@id": "https://ojasfit.co.in/#org", "name": "OjasFit", "url": "https://ojasfit.co.in/", "logo": "https://ojasfit.co.in/icon-512.png", "email": "ojasfitindia@gmail.com" },
+        { "@type": "WebSite", "@id": "https://ojasfit.co.in/#site", "name": "OjasFit", "url": "https://ojasfit.co.in/", "inLanguage": ["en-IN", "hi-IN"], "publisher": { "@id": "https://ojasfit.co.in/#org" } },
+        { "@type": "WebApplication", "@id": "https://ojasfit.co.in/#app", "name": "OjasFit", "url": "https://ojasfit.co.in/", "applicationCategory": "HealthApplication", "operatingSystem": "Any", "inLanguage": ["en-IN", "hi-IN"], "isAccessibleForFree": true, "description": "Home workouts without equipment, set by how your last one felt, in Hindi and English.", "offers": { "@type": "Offer", "price": "0", "priceCurrency": "INR" }, "publisher": { "@id": "https://ojasfit.co.in/#org" } }
+      ]
+    }
+    </script>
   </head>
   <body>
     <div id="root"></div>
+    <!-- In the app, everything below is read into a template: not drawn, and none of its pictures fetched. -->
+    <script>if (window.ojasfitApp) document.write('<template>')</script>
+    <!-- landing:css -->
+
+    <header class="hero">
+      <div class="wrap top">
+        <span class="brand"><img src="./icon.svg" alt="" width="34" height="34" />OjasFit</span>
+        <a href="./hi/" lang="hi" hreflang="hi">हिन्दी</a>
+        <a href="./?start=signin" rel="nofollow">Sign in</a>
+      </div>
+      <div class="wrap">
+        <div class="words">
+          <h1>Tell it how today felt. It sets your next workout.</h1>
+          <p>Home workouts with no equipment, in Hindi or English. Free, with no ads.</p>
+        </div>
+        <img class="photo" src="./demo/pushup-0.webp" width="960" height="960" loading="lazy" fetchpriority="high" alt="A man in a black T-shirt and shorts at the top of a push-up, body in one straight line." />
+        <div class="acts">
+          <a class="btn" href="./?start=create" rel="nofollow">Start free</a>
+          <a href="#try">Try one workout first <span aria-hidden="true">↓</span></a>
+          <noscript><p class="small">The app needs JavaScript. Please switch it on in your browser to start.</p></noscript>
+          <p class="small muted">Works in your phone's browser. You will create an account with your email.</p>
+        </div>
+      </div>
+    </header>
+
+    <main>
+      <section class="wrap">
+        <h2>A video can't ask how it went. OjasFit does.</h2>
+        <p class="lead">After each workout, answer up to three quick questions. Your answers set what comes next.</p>
+        <div class="shots">
+          <figure>
+            <figcaption>You answer</figcaption>
+            <img src="./landing/rate-en.webp" width="780" height="594" loading="lazy" alt="The rating screen in the app. Effort, from 1 to 5: 4 is chosen, &quot;Very hard, pushed to my limit&quot;. Form: &quot;Strict throughout&quot; is chosen." />
+          </figure>
+          <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14" /><path d="m19 12-7 7-7-7" /></svg>
+          <figure>
+            <figcaption>Your coach replies</figcaption>
+            <img src="./landing/answer-en.webp" width="780" height="458" loading="lazy" alt="The reply. What changes next time: tough one, your ladder moves hold or ease off, and you get more rest. About 5% less on the supporting moves. At least 90 seconds of rest after hard sets." />
+          </figure>
+        </div>
+        <table>
+          <thead><tr><th scope="col">You say</th><th scope="col">Your coach</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Too light</th><td>Asks for a little more</td></tr>
+            <tr><th scope="row">Perfect</th><td>Keeps you there, or takes a small step up</td></tr>
+            <tr><th scope="row">Very hard</th><td>Holds, or eases off</td></tr>
+            <tr><th scope="row">Exhausting, or my form broke down</th><td>Eases off, with an easier move if you need it</td></tr>
+            <tr><th scope="row">This move hurt</th><td>Takes it out for four weeks. You can bring it back sooner.</td></tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section class="wrap">
+        <h2>Made for the home you live in</h2>
+        <ul class="home">
+          <li><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4.702a.7.7 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.7.7 0 0 0 11 19.298z" /><path d="m16.5 14.5 5-5" /><path d="m16.5 9.5 5 5" /></svg><div><h3>Neighbours downstairs?</h3><p>Quiet mode removes every jump.</p></div></li>
+          <li><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6" /><path d="m21 3-7 7" /><path d="m3 21 7-7" /><path d="M9 21H3v-6" /></svg><div><h3>Tiny room?</h3><p>Small space keeps you on a yoga mat.</p></div></li>
+          <li><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" /><path d="M12 6v6l4 2" /></svg><div><h3>Late for work?</h3><p>Cut today's workout to about 20 or 15 minutes.</p></div></li>
+          <li><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5" /><path d="M3.22 13H9.5l.5-1 2 4.5 2-7 1.5 3.5h5.27" /></svg><div><h3>Sore knees today?</h3><p>Skip the moves that load them. Wrists, shoulders and lower back too.</p></div></li>
+        </ul>
+      </section>
+
+      <section class="try" id="try">
+        <div class="wrap">
+          <h2>Try one now. No sign-in.</h2>
+          <p class="peak"><b>Nilgiri, Base Camp.</b> One round, no equipment.</p>
+          <p class="lead">March on the spot and circle your arms for two minutes first.</p>
+          <div class="watch" id="watch" role="group" aria-label="Stopwatch" hidden>
+            <time role="timer">0:00</time>
+            <button class="reset" type="button" hidden>Reset</button>
+            <button class="btn" type="button" data-go="Start timer" data-stop="Stop" data-more="Carry on">Start timer</button>
+          </div>
+          <ol class="moves">
+            <li>
+              <h3><b>15</b> Baithak (air squats)</h3>
+              <p>Feet shoulder-width. Sit back and down, chest up, then stand tall.</p>
+              <div class="pair"><img src="./demo/squat-0.webp" width="960" height="960" loading="lazy" alt="Start: standing tall, seen from the side." /><img src="./demo/squat-1.webp" width="960" height="960" loading="lazy" alt="Bottom: sitting low, chest up, arms straight in front." /></div>
+            </li>
+            <li>
+              <h3><b>8</b> Knee push-ups</h3>
+              <p>Knees down, straight line from knees to head. Chest to floor, push up.</p>
+              <div class="pair"><img src="./demo/knee_pushup-0.webp" width="960" height="960" loading="lazy" alt="Start: on hands and knees with arms straight and feet lifted." /><img src="./demo/knee_pushup-1.webp" width="960" height="960" loading="lazy" alt="Bottom: chest just above the floor, elbows bent." /></div>
+            </li>
+            <li>
+              <h3><b>20</b> Marching knee drives</h3>
+              <p>Hands by your ears. Drive a knee up to meet the opposite elbow.</p>
+              <div class="pair"><img src="./demo/knee_drive-0.webp" width="960" height="960" loading="lazy" alt="Start: standing with hands by the ears." /><img src="./demo/knee_drive-1.webp" width="960" height="960" loading="lazy" alt="Up: one knee lifted high towards the opposite elbow." /></div>
+            </li>
+            <li>
+              <h3><b>15</b> Glute bridges</h3>
+              <p>On your back, knees bent. Drive hips up, squeeze, lower slowly.</p>
+              <div class="pair"><img src="./demo/glute_bridge-0.webp" width="960" height="960" loading="lazy" alt="Start: lying on the back, knees bent, feet flat." /><img src="./demo/glute_bridge-1.webp" width="960" height="960" loading="lazy" alt="Top: hips lifted, a straight line from shoulders to knees." /></div>
+            </li>
+          </ol>
+          <p class="safe"><b>Too hard?</b> Do the squats to a chair and the push-ups against a wall. <b>Stop if you feel pain, dizziness or breathlessness.</b></p>
+          <div class="after">
+            <p>In the app, Nilgiri has three levels and keeps your best time for each.</p>
+            <a class="btn" href="./?start=create" rel="nofollow">Get a plan that keeps my times</a>
+          </div>
+        </div>
+      </section>
+
+      <section class="wrap">
+        <h2>Can't do a push-up yet? There are easier steps first.</h2>
+        <ol class="rungs">
+          <li><img src="./demo/wall_pushup-t.webp" width="256" height="256" loading="lazy" alt="" /><b>Wall</b><span>14 reps</span></li>
+          <li><img src="./demo/incline_pushup-t.webp" width="256" height="256" loading="lazy" alt="" /><b>Incline</b><span>12 reps</span></li>
+          <li><img src="./demo/knee_pushup-t.webp" width="256" height="256" loading="lazy" alt="" /><b>Knee</b><span>12 reps</span></li>
+          <li><img src="./demo/pushup-t.webp" width="256" height="256" loading="lazy" alt="" /><b>Push-up</b><span>12 reps</span></li>
+          <li><img src="./demo/diamond_pushup-t.webp" width="256" height="256" loading="lazy" alt="" /><b>Diamond</b><span>10 reps</span></li>
+          <li><img src="./demo/decline_pushup-t.webp" width="256" height="256" loading="lazy" alt="" /><b>Decline</b><span>10 reps</span></li>
+        </ol>
+        <p class="lead">There are six ladders like this. Every step has a number to reach with strict form before the next one opens. As a beginner you start at Incline, hands on a sturdy chair or bed. If that is too hard, say so and you get the wall.</p>
+      </section>
+
+      <section class="wrap peaks">
+        <div class="split">
+          <div>
+            <h2>Dand, baithak and fifteen Peaks</h2>
+            <p class="lead">Fifteen workouts carry the names of Indian mountains and ranges, from Nilgiri to Kanchenjunga. The moves and reps stay the same, so you can race your own last time.</p>
+          </div>
+          <img src="./demo/hindu_pushup-0.webp" width="960" height="960" loading="lazy" alt="Dand: hands and feet on the floor, hips high, about to swoop forward." />
+        </div>
+        <p class="lead">Follow a full plan if you prefer:</p>
+        <ul class="plans">
+          <li><h3>Desi Strength</h3><p>8 weeks of strict strength work, with dand and baithak once you have earned them.</p></li>
+          <li><h3>Bodyweight Shred</h3><p>8 weeks of high-energy intervals.</p></li>
+          <li><h3>Living Room Express</h3><p>6 weeks with no jumping, good for beginners.</p></li>
+        </ul>
+        <p class="gap"><b>One honest gap:</b> there is no pulling work, such as rows or pull-ups, because that needs equipment. If you can use a bar or a band, add some.</p>
+      </section>
+
+      <section class="wrap">
+        <div class="ask">
+          <h2>What we ask for, and why</h2>
+          <dl>
+            <dt>Email and password</dt><dd>So your progress is safe when you change phones.</dd>
+            <dt>Name and mobile number, once</dt><dd>So your coach knows you, and so we can reach you about your account, for example to help you recover it. We do not verify the number or send a code to it. Tips come only if you switch them on.</dd>
+            <dt>Goal, level, training days and workout length</dt><dd>So your plan fits you.</dd>
+            <dt>Height, weight and any sore areas</dt><dd>Only if you choose to give them.</dd>
+          </dl>
+          <p>There are no ads and no tracking, and we never sell your data. You can delete your account and everything in it from the app. <a href="./privacy.html">Read the privacy policy</a></p>
+        </div>
+      </section>
+
+      <section class="wrap">
+        <div class="questions">
+          <h2>Questions</h2>
+          <div class="faq">
+            <details><summary>Is it really free?</summary><p>Yes. OjasFit is free, with no ads.</p></details>
+            <details><summary>Do I need any equipment?</summary><p>No. A mat helps, and a few moves use a wall or a sturdy chair.</p></details>
+            <details><summary>How long is a workout?</summary><p>You choose up to 30, 45 or 60 minutes. The first day is a shorter test, and any day of your plan can be cut to about 20 or 15.</p></details>
+            <details><summary>Is it good for beginners?</summary><p>Yes. After the first test, a beginner's plan uses plain squats and push-ups with your hands on a chair or bed. Mark a move as too hard and the coach steps you down, to the wall or to chair squats.</p></details>
+            <details><summary>Does it train everything?</summary><p>No. There is no pulling work, such as rows or pull-ups. If you can use a bar or a band, add some.</p></details>
+            <details><summary>Will I lose weight?</summary><p>That depends on food, sleep and training regularly. We don't promise a number.</p></details>
+            <details><summary>Are there videos?</summary><p>Not yet. Every exercise has photos, short written steps and a voice coach that uses your phone's own voice. If your phone has no voice for your language, you hear beeps.</p></details>
+            <details><summary>Who is it for?</summary><p>Anyone aged 13 or over. Teenagers should have a parent or guardian with them.</p></details>
+            <details><summary>Is it safe for me?</summary><p>OjasFit gives general fitness guidance, not medical advice. Ask your doctor first if you have a health condition, are pregnant, or have not exercised for a long time.</p></details>
+          </div>
+        </div>
+      </section>
+
+      <section class="wrap final">
+        <h2>Your first workout is a short test. Repeat it at the end of your plan and compare.</h2>
+        <a class="btn" href="./?start=create" rel="nofollow">Start free</a>
+      </section>
+    </main>
+
+    <footer>
+      <div class="wrap">
+        <a href="./privacy.html">Privacy</a>
+        <a href="./delete-account.html">Delete account</a>
+        <a href="mailto:ojasfitindia@gmail.com">ojasfitindia@gmail.com</a>
+        <a href="./hi/" lang="hi" hreflang="hi">हिन्दी</a>
+      </div>
+    </footer>
+    <!-- landing:js -->
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>

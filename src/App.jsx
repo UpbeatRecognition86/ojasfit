@@ -6,6 +6,7 @@ import { JMAP, PMAP, pbKey } from './data/journeys.js'
 import { totalSessions, daysPerWeek, mainMoves } from './lib/plan.js'
 import { ENOUGH, hasStruck, dropStruck } from './lib/result.js'
 import { startHistory, pushScreen, swapScreen, resetScreen } from './lib/back.js'
+import { tidyLink } from './lib/start.js'
 import Onboarding from './screens/Onboarding.jsx'
 import { SignIn, Details, Splash } from './screens/Account.jsx'
 import { useAccount } from './lib/account.jsx'
@@ -45,6 +46,7 @@ export default function App() {
   const profile = activeProfile(state)
   const acct = useAccount()
 
+  useEffect(() => tidyLink(acct.status === 'in' || acct.status === 'off'), [acct.status])
   // Browser history drives navigation so the Android back button works.
   useEffect(() => startHistory(setRoute), [])
   useEffect(() => { window.scrollTo(0, 0) }, [route])

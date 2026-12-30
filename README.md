@@ -58,6 +58,18 @@ Every push to `main` builds the app and publishes it to GitHub Pages (`.github/w
 | All UI text, both languages | `src/lib/i18n.js` |
 | Stick-figure poses | `src/components/Figure.jsx` |
 
+## The public pages
+
+`index.html` (English) and `hi/index.html` (Hindi) are what a new visitor and a search engine see. The
+words are plain HTML; their styles and scripts are in `landing/` and are written into the page by
+`vite.config.js`. `landing/gate.js` runs first and opens the app instead for anyone who already uses
+it: signed in or with progress on the phone, an installed copy, the Play app, or no connection.
+
+After changing them:
+- `npm test` checks every number and rule on both pages against the app.
+- New Hindi words need the page's small font made again: `python3 scripts/landing-font.py`.
+- After a change to the rating screen, take the pictures again: `node scripts/landing-shots.cjs`.
+
 ## Before charging real money
 
 Payments run in **demo mode**: the Plus button unlocks on the device and charges nothing.

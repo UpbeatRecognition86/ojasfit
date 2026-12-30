@@ -5,6 +5,7 @@ import { useT, LANGS } from '../lib/i18n.js'
 import { useAccount } from '../lib/account.jsx'
 import * as cloud from '../lib/cloud.js'
 import { APP, SIGN_IN } from '../config.js'
+import { startForm, fromPage } from '../lib/start.js'
 import { Welcome } from '../components/Photo.jsx'
 
 const GoogleG = () => (
@@ -49,7 +50,7 @@ export function SignIn() {
   const { state, update } = useStore()
   const { t } = useT()
   const only = SIGN_IN.length === 1 ? SIGN_IN[0] : null // one method: no picker, straight to its form
-  const [mode, setMode] = useState('pick') // pick (the welcome screen) | phone | code | email
+  const [mode, setMode] = useState(() => (only === 'email' && startForm() ? 'email' : 'pick')) // pick (the welcome screen) | phone | code | email
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
   const [info, setInfo] = useState('')
@@ -59,7 +60,7 @@ export function SignIn() {
   const [email, setEmail] = useState('')
   const [pw, setPw] = useState('')
   const [showPw, setShowPw] = useState(false)
-  const [create, setCreate] = useState(true)
+  const [create, setCreate] = useState(() => startForm() !== 'signin')
   const confirmRef = useRef(null)
   const sendBtn = useRef(null)
 
@@ -118,7 +119,7 @@ export function SignIn() {
   return (
     <div className="screen plain">
       <div className="topbar between">
-        <button className="iconbtn" onClick={() => go(mode === 'code' ? 'phone' : 'pick')} aria-label={t('back')}><ArrowLeft size={20} /></button>
+        <button className="iconbtn" onClick={() => (mode === 'email' && fromPage() ? history.back() : go(mode === 'code' ? 'phone' : 'pick'))} aria-label={t('back')}><ArrowLeft size={20} /></button>
         <LangPills />
       </div>
 
