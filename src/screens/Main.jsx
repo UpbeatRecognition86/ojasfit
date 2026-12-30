@@ -61,11 +61,15 @@ function DayPager({ days, head, render }) {
   const [high, setHigh] = useState(null)
   // As tall as the day on show, so a short day leaves no hole above what follows.
   useEffect(() => {
-    const page = ref.current?.children[at]?.firstElementChild
+    const page = ref.current?.children[at]
     if (!page || !window.ResizeObserver) return
-    const ro = new ResizeObserver(() => setHigh(page.parentElement.scrollHeight))
-    for (const el of page.parentElement.children) ro.observe(el)
-    return () => ro.disconnect()
+    const ro = new ResizeObserver(() => setHigh(page.scrollHeight))
+    // A workout that arrives from another phone, or "Start over", swaps the card itself.
+    const watch = () => { ro.disconnect(); for (const el of page.children) ro.observe(el) }
+    const mo = new MutationObserver(watch)
+    mo.observe(page, { childList: true })
+    watch()
+    return () => { ro.disconnect(); mo.disconnect() }
   }, [at, days.length])
   const onScroll = () => { const el = ref.current; if (el) setAt(Math.round(el.scrollLeft / el.clientWidth)) }
   const go = (k) => ref.current?.scrollTo({ left: k * ref.current.clientWidth, behavior: 'smooth' })
