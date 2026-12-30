@@ -151,7 +151,7 @@ export default function Player({ live, onExit, onFinish }) {
       steps: ses.current.steps, i: c.i, pass: c.pass, phase: c.phase, kind: c.kind, next: c.phase === 'ready' ? c.i : next(c.i),
       t: k.at, left: c.timed ? k.left : null, total: k.total, pace: c.pace, level, cap: c.loop ? k.cap : null,
       paused: c.asking ? 'quiet' : c.paused, waiting: c.emomDone, busy: isSpeaking(), now: k.on, tapped: !!c.tapped, skipped: !!c.skipped,
-      resumed: !!live.pos, running: k.core > 0,
+      resumed: !!live.pos, running: k.core > k.at + 1000,
     }))
     c.tapped = false
   }
@@ -414,7 +414,7 @@ export default function Player({ live, onExit, onFinish }) {
             {canPace && <button className="pl-pill" onClick={switchPace} aria-pressed={guided}>{guided ? <ListOrdered size={18} /> : <Hand size={18} />} {t(guided ? 'paceGuided' : 'paceOwn')}</button>}
             {canPace && step.type === 'reps' && pace && !more && <button className={`pl-pill right ${closing != null ? 'hot' : ''}`} onClick={needMore}><Hourglass size={18} /> {t('needTime')}</button>}
             {banner?.kind === 'clock' && <div className="pl-banner clock" role="status"><Timer size={44} strokeWidth={2.6} /><b>{t('clockNow')}</b></div>}
-            {banner?.kind === 'round' && <div className={`pl-banner ${banner.last ? 'last' : ''}`} role="status"><b>{banner.loop ? t('roundNew') : banner.last ? t(banner.set ? 'setLast' : 'roundLast') : t(banner.set ? 'setBig' : 'roundBig', { n: banner.n })}</b>{!banner.loop && <span>{banner.n} / {banner.of}</span>}</div>}
+            {banner?.kind === 'round' && <div className={`pl-banner ${banner.last ? 'last' : ''}`} role="status"><b>{banner.loop ? t('roundNew') : banner.last ? t(banner.set ? 'setLast' : 'roundLast') : t(banner.set ? 'setN' : 'roundOf', { n: banner.n, t: banner.of })}</b></div>}
           </div>
           <div className={`pl-bar ${step.type === 'reps' && !pace && !change ? 'none' : ''} ${change ? 'soon' : ''}`} aria-hidden="true"><i style={bar} /></div>
           <div className={`pl-stage ${waiting ? 'waiting' : ''} ${paused ? 'paused' : ''}`}>

@@ -224,8 +224,9 @@ export function makeCoach({ script, dur, rnd = Math.random }) {
 
   // ---------- one moment ----------
   // x: { steps, i, pass, next, phase: 'ready'|'work'|'rest', kind, t, left, total, pace, reps, level,
-  //      paused (or 'quiet'), waiting, cap, busy, now, tapped, skipped, resumed }. Times in ms; `left` is null when
-  //      nothing counts down; `cap` is what is left of an open-ended block; `busy`: a line is playing.
+  //      paused (or 'quiet'), waiting, cap, busy, now, tapped, skipped, resumed, running }. Times in ms;
+  //      `left` is null when nothing counts down; `cap` is what is left of an open-ended block; `busy`:
+  //      a line is playing; `running`: the timed test began before this part.
   // Returns { stop, say: { ids, p }, sounds, buzz, show }.
   function tick(x) {
     const out = { stop: false, say: null, sounds: [], buzz: false, show: null }
@@ -269,7 +270,7 @@ export function makeCoach({ script, dur, rnd = Math.random }) {
         if (!opens) out.sounds.push(turn && s.type !== 'emom' ? 'round' : 'go')
         if (opens) out.show = { kind: 'clock' }
         else if (s.loop ? turn : newRound(x.steps, x.i) && s.type !== 'emom') out.show = { kind: 'round', n: s.round, of: s.rounds, last: s.round === s.rounds, set: s.section === 'skill' || s.block > 1, loop: !!s.loop }
-      } else if (over && !was.ended) out.sounds.push('rest')
+      } else if (over && !was.ended && !cues.some((c) => c.sound === 'stop')) out.sounds.push('rest')
     }
 
     // The athlete switched between the guided count and their own pace: the count starts again, or stops.

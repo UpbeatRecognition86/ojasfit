@@ -39,14 +39,13 @@ function play(session, { lang = 'hi', level = 'full', guided = true, slow = 1.15
   const coach = makeCoach({ script, dur, rnd: () => (seed = (seed * 16807) % 2147483647) / 2147483647 })
   const { steps } = session
   const log = []
-  let now = 0, i = 0, pass = 0, phase = 'ready', kind = null, t = 0, left = 8000, total = 8000, cap = session.cap * 1000, busy = 0, waiting = false, tapped = false, running = false, nextUp = -1
+  let now = 0, i = 0, pass = 0, phase = 'ready', kind = null, t = 0, left = 8000, total = 8000, cap = session.cap * 1000, busy = 0, waiting = false, tapped = false, core = 0, nextUp = -1
   const after = (n) => steps.findIndex((s, k) => k > n && !s.off)
   const put = (o) => log.push({ at: now, ...o })
   const work = (n) => { i = n; phase = 'work'; t = 0; waiting = false; const s = steps[n]; total = s.type === 'reps' ? 0 : s.amount * 1000; left = total; put({ what: 'screen', phase, i, kind: null, ex: s.ex }) }
   const done = () => {
     const s = steps[i], n = s.loop && cap <= 0 ? steps.findIndex((x, k) => k > i && !x.loop) : after(i)
     nextUp = n
-    if (s.timed) running = true
     if (s.loop && !steps[n]?.loop && cap > 0) { pass++; return work(steps.findIndex((x) => x.loop)) }
     if (n < 0) { const f = coach.finish({ enough: true, level, test: s.timed || s.loop }); if (f.say) put({ what: 'say', ...f.say, end: now + dur(f.say.ids) }); f.sounds.forEach((x) => put({ what: 'sound', x })); return true }
     const p = pauseBetween(steps, i, n)
@@ -55,8 +54,9 @@ function play(session, { lang = 'hi', level = 'full', guided = true, slow = 1.15
   }
   for (let guard = 0; guard < 2e5; guard++) {
     const s = steps[i]
+    if (phase === 'work' && s.timed) core += 100 // the player's clock has moved on before the coach is asked
     const pace = phase === 'work' ? paceOf(s, { guided, first: isFirst(steps, i, pass) }) : null
-    const o = coach.tick({ steps, i, pass, next: phase === 'rest' ? nextUp : after(i), phase, kind, t, left: phase === 'work' && s.type === 'reps' ? null : left, total, pace, level, waiting, cap: s.loop ? cap : null, paused: false, busy: now < busy, now, tapped, running })
+    const o = coach.tick({ steps, i, pass, next: phase === 'rest' ? nextUp : after(i), phase, kind, t, left: phase === 'work' && s.type === 'reps' ? null : left, total, pace, level, waiting, cap: s.loop ? cap : null, paused: false, busy: now < busy, now, tapped, running: core > t + 1000 })
     if (o.stop) { if (now < busy) { const last = log.findLast((e) => e.what === 'say'); last.end = now; if (!tapped) put({ what: 'stop', left: busy - now }) } busy = now }
     tapped = false
     if (o.say) { busy = now + dur(o.say.ids); put({ what: 'say', ...o.say, end: busy }) }
