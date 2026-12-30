@@ -9,7 +9,8 @@ import { makeCoach, paceOf, paceEnd, repsAt, timeOfRep, pauseBetween, isFirst } 
 
 const script = JSON.parse(readFileSync(new URL('../src/data/coach-script.json', import.meta.url)))
 const text = Object.fromEntries(script.map((l) => [l.id, l]))
-const durOf = (lang) => (ids) => ids.reduce((a, id) => a + 250 + text[id][lang].length * (lang === 'hi' ? 70 : 60), 0)
+// A little longer than src/lib/sound.js expects of a phone's voice: about as long as the recordings are.
+const durOf = (lang) => (ids) => 1.15 * ids.reduce((a, id) => a + 250 + text[id][lang].length * (lang === 'hi' ? 70 : 60), 0)
 
 // ---------- every line exists in both languages, every move has a name and a cue ----------
 assert.equal(new Set(script.map((l) => l.id)).size, script.length)
