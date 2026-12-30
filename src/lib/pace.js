@@ -33,6 +33,7 @@ export const paceEnd = (p) => timeOfRep(p, p.n) + p.grace
 
 // ---------- learning someone's pace ----------
 export const TEMPO = [0.85, 1.8] // the bounds of the factor
+const STEP = 0.4 // the most the factor grows after one set
 const REACH = 6000 // ms after the last counted rep within which Done only means "I had to reach the phone"
 
 // The factor after a set of `reps` that ended with a tap on Done after `ms`. `asked`: the athlete had
@@ -44,8 +45,10 @@ export function learnTempo(was, step, p, ms, { asked = false, reps = p?.n } = {}
   const moved = ms - p.lead - (p.half ? SWITCH : 0) - (late > 0 ? 3000 : 1000) // less the time to reach the phone
   let seen = moved / reps / (EX[step.ex].spr * 1000)
   if (asked) seen = Math.max(seen, was * 1.1)
-  if (!(seen >= was * 0.6 && seen <= was * 2.5)) return was
-  const next = was + (seen - was) * (asked ? 0.7 : 0.5)
+  // The lower bound is the standard count's, not this person's: one stray tap must not make the count so
+  // slow that every normal set afterwards looks too fast to be true.
+  if (!(seen >= 0.6 && seen <= was * 2.5)) return was
+  const next = Math.min(was + STEP, was + (seen - was) * (asked ? 0.7 : 0.5))
   return Math.round(Math.min(TEMPO[1], Math.max(TEMPO[0], next)) * 100) / 100
 }
 export const tempoOf = (map, ex) => { const x = map?.[ex]; return x >= TEMPO[0] && x <= TEMPO[1] ? x : 1 }

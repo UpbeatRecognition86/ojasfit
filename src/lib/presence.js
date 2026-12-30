@@ -8,7 +8,7 @@
 //   away   more than AWAY of counted work with the app off the screen: asked at once, the set stops;
 //   end    the workout is over and there was no sign of life for LONG, or for ALONE of counted work.
 // Until the answer is "yes" the unsure steps are not credited.
-export const ALONE = 6 * 60000
+export const ALONE = 12 * 60000
 export const AWAY = 90000
 export const LONG = 10 * 60000
 

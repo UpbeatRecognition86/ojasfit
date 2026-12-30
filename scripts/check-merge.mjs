@@ -78,6 +78,13 @@ test('coaching state is taken whole from the side coached last, even if the othe
   assert.equal(m.name, 'New name')
   assert.deepEqual([m.volume, m.tiers, m.mastery, m.load], [1.2, { legs: 2 }, { legs: { clean: 1 } }, { legs: 1.1 }])
 })
+test('a workout finished without a rating brings its counting pace, and leaves the coaching of the other phone alone', () => {
+  const base = state([withWork(prof('a', { loads: { pushup: 0.65 }, tiers: { push: 1 }, tempo: { squat: 1 } }), T0)])
+  const rated = edit(base, T0 + DAY, (s) => { s.profiles[0] = withWork(s.profiles[0], T0 + DAY); Object.assign(s.profiles[0], { loads: { pushup: 0.9 }, tiers: { push: 2 }, tempo: { squat: 1.1 } }) })
+  const unrated = edit(base, T0 + 2 * DAY, (s) => { s.profiles[0] = withWork(s.profiles[0], T0 + 2 * DAY); s.profiles[0].tempo = { squat: 1.3 } })
+  const m = both(rated, unrated).profiles[0]
+  assert.deepEqual([m.loads, m.tiers, m.tempo, m.history.length], [{ pushup: 0.9 }, { push: 2 }, { squat: 1.3 }, 3])
+})
 test('fields this version does not know are kept, from the newer side', () => {
   const m = both(state([prof('a', { coachAt: 5, updatedAt: 5, future: 'old', onlyOld: 1 })], { updatedAt: 5, extra: 'old' }), state([prof('a', { coachAt: 9, updatedAt: 9, future: 'new' })], { updatedAt: 9, extra: 'new' }))
   assert.deepEqual([m.profiles[0].future, m.profiles[0].onlyOld, m.extra], ['new', 1, 'new'])

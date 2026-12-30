@@ -3,6 +3,7 @@
 //
 // Kept from both sides: workouts (by id), weights (by date), best times, finished journeys.
 // Moves and body parts on hold are combined one by one (holds.js): pain is never forgotten.
+// The learned counting pace follows the phone that trained last, rated or not (tempo).
 // Taken whole from one side, the one changed last: a profile's settings, its coaching state,
 // the app settings. Each has its own time stamp, so a renamed profile does not undo coaching.
 // Stamps, all in milliseconds:
@@ -31,7 +32,7 @@ const rank = (a, b, at, of) => {
 
 // ---------- what belongs together ----------
 const PROFILE_SETTINGS = ['name', 'goal', 'level', 'limits', 'quiet', 'kg', 'cm', 'days', 'length', 'journeyId', 'adapt']
-const PROFILE_JOINED = ['id', 'history', 'weights', 'pbs', 'points', 'progress', 'completed', 'updatedAt', 'coachAt', 'born', 'struck', 'holds', 'swaps', 'avoids', 'frozen']
+const PROFILE_JOINED = ['id', 'history', 'weights', 'pbs', 'points', 'progress', 'completed', 'updatedAt', 'coachAt', 'born', 'struck', 'holds', 'swaps', 'avoids', 'frozen', 'tempo']
 const VIEW = ['lang', 'activeId']
 const STATE_JOINED = ['profiles', 'gone', 'erasedAt', 'owner', 'v', 'updatedAt', 'viewAt']
 const settingsOf = (p) => only(p, PROFILE_SETTINGS)
@@ -87,6 +88,8 @@ function mergeProfile(a, b) {
   // What hurts on one phone is on hold on all of them, and coaching given without knowing is taken back.
   const news = joinHolds(out, a, b, c1)
   if (news.length) takeBack(out, news)
+  const pace = rank(a, b, lastId, (p) => p.tempo ?? {})[1].tempo
+  if (pace) out.tempo = pace
   if (a.born || b.born) out.born = top(a.born, b.born)
   // Peak times taken off as wrong stay off, whichever copy still has them.
   if (a.struck || b.struck) {
@@ -145,6 +148,9 @@ export function stamp(prev, next, now) {
     const q = before.get(p.id)
     before.delete(p.id)
     if (!q) { p.born = after(top(next.erasedAt, next.gone?.[p.id])); p.updatedAt = p.coachAt = p.born; continue }
+    // Without a stamp (saved by an earlier version) the time is that of the last workout until now. Written
+    // down here, so that the next workout alone does not make this copy's coaching look the newest.
+    if (lastId(q)) { p.updatedAt ??= lastId(q); p.coachAt ??= lastId(q) }
     if (text(settingsOf(p)) !== text(settingsOf(q))) p.updatedAt = after(q.updatedAt)
     if (text(coachingOf(p)) !== text(coachingOf(q))) p.coachAt = after(q.coachAt)
   }

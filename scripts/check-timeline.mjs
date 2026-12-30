@@ -195,6 +195,9 @@ for (const pk of PEAKS) for (const lang of ['en', 'hi']) {
   assert.ok(learn(1, 12000, { asked: true }) > learn(1, 12000), 'asking for time counts for more'); assert.ok(learn(1, 1000, { asked: true }) > 1)
   assert.equal(learn(1, -25000), 1, 'a set given up is not a fast one'); assert.equal(learn(1, 300000), 1, 'nor is a phone call a slow one')
   let f = 1; for (let k = 0; k < 40; k++) f = learn(f, 0.6 * 12 * 2500 * f, { asked: true }); assert.equal(f, TEMPO[1], 'bounded')
+  // One stray tap (asked for time, came back after a minute) is forgotten within a few normal sets.
+  f = learnTempo(1, s, paceOf(s), 58000, { asked: true }); assert.ok(f > 1 && f <= 1.4, `stray ${f}`)
+  for (const start of [f, 1.8]) { let g = start; for (let k = 0; k < 6; k++) { const p = paceOf(s, { tempo: g }); g = learnTempo(g, s, p, p.lead + 12 * 2500 + 2000) } assert.ok(g < 1.12, `recovers from ${start}: ${g}`) }
   // Someone who really needs 4 s a squat is matched within a few sets.
   f = 1; for (let k = 0; k < 5; k++) { const p = paceOf(s, { tempo: f }); f = learnTempo(f, s, p, p.lead + 12 * 4000 + 3000) } assert.ok(Math.abs(f - 1.6) < 0.1, `${f}`)
   assert.ok(learnTempo(1, s, paceOf(s), 26000, { reps: 7 }) > learnTempo(1, s, paceOf(s), 26000), 'fewer reps in the same time is slower')
@@ -209,11 +212,11 @@ for (const pk of PEAKS) for (const lang of ['en', 'hi']) {
 {
   const p = nobody(), min = (n, o) => { for (let k = 0; k < n * 600; k++) goesBy(p, 100, o) }
   min(20, { counting: false, hidden: true }); assert.equal(whyAsk(p, 'now'), null, 'timed moves and rests go on with the screen locked'); assert.equal(whyAsk(p, 'end'), null, 'nothing to doubt')
-  alive(p); min(5.9, { counting: true }); endedAlone(p, 3, '3'); endedAlone(p, 3, '3'); assert.equal(whyAsk(p, 'set'), null); assert.equal(whyAsk(p, 'end'), null)
+  alive(p); min(9, { counting: true }); endedAlone(p, 3, '3'); endedAlone(p, 3, '3'); assert.equal(whyAsk(p, 'end'), null); min(2.9, { counting: true }); assert.equal(whyAsk(p, 'set'), null)
   min(0.2, { counting: true }); assert.equal(whyAsk(p, 'now'), null, 'never in the middle of a set'); assert.equal(whyAsk(p, 'set'), 'alone'); assert.equal(whyAsk(p, 'end'), 'end'); assert.equal(p.unsure.length, 1)
   alive(p); assert.equal(whyAsk(p, 'set'), null); assert.equal(p.unsure.length, 0)
   min(1.4, { counting: true, hidden: true }); assert.equal(whyAsk(p, 'now'), null); min(0.2, { counting: true, hidden: true }); assert.equal(whyAsk(p, 'now'), 'away')
   alive(p); min(9, { counting: false }); endedAlone(p, 1, '1'); assert.equal(whyAsk(p, 'end'), null); min(1.1, { counting: false }); assert.equal(whyAsk(p, 'end'), 'end')
-  assert.ok(ALONE === 360000 && AWAY === 90000 && LONG === 600000)
+  assert.ok(ALONE === 720000 && AWAY === 90000 && LONG === 600000)
 }
 console.log(`Timeline: ${lines} lines, none on top of another, no move named twice, no silence that was not meant; lengths off by at most ${Math.round(off)} s.`)
