@@ -465,12 +465,16 @@ export function buildSession(tpl, index, profile, adapt = {}, opts = {}) {
     while (pairRest < 90 && between.length && spare() > between.length * 15 + 60) setRest(pairRest + 15)
     for (const id of ['cat_cow', 'child_pose', 'downdog', 'side_bend', 'torso_twist', 'cobra', 'forward_fold']) if (spare() > 90 && cool.length < 10) coolAdd(id)
   }
-  while (full && pairRest > 60 && between.length && spare() < -60) setRest(Math.max(60, pairRest - 5))
-  while (full && spare() < -60 && cool.length > 3) cool.splice(0, 1)
-  // Still well over the promised time, as reps have grown for weeks: the sets stay, those that are not
-  // on a ladder get a little shorter.
+  // Too long: rest gives first, then the cool-down, down to three stretches (two on a shortened day). If
+  // it is still over, as reps have grown for weeks, the sets stay but those that are not on a ladder get
+  // a little shorter. A shortened day keeps its promise to the minute.
+  const fit = full || (isJourney && !!ctx.time)
+  const slack = ctx.time ? 0 : -60
+  while (fit && pairRest > 60 && between.length && spare() < slack) setRest(Math.max(60, pairRest - 5))
+  while (fit && spare() < slack && cool.length > (ctx.time ? 2 : 3)) cool.splice(0, 1)
   const flex = steps.filter((x) => x.section === 'core' && !x.tree && !x.timed && !x.loop && x.type !== 'emom').map((x) => [x, x.amount])
-  for (let r = 0.95; full && flex.length && spare() < -180 && r >= 0.55; r -= 0.05) for (const [x, amt] of flex) x.amount = rounded(EX[x.ex], amt * r)
+  for (let r = 0.95; fit && flex.length && spare() < (ctx.time ? 0 : -180) && r >= 0.55; r -= 0.05) for (const [x, amt] of flex) x.amount = rounded(EX[x.ex], amt * r)
+  while (fit && ctx.time && format === 'amrap' && spare() < 0 && cap > 360) cap -= 60
   // Breathing always comes last.
   cool.sort((a, b) => (a === 'breathing') - (b === 'breathing'))
   for (const id of cool) push({ id, wanted: id }, 'cool', { amount: rounded(EX[id], EX[id].base), rest: 5 })
