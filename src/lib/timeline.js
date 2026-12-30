@@ -11,8 +11,6 @@
 // Only a tap of the athlete (done, skip, pause) cuts a line short.
 import { EX } from '../data/exercises.js'
 
-export const LEVELS = ['full', 'essential', 'off']
-
 // ---------- pace of a rep set ----------
 const HALVES = ['pistol_squat', 'split_squat'] // the other leg after half the reps
 const SWITCH = 2500 // ms to change legs
@@ -35,6 +33,9 @@ export function repsAt(p, ms) {
   while (k > 0 && timeOfRep(p, k) > ms) k--
   return Math.max(0, Math.min(p.n, k))
 }
+// Whether a rep is under way: not while getting ready or changing legs. It goes on after the last
+// counted rep, for someone who has not finished yet.
+export const isMoving = (p, ms) => ms >= p.lead && !(p.half && ms >= timeOfRep(p, p.half) && ms < timeOfRep(p, p.half) + SWITCH)
 export const paceEnd = (p) => timeOfRep(p, p.n) + p.grace
 
 // ---------- between two steps ----------
@@ -208,11 +209,14 @@ export function makeCoach({ script, dur, rnd = Math.random }) {
     for (let k = 1; k <= p.n; k++) {
       if (p.half && k === p.half) { add({ rep: k }, ['@switch_sides'], 3, { show: { kind: 'sides' }, sound: 'half' }); continue }
       if (k === p.n) { out.push({ rep: k, sound: 'rest', p: 2, ends: true }); if (aloud) num(k); continue }
-      out.push({ rep: k, sound: 'rep', p: 0 })
+      const tick = { rep: k, sound: 'rep', p: 0 }
+      out.push(tick)
+      const lines = out.length
       if (k === p.n - 3 && p.n >= 6) add({ rep: k }, ['last_3'], 2, { late: 400, number: true })
-      else if (!aloud) { if (long && k % 5 === 0) num(k) }
-      else if (k === p.n - 1) add({ rep: k }, ['last_rep'], 2, { late: 400, number: true })
+      else if (!aloud && !(long && k % 5 === 0)) continue
+      else if (aloud && k === p.n - 1) add({ rep: k }, ['last_rep'], 2, { late: 400, number: true })
       else if ((first && p.n <= 10) || k % 5 === 0 || k === p.n - 2) num(k)
+      tick.spoken = out.length > lines // the number takes the place of the tick
     }
     if (!aloud && !long && p.n * p.spr >= 18000) add({ t: timeOfRep(p, Math.ceil(p.n / 2)) + 200 }, [rnd() < 0.5 ? '@mid_reps' : '@cheer'], 1, { half: true })
     return out
@@ -220,7 +224,7 @@ export function makeCoach({ script, dur, rnd = Math.random }) {
 
   // ---------- one moment ----------
   // x: { steps, i, pass, next, phase: 'ready'|'work'|'rest', kind, t, left, total, pace, reps, level,
-  //      paused, waiting, cap, busy, now, tapped, skipped, resumed }. Times in ms; `left` is null when
+  //      paused (or 'quiet'), waiting, cap, busy, now, tapped, skipped, resumed }. Times in ms; `left` is null when
   //      nothing counts down; `cap` is what is left of an open-ended block; `busy`: a line is playing.
   // Returns { stop, say: { ids, p }, sounds, buzz, show }.
   function tick(x) {
@@ -239,9 +243,10 @@ export function makeCoach({ script, dur, rnd = Math.random }) {
       return true
     }
     if (x.paused !== wasPaused) {
+      const quiet = x.paused === 'quiet' || wasPaused === 'quiet' // a question is on screen
       wasPaused = x.paused
       out.stop = true; busy = false
-      if (full && x.t > 0 && x.paused !== 'quiet') speak([pick(x.paused ? 'paused' : '@resume')].filter(Boolean), 2)
+      if (full && x.t > 0 && !quiet) speak([pick(x.paused ? 'paused' : '@resume')].filter(Boolean), 2)
       return out
     }
     if (x.paused) return out
@@ -253,9 +258,9 @@ export function makeCoach({ script, dur, rnd = Math.random }) {
       const was = seg
       const s = x.steps[x.i]
       if (busy && x.tapped) { out.stop = true; busy = false }
-      const y = { ...x, step, prev: x.steps.slice(0, x.i).findLast((z) => !z.off), rested: was?.phase === 'rest' && was.total > CHANGE * 1000, fresh: x.pass === 0 && !x.running }
+      const y = { ...x, step, prev: x.steps.slice(0, x.i).findLast((z) => !z.off), rested: was?.phase === 'rest' && was.y.total > CHANGE * 1000, fresh: x.pass === 0 && !x.running }
       const cues = x.phase === 'ready' ? ready(y) : x.phase === 'rest' ? rest(y) : work(y)
-      seg = { key, phase: x.phase, i: x.i, total: x.total, cues }
+      seg = { key, phase: x.phase, i: x.i, y, paced: !!x.pace, cues }
       count = 9
       const over = was?.phase === 'work' && x.phase === 'rest'
       if (x.phase === 'work' && was) {
@@ -265,6 +270,12 @@ export function makeCoach({ script, dur, rnd = Math.random }) {
         if (opens) out.show = { kind: 'clock' }
         else if (s.loop ? turn : newRound(x.steps, x.i) && s.type !== 'emom') out.show = { kind: 'round', n: s.round, of: s.rounds, last: s.round === s.rounds, set: s.section === 'skill' || s.block > 1, loop: !!s.loop }
       } else if (over && !was.ended) out.sounds.push('rest')
+    }
+
+    // The athlete switched between the guided count and their own pace: the count starts again, or stops.
+    if (x.phase === 'work' && seg.paced !== !!x.pace) {
+      seg.paced = !!x.pace
+      seg.cues = [...seg.cues.filter((c) => c.rep == null), ...(x.pace ? work({ ...seg.y, pace: x.pace }).filter((c) => c.rep != null) : [])]
     }
 
     // ----- countdown: soft ticks for the last three seconds of anything timed -----
@@ -284,7 +295,7 @@ export function makeCoach({ script, dur, rnd = Math.random }) {
       if (away > 0) { next.push(c); continue }
       if (away === Infinity) continue
       if (!c.done) {
-        if (c.sound) out.sounds.push(c.sound)
+        if (c.sound && !(c.spoken && talks && full)) out.sounds.push(c.sound)
         if (c.ends) seg.ended = true // the last rep already had the sound of a finished set
         if (c.show) out.show = c.show
         c.done = true

@@ -9,7 +9,7 @@ import { startLang } from './start.js'
 // While the app is free, everyone gets full access and no paywall is shown anywhere.
 export const FREE_LAUNCH = PAYMENTS.mode === 'free'
 
-const blank = () => ({ v: 2, lang: null, profiles: [], activeId: null, premium: null, settings: { voice: true, sound: true, bigText: false } })
+const blank = () => ({ v: 2, lang: null, profiles: [], activeId: null, premium: null, settings: { voice: true, coach: 'full', pace: 'guided', sound: true, bigText: false } })
 
 function load() {
   let s = blank()

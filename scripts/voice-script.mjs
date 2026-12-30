@@ -1,6 +1,7 @@
 // Writes VOICE-SCRIPT.md: the numbered list of lines to record, in recording order.
-import { writeFileSync } from 'node:fs'
-import { VOICE_LINES } from '../src/data/voice.js'
+import { readFileSync, writeFileSync } from 'node:fs'
+
+const VOICE_LINES = JSON.parse(readFileSync(new URL('../src/data/coach-script.json', import.meta.url), 'utf8'))
 
 const section = (title, lang) => `## ${title}\n\n${VOICE_LINES.map((l, i) => `${i + 1}. ${l[lang]}`).join('\n')}\n`
 const md = `# OjasFit voice script

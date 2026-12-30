@@ -3,7 +3,8 @@
 // --skip drops the given segment numbers (e.g. a fumbled take that was repeated).
 import { execFileSync, spawnSync } from 'node:child_process'
 import { mkdirSync, readFileSync, writeFileSync, existsSync, rmSync } from 'node:fs'
-import { VOICE_LINES } from '../src/data/voice.js'
+
+const VOICE_LINES = JSON.parse(readFileSync(new URL('../src/data/coach-script.json', import.meta.url), 'utf8'))
 
 const [lang, file, ...rest] = process.argv.slice(2)
 const opt = (name, def) => { const i = rest.indexOf('--' + name); return i >= 0 ? rest[i + 1] : def }

@@ -12,6 +12,7 @@ import Onboarding from './screens/Onboarding.jsx'
 import { SignIn, Details, Splash } from './screens/Account.jsx'
 import { useAccount } from './lib/account.jsx'
 import Session from './screens/Session.jsx'
+import { unlock } from './lib/sound.js'
 import { Home, Journeys, JourneyDetail, Explore, Finish, Short, Gone, Calibrate, Recap } from './screens/Main.jsx'
 import { Progress, Profile, Paywall } from './screens/Me.jsx'
 
@@ -71,7 +72,7 @@ export default function App() {
   const go = useCallback((name, params = {}) => { const r = { name, ...params }; pushScreen(r); setRoute(r) }, [])
   const swap = useCallback((name, params = {}) => { const r = { name, ...params }; swapScreen(r); setRoute(r) }, [])
   const resuming = useRef(null) // the workout being carried on, until it is left or finished
-  const resume = (live) => { resuming.current = live; go('session', { ...live.route, resume: true }) }
+  const resume = (live) => { unlock(); resuming.current = live; go('session', { ...live.route, resume: true }) }
   const home = useCallback(() => { resuming.current = null; const r = { name: 'home' }; resetScreen(r); setRoute(r) }, [])
   const nav = { go, swap, home, resume, back: () => history.back(), tab: (name) => (isTab(route.name) ? swap(name) : go(name)) }
 

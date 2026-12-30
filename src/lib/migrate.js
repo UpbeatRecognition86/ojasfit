@@ -5,10 +5,21 @@ import { repair, repairTiers } from './repair.js'
 
 const OLD_LIMITS = { knee: 'knees', shoulder: 'shoulders', back: 'back', knees: 'knees', shoulders: 'shoulders', wrists: 'wrists' }
 
+// How much the coach says (since January 2027) was a switch before: `voice`. Both are kept in step, so a
+// phone still on an earlier version understands the setting, and a change made there arrives here.
+function coaching(x) {
+  if (!['full', 'essential', 'off'].includes(x.coach)) x.coach = x.voice === false ? 'off' : 'full'
+  if (x.voice === false) x.coach = 'off'
+  else if (x.coach === 'off') x.coach = 'full'
+  x.voice = x.coach !== 'off'
+  if (!['guided', 'own'].includes(x.pace)) x.pace = 'guided'
+}
+
 // Bring data saved by earlier versions up to the current shape. Runs on every load and every
 // restore, so running it twice must change nothing.
 export function migrate(s) {
   repair(s)
+  coaching(s.settings)
   for (const p of s.profiles) {
     if ((p.limits || []).includes('impact')) p.quiet = true
     p.limits = [...new Set((p.limits || []).map((l) => OLD_LIMITS[l]).filter(Boolean))]

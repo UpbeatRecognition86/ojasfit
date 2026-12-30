@@ -199,7 +199,6 @@ label.field { display: flex; flex-direction: column; gap: 6px; font-weight: 650;
 .player.rest { background: #0d1326; }
 .player-in { width: 100%; max-width: 480px; display: flex; flex-direction: column; padding: calc(10px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom)); gap: 10px; }
 .vid { width: 100%; flex: 0 1 38%; min-height: 150px; background: #10142a; border: 1px solid var(--line); border-radius: 18px; display: grid; place-items: center; overflow: hidden; position: relative; }
-.vid video { width: 100%; height: 100%; object-fit: cover; position: absolute; inset: 0; }
 /* Above the photo frames, which are stacked at z-index 0 and 1, and solid so it reads over any photo. */
 .vid .tagline { position: absolute; left: 10px; top: 10px; z-index: 2; background: #2b3365; }
 /* Photos are square. The whole photo is always shown (never cropped); any extra width is filled
@@ -638,3 +637,55 @@ html[lang='hi'] .pl-cue { line-height: 1.5; min-height: 3em; }
 .sticky-cta { z-index: 3; }
 .pager { overflow-y: hidden; }
 @media (max-height: 740px) { html[lang='hi'] .pl-stage .pl-name { min-height: 2.72em; } }
+
+/* ================= The feel of a workout: clips, guided count, changeovers =================
+   A clip lies exactly over its first photo and shows once its first picture is drawn. */
+.photos video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; opacity: 0; z-index: 2; pointer-events: none; }
+.photos video.on { opacity: 1; }
+.photos video::-webkit-media-controls, .photos video::-webkit-media-controls-start-playback-button { display: none !important; }
+
+.pop { display: inline-block; animation: pop 0.22s cubic-bezier(0.2, 0.7, 0.2, 1); }
+@keyframes pop { from { transform: scale(1.14); } }
+.pl-slide { position: absolute; inset: 0; animation: slide 0.38s cubic-bezier(0.2, 0.7, 0.2, 1); }
+@keyframes slide { from { transform: translateX(100%); } }
+
+/* Over the photo: how the set is paced, more time, and the seconds of a changeover. */
+.pl-pill { position: absolute; top: 2px; left: 10px; z-index: 4; min-height: 44px; max-width: 48%; padding: 6px 13px 6px 10px; display: inline-flex; align-items: center; gap: 7px; border-radius: 22px; background: rgba(43, 51, 101, 0.92); color: var(--ink); font-size: 0.92rem; line-height: 1.25; font-weight: 700; text-align: left; }
+.pl-pill svg { flex: none; }
+.pl-pill.right { left: auto; right: 10px; }
+.pl-pill.hot { background: var(--ink); color: var(--bg); }
+.pl-soon { position: absolute; top: 6px; left: 14px; z-index: 4; width: 76px; height: 76px; display: grid; place-items: center; border-radius: 50%; background: var(--blue); color: var(--bg); font-size: 2.9rem; line-height: 1; font-weight: 850; font-variant-numeric: tabular-nums; animation: pop 0.22s; }
+.pl-bar i { transition-timing-function: linear; }
+.pl-bar.soon i { background: var(--blue); }
+.player .btn-circle.go.soon { background: var(--blue); color: var(--bg); }
+.player.change .pl-num { color: #c3c8e6; }
+.player .btn-circle b { font-size: 1.12rem; font-weight: 800; }
+.dock.four { gap: 8px; }
+.dock.four .btn-circle:not(.go) { width: 58px; }
+.dock.four .btn-circle.go { font-size: 1.25rem; gap: 7px; min-width: 0; }
+
+/* A new round and the start of the clock take the photo for two seconds. */
+.pl-banner { position: absolute; inset: 0; z-index: 5; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; background: rgba(15, 18, 40, 0.86); color: var(--ink); text-align: center; pointer-events: none; animation: banner 2.2s both; }
+.pl-banner b { font-size: 3.1rem; line-height: 1.2; font-weight: 850; letter-spacing: -0.02em; }
+.pl-banner span { font-size: 1.4rem; font-weight: 700; color: var(--blue); font-variant-numeric: tabular-nums; }
+.pl-banner.last { background: var(--brand); color: var(--brand-ink); }
+.pl-banner.last span { color: inherit; }
+.pl-banner.clock { background: var(--gold); color: var(--bg); }
+@keyframes banner { 0% { opacity: 0; transform: scale(1.06); } 9%, 84% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+
+.pl-stage .did { flex: 1 0 100%; grid-column: 1 / -1; }
+.did.slim { flex-direction: row; justify-content: center; flex-wrap: wrap; gap: 2px 12px; min-height: 52px; margin-top: 4px; }
+.did.slim .rs-round { border-color: var(--ink); width: 46px; height: 46px; }
+
+/* Before a clock that counts: gold, so it cannot be taken for a rest. */
+.player.rest.gate, .player.rest.gate .rs-field { background: var(--gold); }
+.player.rest.gate { background: linear-gradient(var(--gold) 50%, var(--edge-low) 50%); }
+.player.gate .rs-dock .main { background: var(--gold); }
+.rs-gate { display: flex; flex-direction: column; gap: 4px; min-width: 0; font-size: 1.05rem; line-height: 1.3; font-weight: 650; }
+.rs-gate > b { font-size: 1.6rem; font-weight: 850; }
+
+.li.choice { flex-direction: column; align-items: stretch; gap: 8px; }
+html[lang='hi'] .pl-banner b { letter-spacing: 0; line-height: 1.4; }
+@media (max-width: 374px) { .pl-pill { font-size: 0.86rem; } .dock.four .btn-circle.go svg { display: none; } }
+@media (max-height: 740px) { .dock.four .btn-circle:not(.go) { width: 56px; } .pl-soon { width: 64px; height: 64px; font-size: 2.4rem; } .did.slim { min-height: 2.84em; margin-top: 0; } }
+@media (prefers-reduced-motion: reduce) { .pl-banner { animation: none; } }

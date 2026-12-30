@@ -1,19 +1,22 @@
 // Working without a connection: the service worker (public/sw.js) stores the app itself;
-// this stores the exercise photos on the phone.
+// this stores the exercise photos and clips on the phone.
 import demoFrames from '../data/demos.json'
+import { clipPath } from './media.js'
 
 const CACHE = 'ojasfit-files' // the same name as in public/sw.js
 const asked = new Set()
 
-// Stores the photos of these exercises (all of them by default) that are not on the phone yet.
+// Stores the photos of these exercises (all of them by default) that are not on the phone yet; with
+// `clips` also their movement clips, for the workout about to start. All clips at once would be too much.
 // Safe to call often and without waiting for it.
-export async function keepPhotos(ids = Object.keys(demoFrames)) {
+export async function keepPhotos(ids = Object.keys(demoFrames), clips = false) {
   if (!import.meta.env.PROD || !('caches' in window)) return
   try {
     const cache = await caches.open(CACHE)
     const have = new Set((await cache.keys()).map((r) => r.url))
     const urls = [...new Set(ids)].filter((id) => demoFrames[id])
       .flatMap((id) => ['t', ...Array(demoFrames[id]).keys()].map((n) => new URL(`./demo/${id}-${n}.webp`, location.href).href))
+      .concat(clips ? [...new Set(ids)].map(clipPath).filter(Boolean).map((p) => new URL(p, location.href).href) : [])
       .filter((u) => !have.has(u) && !asked.has(u))
     const next = async () => {
       for (let u; (u = urls.shift()); ) {

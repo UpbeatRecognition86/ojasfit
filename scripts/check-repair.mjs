@@ -26,7 +26,7 @@ for (let i = 0; i < 4; i++) {
 }
 p.pbs = { 'nilgiri:summit': 400 }
 removeTime(p, 'nilgiri:summit')
-const good = { v: 2, lang: 'hi', profiles: [p], activeId: 'a', premium: null, settings: { voice: true, sound: true, bigText: false }, updatedAt: NOW, viewAt: NOW, gone: { z: 5 }, erasedAt: 5 }
+const good = { v: 2, lang: 'hi', profiles: [p], activeId: 'a', premium: null, settings: { voice: true, sound: true, bigText: false, coach: 'essential', pace: 'own' }, updatedAt: NOW, viewAt: NOW, gone: { z: 5 }, erasedAt: 5 }
 
 function use(s, at) {
   const again = JSON.stringify(migrate(structuredClone(s)))
@@ -48,6 +48,14 @@ function use(s, at) {
 
 assert.deepEqual(migrate(structuredClone(good)), good, 'sound data is left alone')
 use(structuredClone(good), 'good')
+
+// The voice switch of earlier versions becomes a level, and the two stay in step with a phone that still has the switch.
+for (const [was, coach, voice] of [[{ voice: true }, 'full', true], [{ voice: false }, 'off', false], [{}, 'full', true], [{ voice: true, coach: 'essential' }, 'essential', true],
+  [{ voice: false, coach: 'essential' }, 'off', false], [{ voice: true, coach: 'off' }, 'full', true], [{ voice: true, coach: 'x', pace: 7 }, 'full', true]]) {
+  const x = migrate({ ...structuredClone(good), settings: { sound: false, ...was } })
+  assert.deepEqual([x.settings.coach, x.settings.voice, x.settings.pace, x.settings.sound], [coach, voice, 'guided', false], JSON.stringify(was))
+  assert.deepEqual(migrate(structuredClone(x)), x)
+}
 
 const JUNK = [undefined, null, 'x', '', -1, 0, 1.5, NaN, true, {}, [], [null], { x: 1 }, 'zzz-unknown']
 let n = 0

@@ -33,9 +33,15 @@ adaptation, progression limits. The publishing workflow runs it before every bui
 
 ## Adding real content
 
-- **Exercise videos:** put a looping clip at `public/video/<exercise id>.mp4` and add the id to
-  `public/video/manifest.json`. The player and exercise sheets use it instead of the figure.
-- **Coach voice:** see `VOICE-SCRIPT.md` and `scripts/split-voice.mjs`.
+- **Movement clips:** `node scripts/add-media.mjs clips <folder>`: square, silent loops named
+  `<exercise id>.mp4` (H.264) that begin on the photo `<id>-0.webp`. Moves without one keep their photos.
+- **Coach voice:** `node scripts/add-media.mjs voice <folder>` with `hi/<line id>.mp3` and `en/<line id>.mp3`.
+  The lines are in `src/data/coach-script.json` (listed in `VOICE-SCRIPT.md`); a line without a clip is
+  said by the phone. For one long recording see `scripts/split-voice.mjs`.
+- **Sound cues:** `node scripts/add-media.mjs sfx <folder>`.
+
+What the coach says and when is decided in `src/lib/timeline.js`. To read a whole workout as it sounds:
+`node scripts/check-timeline.mjs show strength 1 hi`.
 
 ## Run
 

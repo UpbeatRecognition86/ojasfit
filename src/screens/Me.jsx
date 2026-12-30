@@ -20,6 +20,7 @@ import { moveGains, peakTimes, stepsClimbed, weeklyGoal } from '../lib/progress.
 import { demoCount } from '../lib/media.js'
 import { MovePhoto, MoveThumb } from '../components/Photo.jsx'
 
+import { LEVELS } from '../lib/sound.js'
 import { clock } from './Session.jsx'
 import { shortDate } from './Main.jsx'
 import { holds, clearHold } from '../lib/plan.js'
@@ -258,6 +259,17 @@ export function Progress() {
   )
 }
 
+// One of a few, with a line on what the chosen one does.
+function Choice({ name, list, value, text, note, onPick }) {
+  return (
+    <div className="li choice" role="group" aria-label={name}>
+      <span>{name}</span>
+      <div className="seg">{list.map((k) => <button key={k} className={value === k ? 'on' : ''} aria-pressed={value === k} onClick={() => onPick(k)}>{text(k)}</button>)}</div>
+      <span className="muted small">{note}</span>
+    </div>
+  )
+}
+
 function Toggle({ label, on, onChange }) {
   return (
     <button className="li" onClick={() => onChange(!on)} role="switch" aria-checked={on}>
@@ -486,7 +498,8 @@ export function Profile({ nav }) {
             <span className="grow">{t('language')}</span>
             <div className="pills">{LANGS.map((l) => <button key={l.code} className={`pill ${state.lang === l.code ? 'on' : ''}`} onClick={() => update((s) => { s.lang = l.code })}>{l.label}</button>)}</div>
           </div>
-          <Toggle label={t('voice')} on={state.settings.voice} onChange={setting('voice')} />
+          <Choice name={t('voice')} list={LEVELS} value={state.settings.coach} text={(k) => t('coach_' + k)} note={t('coachD_' + state.settings.coach)} onPick={(k) => update((s) => { s.settings.coach = k; s.settings.voice = k !== 'off' })} />
+          <Choice name={t('paceTitle')} list={['guided', 'own']} value={state.settings.pace} text={(k) => t(k === 'own' ? 'paceOwn' : 'paceGuided')} note={t('paceD_' + state.settings.pace)} onPick={setting('pace')} />
           <Toggle label={t('sound')} on={state.settings.sound} onChange={setting('sound')} />
           <Toggle label={t('bigText')} on={state.settings.bigText} onChange={setting('bigText')} />
         </div>
