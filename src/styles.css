@@ -203,7 +203,8 @@ label.field { display: flex; flex-direction: column; gap: 6px; font-weight: 650;
 .vid .tagline { position: absolute; left: 10px; top: 10px; z-index: 2; background: #2b3365; }
 /* Photos are square. The whole photo is always shown (never cropped); any extra width is filled
    with the photo's own background, matched to its edge, so the padding cannot be seen. */
-.photos { position: absolute; inset: 0; background: linear-gradient(to bottom, rgb(27,31,66) 0%, rgb(26,30,61) 20%, rgb(24,28,56) 40%, rgb(22,26,52) 60%, rgb(18,23,49) 80%, rgb(19,21,45) 87.6%, rgb(22,26,54) 89.7%, rgb(19,24,50) 91.8%, rgb(15,19,38) 97%, rgb(15,14,30) 100%); }
+.photos, .pl-photo { background: linear-gradient(to bottom, rgb(27,31,66) 0%, rgb(26,30,61) 20%, rgb(24,28,56) 40%, rgb(22,26,52) 60%, rgb(18,23,49) 80%, rgb(19,21,45) 87.6%, rgb(22,26,54) 89.7%, rgb(19,24,50) 91.8%, rgb(15,19,38) 97%, rgb(15,14,30) 100%); }
+.photos { position: absolute; inset: 0; }
 .photos img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; transition: opacity 0.45s ease-in-out; }
 .photos.thumb img { object-fit: cover; }
 .figbox { position: relative; }
@@ -665,7 +666,7 @@ html[lang='hi'] .pl-cue { line-height: 1.5; min-height: 3em; }
 .player.change .pl-num { color: #c3c8e6; }
 .player .btn-circle b { font-size: 1.12rem; font-weight: 800; }
 .dock.four { gap: 8px; }
-.dock.four .btn-circle:not(.go) { width: 58px; }
+.dock.four .btn-circle:not(.go) { width: 58px; height: 58px; }
 .dock.four .btn-circle.go { font-size: 1.25rem; gap: 7px; min-width: 0; }
 
 /* A new round and the start of the clock take the photo for two seconds. */
@@ -676,7 +677,10 @@ html[lang='hi'] .pl-cue { line-height: 1.5; min-height: 3em; }
 @keyframes banner { 0% { opacity: 0; transform: scale(1.06); } 9%, 84% { opacity: 1; transform: none; } 100% { opacity: 0; } }
 
 .pl-stage .did { flex: 1 0 100%; grid-column: 1 / -1; }
-.did.slim { flex-direction: row; justify-content: center; flex-wrap: wrap; gap: 2px 12px; min-height: 52px; margin-top: 4px; }
+.did.slim { flex-direction: row; justify-content: center; gap: 10px; height: 3em; margin-top: 4px; font-size: 1.12rem; }
+.did.slim > span { min-width: 0; font-size: 1rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #c3c8e6; }
+.did.slim .row { flex: none; }
+.did.slim .row b { font-size: 1.12rem; min-width: 2.6em; }
 .did.slim .rs-round { border-color: var(--ink); width: 46px; height: 46px; }
 
 /* Before a clock that counts: gold, so it cannot be taken for a rest. */
@@ -689,5 +693,5 @@ html[lang='hi'] .pl-cue { line-height: 1.5; min-height: 3em; }
 .li.choice { flex-direction: column; align-items: stretch; gap: 8px; }
 html[lang='hi'] .pl-banner b { letter-spacing: 0; line-height: 1.4; }
 @media (max-width: 374px) { .pl-pill { font-size: 0.86rem; } .dock.four .btn-circle.go svg { display: none; } }
-@media (max-height: 740px) { .dock.four .btn-circle:not(.go) { width: 56px; } .pl-soon { width: 64px; height: 64px; font-size: 2.4rem; } .did.slim { min-height: 2.84em; margin-top: 0; } }
+@media (max-height: 740px) { .dock.four .btn-circle:not(.go) { width: 56px; height: 56px; } .pl-soon { width: 64px; height: 64px; font-size: 2.4rem; } .did.slim { height: 2.84em; margin-top: 6px; } html[lang='hi'] .did.slim { height: 3em; } html.big .did.slim { font-size: 1rem; } }
 @media (prefers-reduced-motion: reduce) { .pl-banner { animation: none; } }
