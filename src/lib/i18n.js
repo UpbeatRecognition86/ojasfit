@@ -260,7 +260,7 @@ const S = {
   stillSub1: ['The last step went by without a tap. Did you do it?', 'पिछला हिस्सा बिना टैप के निकला। क्या आपने किया?'],
   stillNone: ['The count is waiting for you.', 'गिनती आपके लिए रुकी है।'],
   stillYes: ['Yes, I did them', 'हाँ, मैंने किए'],
-  stillNo: ['No, go back to {x}', 'नहीं, {x} पर वापस'],
+  stillNo: ['No, go back to {x}', 'नहीं, वापस चलें: {x}'],
   stillNoEnd: ['No', 'नहीं'],
   stillGo: ['Continue', 'आगे बढ़ें'],
   gate: ['The clock starts in', 'घड़ी शुरू होने में'],
