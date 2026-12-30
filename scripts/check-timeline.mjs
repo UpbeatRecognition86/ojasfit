@@ -199,9 +199,10 @@ for (const pk of PEAKS) for (const lang of ['en', 'hi']) {
   f = 1; for (let k = 0; k < 5; k++) { const p = paceOf(s, { tempo: f }); f = learnTempo(f, s, p, p.lead + 12 * 4000 + 3000) } assert.ok(Math.abs(f - 1.6) < 0.1, `${f}`)
   assert.ok(learnTempo(1, s, paceOf(s), 26000, { reps: 7 }) > learnTempo(1, s, paceOf(s), 26000), 'fewer reps in the same time is slower')
   assert.deepEqual([tempoOf({}, 'squat'), tempoOf({ squat: 9 }, 'squat'), tempoOf({ squat: 1.2 }, 'squat'), tempoOf(undefined, 'x')], [1, 1, 1.2, 1])
-  // A slower person's workout is planned at their pace, and still fits.
+  // Someone 30% slower on every move gets a plan at their own pace, at most 5 minutes over the chosen length.
+  // (It was 4 before seven moves got a calmer count: a rushed count is worse than an honest extra minute.)
   const tempo = Object.fromEntries(EXERCISES.map((e) => [e.id, 1.3]))
-  for (const p of people) for (const n of [1, 3, 8]) { const session = buildSession(JMAP.strength, n, { ...p, tempo }); const { log, steps } = play(session, { tempo }); const end = log.findLast((e) => e.what === 'screen'); assert.ok(Math.abs(end.at / 1000 + steps[end.i].amount - session.seconds) <= 60); assert.ok(session.minutes <= p.length + 4, `${n} ${session.minutes}`) }
+  for (const p of people) for (const n of [1, 3, 8]) { const session = buildSession(JMAP.strength, n, { ...p, tempo }); const { log, steps } = play(session, { tempo }); const end = log.findLast((e) => e.what === 'screen'); assert.ok(Math.abs(end.at / 1000 + steps[end.i].amount - session.seconds) <= 60); assert.ok(session.minutes <= p.length + 5, `${n} ${session.minutes}`) }
 }
 
 // ---------- is anybody there? ----------

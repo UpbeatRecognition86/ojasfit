@@ -78,7 +78,8 @@ Suggested length at onboarding: beginner 30, some experience 45, regular 60.
 8. Moves that alternate sides always get an even number.
 9. Each journey has a deload week before its final week: about 40% fewer hard sets, similar reps,
    shorter sessions, and no ladder moves up.
-10. The first session after 10 or more days away is lighter: the same cut in sets, and 15% fewer reps.
+10. The first session after 10 or more days away is lighter: the same cut in sets, and 15% fewer reps. A Peak on that day
+    uses its shortest split. Any light day has at most half the usual burpees and jump squats **(judgement)**.
 
 ## Honest words
 
@@ -90,3 +91,8 @@ without equipment there is no pulling work.
 1. A Peak's recipe never changes, except to leave out a sore, painful or unsuitable move. Splits (Base Camp, Ridge, Summit) only change the number
    of rounds, and each split keeps its own personal best.
 2. Only the Peak itself is timed, not the warm-up, drill, accessory work or cool-down.
+
+## Counting pace
+
+The coach's count learns each person's pace per move. It may slow down to 1.8 times the standard count,
+but speeds up by at most 15%, so that hurrying one day never teaches a rushed rep **(judgement)**.
