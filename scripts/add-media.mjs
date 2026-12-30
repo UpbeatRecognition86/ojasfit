@@ -7,7 +7,7 @@
 import { execFileSync } from 'node:child_process'
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { EX, EXERCISES } from '../src/data/exercises.js'
+import { ALTERNATING, EX, EXERCISES } from '../src/data/exercises.js'
 
 const [what, from] = process.argv.slice(2)
 if (!['clips', 'voice', 'sfx', 'script'].includes(what) || !from || !existsSync(from)) { console.error('Usage: node scripts/add-media.mjs <clips|voice|sfx|script> <folder or file>'); process.exit(1) }
@@ -15,11 +15,13 @@ const root = new URL('..', import.meta.url).pathname
 const read = (f, none) => (existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')) : none)
 const seconds = (f) => Number(execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', f], { encoding: 'utf8' }))
 const fresh = (dir) => { rmSync(dir, { recursive: true, force: true }); mkdirSync(dir, { recursive: true }) }
-const packFile = join(root, 'public/audio/manifest.json')
+const packFile = join(root, 'src/data/audio.json')
 const SCRIPT = join(root, 'src/data/coach-script.json')
 
 if (what === 'clips') {
-  // The manifest is a list of ids, or { id: { reps } } when a loop shows more than one rep.
+  // The manifest is a list of ids, or { id: { reps } } to say how many reps a loop shows. Otherwise it is
+  // one, or two when a move that changes sides takes that long.
+  const repsIn = (id, s) => (ALTERNATING.includes(id) ? Math.max(1, Math.round(s / EX[id].spr)) : 1)
   const m = read(join(from, 'manifest.json'), null)
   const list = Array.isArray(m) ? Object.fromEntries(m.map((x) => (typeof x === 'string' ? [x, {}] : [x.id, x]))) : m?.approved ? Object.fromEntries(m.approved.map((id) => [id, {}])) : m || Object.fromEntries(readdirSync(from).filter((f) => f.endsWith('.mp4')).map((f) => [f.slice(0, -4), {}]))
   const out = {}
@@ -28,7 +30,8 @@ if (what === 'clips') {
     const f = join(from, `${id}.mp4`)
     if (!EX[id] || !existsSync(f)) { console.warn(`left out: ${id} (${EX[id] ? 'no file' : 'no such move'})`); continue }
     copyFileSync(f, join(root, `public/video/${id}.mp4`))
-    out[id] = [Math.round(seconds(f) * 1000) / 1000, list[id]?.reps || 1]
+    const s = Math.round(seconds(f) * 1000) / 1000
+    out[id] = [s, list[id]?.reps || repsIn(id, s)]
   }
   writeFileSync(join(root, 'src/data/clips.json'), `{\n${Object.entries(out).map(([k, v]) => `  ${JSON.stringify(k)}: ${JSON.stringify(v)}`).join(',\n')}\n}\n`)
   console.log(`${Object.keys(out).length} clips; ${EXERCISES.filter((e) => !out[e.id]).length} moves keep their photos`)
@@ -56,5 +59,5 @@ if (what === 'clips') {
       console.log(`${lang}: ${have.length} of ${ids.length} lines${have.length < ids.length ? `; the phone's voice says: ${ids.filter((id) => !have.includes(id)).slice(0, 12).join(' ')}` : ''}`)
     }
   }
-  writeFileSync(packFile, JSON.stringify(pack))
+  writeFileSync(packFile, JSON.stringify(pack) + '\n')
 }

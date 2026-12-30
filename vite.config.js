@@ -5,7 +5,7 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 
 // Files from public/ the app needs offline, next to everything the build makes.
-const STATIC = ['manifest.webmanifest', 'icon.svg', 'icon-192.png', 'audio/manifest.json', 'privacy.html', 'delete-account.html']
+const STATIC = ['manifest.webmanifest', 'icon.svg', 'icon-192.png', 'privacy.html', 'delete-account.html']
 // Built files only the public pages use: not stored for offline use.
 const PUBLIC_PAGE = /^hi\/|landing-/
 

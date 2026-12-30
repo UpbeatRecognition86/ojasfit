@@ -218,7 +218,8 @@ export function makeCoach({ script, dur, rnd = Math.random }) {
       else if ((first && p.n <= 10) || k % 5 === 0 || k === p.n - 2) num(k)
       tick.spoken = out.length > lines // the number takes the place of the tick
     }
-    if (!aloud && !long && p.n * p.spr >= 18000) add({ t: timeOfRep(p, Math.ceil(p.n / 2)) + 200 }, [rnd() < 0.5 ? '@mid_reps' : '@cheer'], 1, { half: true })
+    if (s.type === 'emom' && s.round % 3 === 1) add({ t: timeOfRep(p, p.n) + 900 }, ['@rest_open'], 1)
+    if (!aloud && !long && p.n >= 10 && p.n * p.spr >= 18000) add({ t: timeOfRep(p, Math.ceil(p.n / 2)) + 200 }, [rnd() < 0.5 ? '@mid_reps' : '@cheer'], 1, { half: true, late: 800 })
     return out
   }
 

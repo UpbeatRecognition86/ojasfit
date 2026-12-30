@@ -12,3 +12,4 @@ firebase-debug.log
 firestore-debug.log
 .models/
 __pycache__/
+recordings/cut/

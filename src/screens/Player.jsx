@@ -463,7 +463,7 @@ export default function Player({ live, onExit, onFinish }) {
             <div className="rs-next">
               <div className="pl-photo"><Demo ex={EX[upcoming.ex]} size={200} animate={!paused && !asking} /></div>
               <div className="rs-info">
-                <span>{phase === 'rest' ? `${t('next')} · ${label}` : label}</span>
+                <span>{caption ? caption.text : phase === 'rest' ? `${t('next')} · ${label}` : label}</span>
                 <h2 className="pl-name">{nameOf(upcoming)}</h2>
                 <b className="rs-amount"><Amount step={upcoming} /></b>
               </div>

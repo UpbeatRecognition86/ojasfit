@@ -2,7 +2,7 @@
 //   node scripts/split-voice.mjs hi recordings/voice-hi.m4a [--noise -35] [--gap 0.9] [--skip 4,17]
 // --skip drops the given segment numbers (e.g. a fumbled take that was repeated).
 import { execFileSync, spawnSync } from 'node:child_process'
-import { mkdirSync, readFileSync, writeFileSync, existsSync, rmSync } from 'node:fs'
+import { mkdirSync, readFileSync, existsSync, rmSync } from 'node:fs'
 
 const VOICE_LINES = JSON.parse(readFileSync(new URL('../src/data/coach-script.json', import.meta.url), 'utf8'))
 
@@ -39,7 +39,7 @@ if (segs.length !== VOICE_LINES.length) {
   process.exit(1)
 }
 
-const dir = new URL(`../public/audio/${lang}/`, import.meta.url).pathname
+const dir = new URL(`../recordings/cut/${lang}/`, import.meta.url).pathname
 rmSync(dir, { recursive: true, force: true })
 mkdirSync(dir, { recursive: true })
 segs.forEach(([a, b], i) => {
@@ -47,8 +47,4 @@ segs.forEach(([a, b], i) => {
   execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-ss', String(start), '-t', String(b - start + 0.15), '-i', file,
     '-af', 'highpass=f=70,loudnorm=I=-16:TP=-1.5:LRA=11,afade=t=in:d=0.02', '-ac', '1', '-ar', '44100', '-b:a', '64k', `${dir}${VOICE_LINES[i].id}.mp3`])
 })
-const mf = new URL('../public/audio/manifest.json', import.meta.url)
-const manifest = existsSync(mf) ? JSON.parse(readFileSync(mf, 'utf8')) : {}
-manifest[lang] = VOICE_LINES.map((l) => l.id)
-writeFileSync(mf, JSON.stringify(manifest))
-console.log(`Wrote ${segs.length} ${lang} clips to public/audio/${lang}/ and updated the manifest.`)
+console.log(`Wrote ${segs.length} ${lang} clips to recordings/cut/${lang}/. Now: node scripts/add-media.mjs voice recordings/cut`)

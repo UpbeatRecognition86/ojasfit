@@ -39,12 +39,12 @@ if (typeof document !== 'undefined') {
 }
 
 // ---------- what is recorded ----------
-// public/audio/manifest.json (written by scripts/add-media.mjs):
+// src/data/audio.json (written by scripts/add-media.mjs), a part of the release so that it always fits it:
 // { hi: [ids], en: [ids], sfx: [names], ms: { hi: { id: length }, en: {} } }
 let manifest = null
 let asked = null
 export function loadPack() {
-  asked ||= fetch('./audio/manifest.json').then((r) => (r.ok ? r.json() : {})).then((m) => { manifest = m }).catch(() => { asked = null })
+  asked ||= import('../data/audio.json').then((m) => { manifest = m.default }).catch(() => { asked = null })
   return asked
 }
 const recorded = (lang, id) => !!manifest?.[lang]?.includes(id)
@@ -62,6 +62,7 @@ const file = (path) => {
 export async function prime(lang, wanted) {
   await loadPack()
   for (const n of manifest?.sfx || []) buffer(n)
+  if (navigator.connection?.saveData) return // then line by line, as they are needed
   const list = (manifest?.[lang] || []).filter(wanted)
   const next = async () => { for (let id; (id = list.shift()); ) if (!(await file(`./audio/${lang}/${id}.mp3`))) return }
   await Promise.all([next(), next(), next(), next()])
