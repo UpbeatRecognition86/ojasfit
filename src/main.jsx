@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import App from './App.jsx'
 import { StoreProvider } from './lib/store.jsx'
 import { AccountProvider } from './lib/account.jsx'
+import Oops from './components/Oops.jsx'
 import './fonts.css'
 import './styles.css'
 import { loadVoicePack, loadVideoPack } from './lib/media.js'
@@ -13,11 +14,13 @@ loadVideoPack()
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>
-    <StoreProvider>
-      <AccountProvider>
-        <App />
-      </AccountProvider>
-    </StoreProvider>
+    <Oops>
+      <StoreProvider>
+        <AccountProvider>
+          <App />
+        </AccountProvider>
+      </StoreProvider>
+    </Oops>
   </StrictMode>
 )
 

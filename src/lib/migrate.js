@@ -1,13 +1,15 @@
 import { JMAP, PMAP, recommend, defaultLength } from '../data/journeys.js'
 import { START_TIERS, TREES, TREE_OF } from '../data/exercises.js'
 import { loadHolds } from './holds.js'
+import { repair, repairTiers } from './repair.js'
 
 const OLD_LIMITS = { knee: 'knees', shoulder: 'shoulders', back: 'back', knees: 'knees', shoulders: 'shoulders', wrists: 'wrists' }
 
 // Bring data saved by earlier versions up to the current shape. Runs on every load and every
 // restore, so running it twice must change nothing.
 export function migrate(s) {
-  for (const p of s.profiles || []) {
+  repair(s)
+  for (const p of s.profiles) {
     if ((p.limits || []).includes('impact')) p.quiet = true
     p.limits = [...new Set((p.limits || []).map((l) => OLD_LIMITS[l]).filter(Boolean))]
     if (!['lose', 'strong', 'active'].includes(p.goal)) p.goal = 'active'
@@ -37,6 +39,7 @@ export function migrate(s) {
       for (const [ex, until] of Object.entries(p.swaps)) { const tr = TREE_OF[ex]; if (tr && !(p.frozen[tr] > until)) p.frozen[tr] = until }
       p.rest = { 30: 60, 45: 75, 60: 90 }[p.rest] || 75
     }
+    repairTiers(p)
     p.ladders = 3
     p.loads = p.loads || {}
     p.frozen = p.frozen || {}

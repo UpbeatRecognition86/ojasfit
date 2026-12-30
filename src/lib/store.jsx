@@ -14,7 +14,10 @@ function load() {
   try {
     const raw = localStorage.getItem(APP.storageKey)
     if (raw) return migrate({ ...blank(), ...JSON.parse(raw) })
-  } catch { /* storage unavailable or corrupt: start fresh */ }
+  } catch {
+    // Storage unavailable, or not readable any more: start fresh, but keep what was there.
+    try { localStorage.setItem(APP.storageKey + '_damaged', localStorage.getItem(APP.storageKey)) } catch { /* ignore */ }
+  }
   return blank()
 }
 
@@ -95,7 +98,11 @@ export function StoreProvider({ children }) {
     return settle(merge(mine, s), mine)
   }), [])
   const eraseAll = useCallback(() => setState((mine) => revive(erase(mine, Date.now()))), [])
-  const restoreBackup = useCallback((file) => setState((mine) => restore(mine, revive(file), Date.now())), [])
+  // Tried out first, so a file that cannot be used is refused here (it throws) and changes nothing.
+  const restoreBackup = useCallback((file) => {
+    restore(latest.current, revive(file), Date.now())
+    setState((mine) => restore(mine, revive(file), Date.now()))
+  }, [])
   return <Ctx.Provider value={{ state, update, replace, absorb, eraseAll, restoreBackup }}>{children}</Ctx.Provider>
 }
 
