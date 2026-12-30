@@ -46,7 +46,6 @@ function RetryButton({ onRetry }) {
 }
 
 export function SignIn() {
-  const { state, update } = useStore()
   const { t } = useT()
   const only = SIGN_IN.length === 1 ? SIGN_IN[0] : null // one method: no picker, straight to its form
   const [mode, setMode] = useState('pick') // pick (the welcome screen) | phone | code | email
@@ -63,7 +62,6 @@ export function SignIn() {
   const confirmRef = useRef(null)
   const sendBtn = useRef(null)
 
-  useEffect(() => { if (!state.lang) update((s) => { s.lang = 'en' }) }, [state.lang, update])
   useEffect(() => {
     if (wait <= 0) return
     const id = setTimeout(() => setWait(wait - 1), 1000)
