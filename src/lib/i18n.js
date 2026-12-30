@@ -340,8 +340,8 @@ const S = {
   switchJourney: ['Switch to this journey', 'यह यात्रा चुनें'],
   fmt_strength: ['Strength sets', 'स्ट्रेंथ सेट'],
   fmt_intervals: ['Intervals', 'इंटरवल'],
-  fmt_amrap: ['AMRAP', 'AMRAP'],
-  fmt_emom: ['EMOM', 'EMOM'],
+  fmt_amrap: ['AMRAP', 'जितने हो सकें उतने राउंड (AMRAP)'],
+  fmt_emom: ['EMOM', 'हर मिनट एक सेट (EMOM)'],
   fmt_fortime: ['For time', 'समय के ख़िलाफ़'],
   skill: ['Skill practice', 'स्किल अभ्यास'],
   core: ['Workout', 'कसरत'],
@@ -601,6 +601,7 @@ Object.assign(S, {
   pgStep: ['Step {n} of {t}', 'पायदान {n} / {t}'],
   pgUp1: ['1 step up', '1 पायदान ऊपर'],
   pgUp: ['{n} steps up', '{n} पायदान ऊपर'],
+  pgTotals1: ['1 workout · {m} min', '1 कसरत · {m} मिनट'],
   pgTotals: ['{n} workouts · {m} min', '{n} कसरतें · {m} मिनट'],
   pgBadges: ['{n} of {t}', '{t} में से {n}'],
 })

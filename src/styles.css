@@ -271,7 +271,7 @@ label.field { display: flex; flex-direction: column; gap: 6px; font-weight: 650;
 .logo { width: 80px; height: 80px; border-radius: 22px; }
 .note { background: var(--card-2); border-radius: var(--r-md); padding: 12px 14px; font-size: 0.9rem; text-align: left; }
 .note.warn { background: var(--gold-soft); }
-.note.ok { background: var(--brand-soft); }
+.note.ok { background: var(--ok-soft); }
 .progress-steps { display: flex; gap: 4px; flex: 1; }
 .progress-steps i { flex: 1; height: 4px; border-radius: 2px; background: var(--card-2); transition: background 0.3s; }
 .progress-steps i.on { background: var(--brand); }
@@ -367,6 +367,14 @@ div.field { display: flex; flex-direction: column; gap: 6px; font-weight: 650; f
 .photo-opt.on { border-color: var(--brand); background: #33203f; }
 .tick { width: 26px; height: 26px; border-radius: 50%; border: 2px solid #4b5385; display: grid; place-items: center; flex: none; }
 .photo-opt.on .tick { background: var(--brand); border-color: var(--brand); color: var(--brand-ink); }
+/* Short phones: smaller level cards, so the choices below them show above the button. */
+@media (max-height: 720px) {
+  .stack.low { gap: 8px; }
+  .low .photo-opt { min-height: 64px; }
+  .low .photo-opt .movethumb, .low .photo-opt .movethumb img { width: 64px; height: 64px; }
+  .low .photo-opt .grow { padding-block: 4px; }
+  .low ~ div > p.small { display: none; }
+}
 .pills.even { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; }
 .limit-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .limit-grid .opt { min-height: 52px; }
@@ -466,6 +474,7 @@ div.field { display: flex; flex-direction: column; gap: 6px; font-weight: 650; f
 .pl-name { font-size: 2.05rem; line-height: 1.12; font-weight: 800; letter-spacing: -0.02em; text-wrap: balance; }
 .pl-stage .pl-name { flex: 1 0 100%; margin-top: 8px; }
 .pl-cue { flex: 1 0 100%; grid-column: 1 / -1; min-height: 3em; margin-top: 4px; font-size: 1.12rem; line-height: 1.5; color: #c3c8e6; }
+html.big .pl-cue { font-size: 1rem; }
 .pl-cue strong { color: var(--ink); font-weight: 750; }
 .pl-cue .pl-flash { font-size: 1.7rem; line-height: 1.5; color: var(--gold); }
 .pl-stage.waiting .pl-num { color: var(--blue); }

@@ -234,7 +234,7 @@ export function Progress() {
         })}
       </section>
 
-      <Fold title={t('history')} side={t('pgTotals', { n: st.workouts, m: st.minutes })}>
+      <Fold title={t('history')} side={t(st.workouts === 1 ? 'pgTotals1' : 'pgTotals', { n: st.workouts, m: st.minutes })}>
         <h3 className="eyebrow">{t('last12')}</h3>
         <div className="heat">{cells.map((d) => <i key={d} className={`${st.days.has(d) ? 'on' : ''} ${d > today ? 'future' : ''}`} />)}</div>
         <div className="list">

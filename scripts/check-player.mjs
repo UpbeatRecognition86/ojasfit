@@ -2,7 +2,10 @@
 // Usage: node scripts/check-player.mjs
 import assert from 'node:assert/strict'
 import { JMAP, PMAP, PEAKS, SPLITS, pbKey } from '../src/data/journeys.js'
-import { buildSession } from '../src/lib/plan.js'
+import { buildSession, applyHolds, clearHold } from '../src/lib/plan.js'
+import { setHold } from '../src/lib/holds.js'
+import { EX } from '../src/data/exercises.js'
+import { saveLive, readLive, clearLive, keepLive, lastDay } from '../src/lib/live.js'
 import { ENOUGH, markOf, outcome, recordKind, gainOf, removeTime, dropStruck, hasStruck, weekRun } from '../src/lib/result.js'
 
 const who = { level: 'inter', days: 3, limits: [], volume: 1, rest: 75, length: 45, progress: {}, history: [] }
@@ -59,4 +62,43 @@ const key = pbKey('nilgiri', 'summit')
   assert.equal(weekRun(p, '2026-12-28'), 2, 'raising the goal does not undo earlier weeks')
 }
 assert.ok(PMAP.nilgiri)
+// Something goes on hold while a workout is under way: nothing still to come asks for it, every step
+// keeps its place, and what is left can still be finished.
+for (const j of Object.values(JMAP)) for (let i = 0; i < 12; i++) for (const part of ['wrists', 'knees', 'back', 'shoulders']) {
+  const p = structuredClone(who), s = buildSession(j, i, p), from = Math.floor(s.steps.length / 3)
+  assert.equal(applyHolds(s, from, p).session, s, 'nothing on hold, nothing changes')
+  const move = s.steps.slice(from).find((x) => EX[x.ex].stress.includes(part))
+  if (!move) continue
+  setHold(p, 'ex', move.ex, '2099-01-01', true, 5); setHold(p, 'part', part, '2099-01-01', true, 5)
+  const { session, changes } = applyHolds(s, from, p, undefined, from)
+  assert.equal(session.steps.length, s.steps.length)
+  const loops = s.steps.some((x, k) => x.loop && k >= from)
+  session.steps.forEach((x, k) => {
+    if (k === from || (k < from && !(loops && x.loop))) return assert.equal(x, s.steps[k])
+    if (x.off) return
+    assert.ok(x.ex !== move.ex && !EX[x.ex].stress.includes(part), `${j.id} ${i} ${x.ex} loads ${part}`)
+    assert.ok(x.type === 'emom' ? (x.reps || x.hold) > 0 : x.amount > 0)
+  })
+  assert.ok(changes.length || move === s.steps[from])
+  assert.ok(session.steps.some((x, k) => k > from && !x.off))
+  assert.equal(applyHolds(session, from, p, undefined, from).session, session, 'once is enough')
+  const marks = Object.fromEntries(session.steps.flatMap((x, k) => (x.off ? [] : [[markOf(x, k, 0), true]])))
+  assert.equal(outcome(session, marks).share, 1)
+  if (s.forTime && changes.length && session.steps.some((x) => x.timed && (x.held || x.off))) assert.equal(outcome(session, all(session, () => true)).clean, false)
+  clearHold(p, { ex: move.ex, part }); assert.deepEqual([p.swaps, p.avoids, p.frozen], [{}, {}, {}])
+}
+
+// Unfinished workouts: one for each person, until the end of the day, or of the next when left late.
+const store = {}
+globalThis.localStorage = new Proxy({ getItem: (k) => store[k] ?? null, setItem: (k, v) => { store[k] = String(v) }, removeItem: (k) => { delete store[k] } }, { ownKeys: () => Object.keys(store), getOwnPropertyDescriptor: (_, k) => (k in store ? { value: store[k], enumerable: true, configurable: true } : undefined) })
+assert.deepEqual([[20, 59], [21, 0], [23, 59], [0, 5]].map(([h, m]) => lastDay(new Date(2026, 11, 28, h, m))), ['2026-12-28', '2026-12-29', '2026-12-29', '2026-12-28'])
+const one = { ...who, id: 'a' }, two = { ...who, id: 'b' }
+const half = (p) => ({ v: 1, profileId: p.id, date: lastDay(Date.now()), route: {}, session: buildSession(JMAP.strength, 1, p), pos: { i: 4 } })
+const now = lastDay(Date.now())
+saveLive(half(one)); saveLive(half(two))
+assert.equal(readLive(one, now).profileId, 'a'); assert.equal(readLive(two, now).profileId, 'b')
+clearLive('b'); assert.ok(readLive(one, now) && !readLive(two, now))
+assert.equal(readLive(one, '2099-01-01'), null)
+saveLive(half(one)); keepLive(['b']); assert.equal(readLive(one, now), null)
+
 console.log('Player: what counts, Peak times and weeks in a row all hold.')
