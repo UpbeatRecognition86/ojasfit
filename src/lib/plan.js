@@ -175,14 +175,15 @@ export function buildSession(tpl, index, profile, adapt = {}, opts = {}) {
   if (isJourney && lvlN === 1 && week < (tpl.easyWeeks || 0)) ctx.quiet = true
   const fits = (id) => resolve(id, ctx) === id
 
-  // What is today's main workout?
+  const lastDate = profile.history?.[profile.history.length - 1]?.date
+  const back = isJourney && !!lastDate && index === (profile.progress?.[tpl.id] || 0) && dayDiff(lastDate, date) >= COMEBACK_DAYS
   const isBench = isJourney && (index === 0 || index === total - 1)
   const entry = isJourney && !isBench ? tpl.pool[(index - 1) % tpl.pool.length] : null
   let peak = null
   let split = 'summit'
   if (!isJourney) { peak = tpl; split = SPLITS.includes(opts.split) ? opts.split : 'summit' }
   else if (isBench) peak = PMAP[tpl.benchmark]
-  else if (entry.peak) { peak = pickPeak(entry.peak, profile, week); split = PHASE_SPLIT[phase.key] }
+  else if (entry.peak) { peak = pickPeak(entry.peak, profile, week); split = back ? 'base' : PHASE_SPLIT[phase.key] }
   let src = peak || entry
   if (ctx.time && entry?.peak) { src = { name: peak.name, format: 'strength', items: peak.items.map((it) => it[0]) }; peak = null }
   // Full session = the athlete's chosen length. "Adapt session" time overrides it for the day.
@@ -401,7 +402,7 @@ export function buildSession(tpl, index, profile, adapt = {}, opts = {}) {
     let amt = extra.amount ?? m.fixed ?? setOf(m)
     // Once the day's landings are used up, the jump comes out of the move.
     if (LANDING.includes(id) && isJourney) {
-      if (jumps + amt > landCap && !extra.timed) { id = resolve(id, { ...ctx, quiet: true }); if (!id) return null; amt = rounded(EX[id], amt * 0.8) }
+      if (jumps + amt > landCap * (light ? 0.5 : 1) && !extra.timed) { id = resolve(id, { ...ctx, quiet: true }); if (!id) return null; amt = rounded(EX[id], amt * 0.8) }
       else jumps += amt
     }
     const st = { ex: id, type: EX[id].type, section, rest: 0, swapped: id !== m.wanted ? m.wanted : null, tree: onRung(id) ? TREE_OF[id] : null, ...extra, amount: amt }
@@ -432,7 +433,7 @@ export function buildSession(tpl, index, profile, adapt = {}, opts = {}) {
       const e = EX[m.id]
       const amt = setOf(m)
       // About 35 seconds of work inside each minute; the rest of the minute is rest.
-      const lim = Math.floor(40 / e.spr)
+      const lim = Math.floor(40 / (e.spr * Math.max(1, profile.tempo?.[m.id] || 1)))
       const reps = e.type === 'time' ? null : Math.min(rounded(e, amt * 0.75), ALTERNATING.includes(e.id) ? lim - (lim % 2) : lim)
       steps.push({ ex: m.id, type: 'emom', amount: 60, reps, hold: e.type === 'time' ? clamp(amt, 15, 40) : null, section: 'core', block: 1, rest: 0, round: k + 1, rounds, swapped: null, tree: onRung(m.id) ? TREE_OF[m.id] : null })
     }

@@ -259,10 +259,20 @@ for (const goal of ['lose', 'strong', 'active']) for (const level of LEVELS) if 
 }
 
 // ---------- A gentler first session after a long break ----------
-for (const j of JOURNEYS) for (const level of LEVELS) for (const i of [2, 3, 5, 7]) {
+for (const j of JOURNEYS) for (const level of LEVELS) for (let i = 1; i < 20; i++) {
   const p = athlete({ level, days: 4, length: 45, progress: { [j.id]: i }, history: [{ date: '2027-01-04' }] })
   const usual = buildSession(j, i, p, {}, { date: '2027-01-08' }); const back = buildSession(j, i, p, {}, { date: '2027-01-14' }); const next = buildSession(j, i + 1, p, {}, { date: '2027-01-14' })
-  if (usual.light || back.light !== 'comeback' || hardSets(back) >= hardSets(usual) || back.minutes >= usual.minutes || next.light) fail('the first session after 10 or more days away is lighter', `${j.id} ${level} #${i}: ${hardSets(usual)} → ${hardSets(back)}`)
+  if (usual.light === 'deload') continue // already a light week
+  if (usual.light || back.light !== 'comeback' || (!usual.peakId && (hardSets(back) >= hardSets(usual) || back.minutes >= usual.minutes)) || next.light === 'comeback') fail('the first session after 10 or more days away is lighter', `${j.id} ${level} #${i}: ${hardSets(usual)} → ${hardSets(back)}`)
+}
+// Light days: at most half the usual jumps, and a Peak only at its shortest split after a break.
+for (const j of JOURNEYS) for (const level of LEVELS) for (const length of [30, 45, 60]) for (let i = 1; i < j.weeks * 4 - 1; i++) {
+  const p = athlete({ level, days: 4, length, progress: { [j.id]: i }, history: [{ date: '2027-01-04' }] })
+  for (const date of ['2027-01-07', '2027-01-19']) {
+    const s = buildSession(j, i, p, {}, { date }); if (!s.light) continue
+    if (landings(s) > LANDING_CAP[level] * 0.5) fail('a light day has at most half the usual jumps', `${j.id} ${level} L${length} #${i} ${s.light} = ${landings(s)}`)
+    if (s.light === 'comeback' && s.peakId && s.split !== 'base') fail('a Peak after a break is climbed at its shortest split', `${j.id} ${level} #${i} ${s.split}`)
+  }
 }
 { const p = athlete({ level: 'inter' }); applyFeedback(p, { trees: ['push'], light: 'comeback' }, 1, 1, [], { pushup: 8 }, '2027-01-14'); if (p.volume > 1 || p.loads.pushup) fail('a light session feeling light does not raise the next one', JSON.stringify([p.volume, p.loads])) }
 

@@ -32,7 +32,7 @@ export const isMoving = (p, ms) => ms >= p.lead && !(p.half && ms >= timeOfRep(p
 export const paceEnd = (p) => timeOfRep(p, p.n) + p.grace
 
 // ---------- learning someone's pace ----------
-export const TEMPO = [0.7, 1.8] // the bounds of the factor
+export const TEMPO = [0.85, 1.8] // the bounds of the factor
 const REACH = 6000 // ms after the last counted rep within which Done only means "I had to reach the phone"
 
 // The factor after a set of `reps` that ended with a tap on Done after `ms`. `asked`: the athlete had
