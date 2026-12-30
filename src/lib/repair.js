@@ -49,7 +49,7 @@ function repairProfile(p, n) {
   for (const k of ['updatedAt', 'coachAt', 'born']) fix(p, k, isNum)
   for (const k of ['limits', 'completed']) if (!Array.isArray(p[k])) p[k] = []
   if (p.adapt != null && !(isObj(p.adapt) && (p.adapt.sore === undefined || Array.isArray(p.adapt.sore)))) p.adapt = null
-  const maps = { progress: (v) => isNum(v) && v >= 0, pbs: (v) => isNum(v) && v > 0, best: isNum, loads: isNum, moved: isDate, swaps: isDate, avoids: isDate, frozen: isDate, mastery: isObj, struck: Array.isArray, ups: (v) => Array.isArray(v) && v.every(Array.isArray), holds: isObj, tiers: isNum }
+  const maps = { progress: (v) => isNum(v) && v >= 0, pbs: (v) => isNum(v) && v > 0, best: isNum, loads: isNum, moved: isDate, swaps: isDate, avoids: isDate, frozen: isDate, mastery: isObj, struck: Array.isArray, ups: (v) => Array.isArray(v) && v.every(Array.isArray), holds: isObj, tiers: isNum, tempo: (v) => isNum(v) && v >= 0.7 && v <= 1.8 }
   for (const [k, ok] of Object.entries(maps)) if (p[k] !== undefined) p[k] = only(p[k], ok)
   for (const m of Object.values(p.mastery || {})) { fix(m, 'at', isDate); fix(m, 'clean', isNum, 0); fix(m, 'hard', isNum, 0); fix(m, 'got', Array.isArray) }
   return p

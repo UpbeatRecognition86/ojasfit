@@ -4,13 +4,13 @@ import Figure from './Figure.jsx'
 
 // The demonstration of a move: its clip, else its photos, else the drawn figure. `thumb` is the small
 // square still. animate={false} holds it: from the start it is a still, later on it is a pause.
-// `beat` ties it to the guided count: { ms: length of one rep, rep: reps complete, on: a rep is under way }.
-export default function Demo({ ex, size, animate = true, thumb = false, beat = null }) {
+// `tempo`: this person's pace for the move (see pace.js). `beat` ties it to the guided count: { ms: length of one rep, rep: reps complete, on: a rep is under way }.
+export default function Demo({ ex, size, animate = true, thumb = false, beat = null, tempo = 1 }) {
   const moved = useRef(false)
   moved.current ||= animate
   const [failed, setFailed] = useState(null)
   const clip = !thumb && moved.current && failed !== ex.id ? clipOf(ex.id) : null
-  if (clip) return <Clip key={ex.id} ex={ex} clip={clip} run={animate} beat={beat} onFail={() => setFailed(ex.id)} />
+  if (clip) return <Clip key={ex.id} ex={ex} clip={clip} run={animate} beat={beat} tempo={tempo} onFail={() => setFailed(ex.id)} />
   if (demoCount(ex.id)) return <Photos key={ex.id} ex={ex} frames={demoCount(ex.id)} animate={animate} thumb={thumb} beat={beat} />
   return <Figure pose={ex.pose} animate={animate} size={size} />
 }
@@ -18,7 +18,7 @@ export default function Demo({ ex, size, animate = true, thumb = false, beat = n
 const between = (v, lo, hi) => Math.min(hi, Math.max(lo, v))
 
 // The first photo stays underneath, exactly where the clip begins, so the clip takes over unseen.
-function Clip({ ex, clip, run, beat, onFail }) {
+function Clip({ ex, clip, run, beat, tempo, onFail }) {
   const v = useRef(null)
   const [src, setSrc] = useState(null)
   const [on, setOn] = useState(false)
@@ -31,7 +31,7 @@ function Clip({ ex, clip, run, beat, onFail }) {
   }, [clip.id])
   // One loop shows clip.reps reps; it runs at the pace of the count, or at the natural pace of the move.
   const one = clip.seconds / clip.reps
-  const rate = ex.type === 'reps' ? between((one * 1000) / (beat?.ms || ex.spr * 1000), 0.5, 2) : 1
+  const rate = ex.type === 'reps' ? between((one * 1000) / (beat?.ms || ex.spr * tempo * 1000), 0.5, 2) : 1
   const go = run && (!beat || beat.on)
   useEffect(() => {
     const el = v.current

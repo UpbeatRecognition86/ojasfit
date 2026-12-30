@@ -11,7 +11,7 @@ import { tidyLink } from './lib/start.js'
 import Onboarding from './screens/Onboarding.jsx'
 import { SignIn, Details, Splash } from './screens/Account.jsx'
 import { useAccount } from './lib/account.jsx'
-import Session from './screens/Session.jsx'
+import Session, { getPlayer } from './screens/Session.jsx'
 import { unlock } from './lib/sound.js'
 import { Home, Journeys, JourneyDetail, Explore, Finish, Short, Gone, Calibrate, Recap } from './screens/Main.jsx'
 import { Progress, Profile, Paywall } from './screens/Me.jsx'
@@ -59,6 +59,15 @@ export default function App() {
   useEffect(() => { setOnboarded(!!profile) }, [profile])
   useEffect(() => { if (acct.status !== 'in') { resetScreen({ name: 'home' }); setRoute({ name: 'home' }) } }, [acct.status])
 
+  // The player's code, once the first screen is up and idle; again when the connection comes back.
+  useEffect(() => {
+    if (!profile) return
+    const get = () => getPlayer().catch(() => {})
+    const id = setTimeout(() => (window.requestIdleCallback || setTimeout)(get), 1500)
+    window.addEventListener('online', get)
+    return () => { clearTimeout(id); window.removeEventListener('online', get) }
+  }, [!profile])
+
   // A copy from another phone can bring back a Peak time that was removed here: take it off again.
   useEffect(() => { if (profile && hasStruck(profile)) update((s) => s.profiles.forEach(dropStruck)) }, [profile, update])
 
@@ -84,7 +93,7 @@ export default function App() {
   if (acct.status === 'in' && !acct.account?.created) return <div className="app"><Details /></div>
   if (!alone && (!onboarded || !profile)) return <div className="app"><Onboarding name={acct.account?.name} onDone={() => { setOnboarded(true); swap('home') }} /></div>
 
-  const finish = ({ live, seconds, coreSeconds, reps, rounds, done, share, clean, skipped, away }) => {
+  const finish = ({ live, seconds, coreSeconds, reps, rounds, done, share, clean, skipped, away, tempo }) => {
     const { route: from, session: ses, date } = live
     const tpl = from.jid ? JMAP[from.jid] : null
     const index = from.idx || 0
@@ -119,6 +128,7 @@ export default function App() {
       if (ses.format === 'amrap') entry.loops = rounds
       p.history.push(entry)
       p.points += points
+      if (tempo) p.tempo = { ...p.tempo, ...tempo }
       if (tpl && (p.progress[tpl.id] || 0) === index) {
         p.progress[tpl.id] = index + 1
         const dpw = daysPerWeek(tpl, p)

@@ -32,6 +32,12 @@ strength and conditioning practice.
 | 45 min | 32–49 min |
 | 60 min | 39–65 min, and at least half of sessions 50 min or more |
 
+The length is the time it really takes a person who never touches the phone, within a minute: getting
+ready, changing over, and the time each counted set stays open (at least 40% of its length and 10
+seconds) are part of it, at that person's own learned pace. When reps have grown over weeks and a
+session would run more than 3 minutes over, the sets that are not on a ladder get shorter, to 55% at
+most; the number of sets stays **(judgement)**.
+
 Shortened days: 15-minute express runs 13–17 min; 20-minute runs at most 26 min.
 Deload and comeback sessions may be shorter than the range.
 Suggested length at onboarding: beginner 30, some experience 45, regular 60.

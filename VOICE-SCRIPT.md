@@ -1,6 +1,6 @@
 # OjasFit voice script
 
-272 lines per language. Record **one audio file per language**, reading the lines
+293 lines per language. Record **one audio file per language**, reading the lines
 **in this order**.
 
 How to record
@@ -27,10 +27,10 @@ How to record
 9. शुरू!
 10. चलिए!
 11. और, शुरू!
-12. अब आएगा
+12. अब करेंगे
 13. इसके बाद
 14. अगला है
-15. बढ़िया। थोड़ा आराम। अब आएगा
+15. बढ़िया। थोड़ा आराम। अब करेंगे
 16. आराम कीजिए। इसके बाद
 17. थोड़ा रुकिए। अगला है
 18. बढ़िया सेट। आराम कीजिए।
@@ -97,197 +97,218 @@ How to record
 79. शाबाश! पूरा कर लिया। अगली बार फिर मिलते हैं।
 80. बस, आज के लिए इतना ही। शाबाश!
 81. आज शुरू किया, यही बड़ी बात है। अब आराम कीजिए।
-82. एक
-83. दो
-84. तीन
-85. चार
-86. पाँच
-87. छह
-88. सात
-89. आठ
-90. नौ
-91. दस
-92. ग्यारह
-93. बारह
-94. तेरह
-95. चौदह
-96. पंद्रह
-97. सोलह
-98. सत्रह
-99. अठारह
-100. उन्नीस
-101. बीस
-102. इक्कीस
-103. बाईस
-104. तेईस
-105. चौबीस
-106. पच्चीस
-107. छब्बीस
-108. सत्ताईस
-109. अट्ठाईस
-110. उनतीस
-111. तीस
-112. तीन बार
-113. चार बार
-114. पाँच बार
-115. छह बार
-116. सात बार
-117. आठ बार
-118. नौ बार
-119. दस बार
-120. ग्यारह बार
-121. बारह बार
-122. तेरह बार
-123. चौदह बार
-124. पंद्रह बार
-125. सोलह बार
-126. सत्रह बार
-127. अठारह बार
-128. उन्नीस बार
-129. बीस बार
-130. इक्कीस बार
-131. बाईस बार
-132. तेईस बार
-133. चौबीस बार
-134. पच्चीस बार
-135. छब्बीस बार
-136. सत्ताईस बार
-137. अट्ठाईस बार
-138. उनतीस बार
-139. तीस बार
-140. इकतीस बार
-141. बत्तीस बार
-142. तैंतीस बार
-143. चौंतीस बार
-144. पैंतीस बार
-145. छत्तीस बार
-146. सैंतीस बार
-147. अड़तीस बार
-148. उनतालीस बार
-149. चालीस बार
-150. दस सेकंड
-151. पंद्रह सेकंड
-152. बीस सेकंड
-153. पच्चीस सेकंड
-154. तीस सेकंड
-155. पैंतीस सेकंड
-156. चालीस सेकंड
-157. पैंतालीस सेकंड
-158. पचास सेकंड
-159. पचपन सेकंड
-160. साठ सेकंड
-161. पैंसठ सेकंड
-162. सत्तर सेकंड
-163. पचहत्तर सेकंड
-164. अस्सी सेकंड
-165. पचासी सेकंड
-166. नब्बे सेकंड
-167. पंचानवे सेकंड
-168. सौ सेकंड
-169. एक सौ पाँच सेकंड
-170. एक सौ दस सेकंड
-171. एक सौ पंद्रह सेकंड
-172. एक सौ बीस सेकंड
-173. जगह पर मार्च
-174. हाथ घुमाना
-175. बगल में झुकना
-176. कमर घुमाना
-177. मार्जरी आसन
-178. जंपिंग जैक
-179. स्टेप जैक
-180. हाई नीज़
-181. घुटना-कोहनी मार्च
-182. बिना रस्सी की रस्सी कूद
-183. माउंटेन क्लाइंबर
-184. बर्पी
-185. स्प्रॉल, बिना कूद
-186. शैडो बॉक्सिंग
-187. कुर्सी स्क्वैट
-188. स्क्वैट
-189. लंजेस
-190. जंप स्क्वैट
-191. कोसैक स्क्वैट
-192. पिस्टल स्क्वैट
-193. टेम्पो स्क्वैट
-194. देसी बैठक
-195. स्प्लिट स्क्वैट
-196. ग्लूट ब्रिज
-197. वॉल सिट
-198. काफ़ रेज़
-199. वॉकआउट
-200. दीवार पुश-अप
-201. इन्क्लाइन पुश-अप
-202. घुटनों वाले पुश-अप
-203. पुश-अप
-204. डायमंड पुश-अप
-205. डिक्लाइन पुश-अप
-206. पाइक पुश-अप
-207. देसी दंड
-208. शोल्डर टैप
-209. क्रंचेस
-210. लेग रेज़
-211. प्लैंक
-212. जैकनाइफ़
-213. हॉलो होल्ड
-214. वी-अप
-215. सुपरमैन
-216. बर्ड डॉग
-217. आगे झुकना
-218. भुजंगासन
-219. बालासन
-220. अधोमुख श्वानासन
-221. ताड़ासन
-222. गहरी साँस
-223. घुटने ऊपर, हाथ चलाते रहिए।
-224. बड़े-बड़े गोले, धीरे-धीरे।
-225. एक हाथ ऊपर, और बगल में झुकिए।
-226. पैर वहीं रहें। दाएँ-बाएँ घूमिए।
-227. पीठ ऊपर, फिर नीचे। धीरे-धीरे।
-228. पंजों पर, हल्के से उतरिए।
-229. कूदना नहीं है। पैर बाहर, हाथ ऊपर।
-230. घुटने कमर तक लाइए।
-231. घुटना उल्टी कोहनी से मिलाइए।
-232. छोटे-छोटे जंप, पंजों पर।
-233. कूल्हे नीचे। घुटने सीने तक।
-234. नीचे, सीना ज़मीन पर, और ऊपर कूदिए।
-235. पैर पीछे, पैर आगे, और खड़े हो जाइए।
-236. हाथ ऊपर। तेज़-तेज़ पंच।
-237. बैठिए, और बिना हाथ लगाए उठिए।
-238. सीना ऊपर। वज़न एड़ियों पर।
-239. बड़ा क़दम। दोनों घुटने मोड़िए।
-240. ऊपर कूदिए, हल्के से उतरिए।
-241. एक पैर पर बैठिए, दूसरा सीधा।
-242. एक पैर पर। धीरे-धीरे नीचे।
-243. तीन सेकंड में नीचे। रुकिए। फिर ऊपर।
-244. पंजों पर, पूरा नीचे। हाथ झुलाइए।
-245. पीछे वाला घुटना सीधा नीचे।
-246. कूल्हे ऊपर, और कस लीजिए।
-247. पीठ दीवार से लगी रहे। रुके रहिए।
-248. पंजों पर ऊपर। धीरे से नीचे।
-249. हाथों से आगे चलिए, फिर वापस।
-250. शरीर सीधा। सीना दीवार तक।
-251. शरीर सीधा। सीना किनारे तक।
-252. घुटने नीचे। सीना ज़मीन तक।
-253. शरीर सीधा। सीना ज़मीन तक।
-254. दोनों हाथ साथ, कोहनियाँ पास।
-255. पैर कुर्सी पर। पेट टाइट।
-256. कूल्हे ऊपर। सिर नीचे लाइए।
-257. सीना नीचे से आगे, और ऊपर देखिए।
-258. कंधा छुइए। कमर हिले नहीं।
-259. कंधे उठाइए, गर्दन मत खींचिए।
-260. पैर ऊपर। धीरे-धीरे नीचे।
-261. शरीर सीधा। पेट टाइट।
-262. हाथ और पैर ऊपर मिलाइए।
-263. कमर ज़मीन से लगी रहे।
-264. ऊपर आइए, पंजे छुइए।
-265. सीना और पैर ऊपर। एक सेकंड रुकिए।
-266. एक हाथ, उल्टा पैर। पूरा सीधा।
-267. आगे झुकिए। गर्दन ढीली छोड़िए।
-268. सीना उठाइए, आराम से।
-269. पीछे बैठिए, हाथ आगे। आराम।
-270. कूल्हे ऊपर। एड़ियाँ नीचे दबाइए।
-271. दोनों हाथ ऊपर। पूरा खिंचिए।
-272. साँस अंदर। और धीरे से बाहर।
+82. नाक से साँस अंदर। मुँह से बाहर।
+83. सीधे खड़े हो जाइए। सीना खोलिए।
+84. गर्दन धीरे से घुमाइए। दाएँ, फिर बाएँ।
+85. कलाइयाँ थोड़ा घुमा लीजिए।
+86. जाँघें हल्के से थपथपाइए। ढीली होने दीजिए।
+87. पसीना पोंछ लीजिए। आराम से।
+88. अभी कुछ मत सोचिए। बस साँस पर ध्यान।
+89. आज बहुत बढ़िया चल रहा है।
+90. अगला सेट सोचिए। आराम से, सही फ़ॉर्म में।
+91. मुट्ठी बंद कीजिए। खोलिए। ढीला छोड़िए।
+92. जो बचे हैं, पूरे कर लीजिए। आराम से।
+93. अभी चल रहा है? कोई जल्दी नहीं।
+94. अपना सेट पूरा कीजिए। मैं यहीं हूँ।
+95. पूरा हो जाए, तो बटन दबा दीजिए।
+96. आप हैं ना? आगे बढ़ने के लिए टैप कीजिए।
+97. आधा वर्कआउट हो गया। बहुत बढ़िया।
+98. बस आख़िरी हिस्सा बचा है।
+99. आराम से। बस शरीर को जगा रहे हैं।
+100. शरीर को थोड़ा गरम होने दीजिए।
+101. कंधे ढीले रखिए।
+102. साँस नॉर्मल रखिए। चलते रहिए।
+103. एक
+104. दो
+105. तीन
+106. चार
+107. पाँच
+108. छह
+109. सात
+110. आठ
+111. नौ
+112. दस
+113. ग्यारह
+114. बारह
+115. तेरह
+116. चौदह
+117. पंद्रह
+118. सोलह
+119. सत्रह
+120. अठारह
+121. उन्नीस
+122. बीस
+123. इक्कीस
+124. बाईस
+125. तेईस
+126. चौबीस
+127. पच्चीस
+128. छब्बीस
+129. सत्ताईस
+130. अट्ठाईस
+131. उनतीस
+132. तीस
+133. तीन बार
+134. चार बार
+135. पाँच बार
+136. छह बार
+137. सात बार
+138. आठ बार
+139. नौ बार
+140. दस बार
+141. ग्यारह बार
+142. बारह बार
+143. तेरह बार
+144. चौदह बार
+145. पंद्रह बार
+146. सोलह बार
+147. सत्रह बार
+148. अठारह बार
+149. उन्नीस बार
+150. बीस बार
+151. इक्कीस बार
+152. बाईस बार
+153. तेईस बार
+154. चौबीस बार
+155. पच्चीस बार
+156. छब्बीस बार
+157. सत्ताईस बार
+158. अट्ठाईस बार
+159. उनतीस बार
+160. तीस बार
+161. इकतीस बार
+162. बत्तीस बार
+163. तैंतीस बार
+164. चौंतीस बार
+165. पैंतीस बार
+166. छत्तीस बार
+167. सैंतीस बार
+168. अड़तीस बार
+169. उनतालीस बार
+170. चालीस बार
+171. दस सेकंड
+172. पंद्रह सेकंड
+173. बीस सेकंड
+174. पच्चीस सेकंड
+175. तीस सेकंड
+176. पैंतीस सेकंड
+177. चालीस सेकंड
+178. पैंतालीस सेकंड
+179. पचास सेकंड
+180. पचपन सेकंड
+181. साठ सेकंड
+182. पैंसठ सेकंड
+183. सत्तर सेकंड
+184. पचहत्तर सेकंड
+185. अस्सी सेकंड
+186. पचासी सेकंड
+187. नब्बे सेकंड
+188. पंचानवे सेकंड
+189. सौ सेकंड
+190. एक सौ पाँच सेकंड
+191. एक सौ दस सेकंड
+192. एक सौ पंद्रह सेकंड
+193. एक सौ बीस सेकंड
+194. जगह पर मार्च
+195. हाथ घुमाना
+196. बगल में झुकना
+197. कमर घुमाना
+198. मार्जरी आसन
+199. जंपिंग जैक
+200. स्टेप जैक
+201. हाई नीज़
+202. घुटना-कोहनी मार्च
+203. बिना रस्सी की रस्सी कूद
+204. माउंटेन क्लाइंबर
+205. बर्पी
+206. स्प्रॉल, बिना कूद
+207. शैडो बॉक्सिंग
+208. कुर्सी स्क्वैट
+209. स्क्वैट
+210. लंजेस
+211. जंप स्क्वैट
+212. कोसैक स्क्वैट
+213. पिस्टल स्क्वैट
+214. टेम्पो स्क्वैट
+215. देसी बैठक
+216. स्प्लिट स्क्वैट
+217. ग्लूट ब्रिज
+218. वॉल सिट
+219. काफ़ रेज़
+220. वॉकआउट
+221. दीवार पुश-अप
+222. इन्क्लाइन पुश-अप
+223. घुटनों वाले पुश-अप
+224. पुश-अप
+225. डायमंड पुश-अप
+226. डिक्लाइन पुश-अप
+227. पाइक पुश-अप
+228. देसी दंड
+229. शोल्डर टैप
+230. क्रंचेस
+231. लेग रेज़
+232. प्लैंक
+233. जैकनाइफ़
+234. हॉलो होल्ड
+235. वी-अप
+236. सुपरमैन
+237. बर्ड डॉग
+238. आगे झुकना
+239. भुजंगासन
+240. बालासन
+241. अधोमुख श्वानासन
+242. ताड़ासन
+243. गहरी साँस
+244. घुटने ऊपर, हाथ चलाते रहिए।
+245. बड़े-बड़े गोले, धीरे-धीरे।
+246. एक हाथ ऊपर, और बगल में झुकिए।
+247. पैर वहीं रहें। दाएँ-बाएँ घूमिए।
+248. पीठ ऊपर, फिर नीचे। धीरे-धीरे।
+249. पंजों पर, हल्के से उतरिए।
+250. कूदना नहीं है। पैर बाहर, हाथ ऊपर।
+251. घुटने कमर तक लाइए।
+252. घुटना उल्टी कोहनी से मिलाइए।
+253. छोटे-छोटे जंप, पंजों पर।
+254. कूल्हे नीचे। घुटने सीने तक।
+255. नीचे, सीना ज़मीन पर, फिर ऊपर जंप।
+256. पैर पीछे, पैर आगे, और खड़े हो जाइए।
+257. हाथ ऊपर। तेज़-तेज़ पंच।
+258. बैठिए, और बिना हाथ लगाए उठिए।
+259. सीना ऊपर। वज़न एड़ियों पर।
+260. बड़ा क़दम। दोनों घुटने मोड़िए।
+261. ऊपर कूदिए, हल्के से उतरिए।
+262. एक पैर पर बैठिए, दूसरा सीधा।
+263. एक पैर पर। धीरे-धीरे नीचे।
+264. तीन सेकंड में नीचे। रुकिए। फिर ऊपर।
+265. पंजों पर, पूरा नीचे। हाथ झुलाइए।
+266. पीछे वाला घुटना सीधा नीचे।
+267. कूल्हे ऊपर, और कस लीजिए।
+268. पीठ दीवार से लगी रहे। रुके रहिए।
+269. पंजों पर ऊपर। धीरे से नीचे।
+270. हाथों से आगे चलिए, फिर वापस।
+271. शरीर सीधा। सीना दीवार तक।
+272. शरीर सीधा। सीना किनारे तक।
+273. घुटने नीचे। सीना ज़मीन तक।
+274. शरीर सीधा। सीना ज़मीन तक।
+275. दोनों हाथ साथ, कोहनियाँ पास।
+276. पैर कुर्सी पर। पेट टाइट।
+277. कूल्हे ऊपर। सिर नीचे लाइए।
+278. सीना नीचे से आगे, और ऊपर देखिए।
+279. कंधा छुइए। कमर हिले नहीं।
+280. कंधे उठाइए, गर्दन मत खींचिए।
+281. पैर ऊपर। धीरे-धीरे नीचे।
+282. शरीर सीधा। पेट टाइट।
+283. हाथ और पैर ऊपर मिलाइए।
+284. कमर ज़मीन से लगी रहे।
+285. ऊपर आइए, पंजे छुइए।
+286. सीना और पैर ऊपर। एक सेकंड रुकिए।
+287. एक हाथ, उल्टा पैर। पूरा सीधा।
+288. आगे झुकिए। गर्दन ढीली छोड़िए।
+289. सीना उठाइए, आराम से।
+290. पीछे बैठिए, हाथ आगे। आराम।
+291. कूल्हे ऊपर। एड़ियाँ नीचे दबाइए।
+292. दोनों हाथ ऊपर। पूरा खिंचिए।
+293. साँस अंदर। और धीरे से बाहर।
 
 ## English (voice-en)
 
@@ -372,194 +393,215 @@ How to record
 79. Shabash! You finished it. See you next time.
 80. That is it for today. Shabash!
 81. Good that you came today. Rest well.
-82. One
-83. Two
-84. Three
-85. Four
-86. Five
-87. Six
-88. Seven
-89. Eight
-90. Nine
-91. Ten
-92. Eleven
-93. Twelve
-94. Thirteen
-95. Fourteen
-96. Fifteen
-97. Sixteen
-98. Seventeen
-99. Eighteen
-100. Nineteen
-101. Twenty
-102. Twenty-one
-103. Twenty-two
-104. Twenty-three
-105. Twenty-four
-106. Twenty-five
-107. Twenty-six
-108. Twenty-seven
-109. Twenty-eight
-110. Twenty-nine
-111. Thirty
-112. Three reps
-113. Four reps
-114. Five reps
-115. Six reps
-116. Seven reps
-117. Eight reps
-118. Nine reps
-119. Ten reps
-120. Eleven reps
-121. Twelve reps
-122. Thirteen reps
-123. Fourteen reps
-124. Fifteen reps
-125. Sixteen reps
-126. Seventeen reps
-127. Eighteen reps
-128. Nineteen reps
-129. Twenty reps
-130. Twenty-one reps
-131. Twenty-two reps
-132. Twenty-three reps
-133. Twenty-four reps
-134. Twenty-five reps
-135. Twenty-six reps
-136. Twenty-seven reps
-137. Twenty-eight reps
-138. Twenty-nine reps
-139. Thirty reps
-140. Thirty-one reps
-141. Thirty-two reps
-142. Thirty-three reps
-143. Thirty-four reps
-144. Thirty-five reps
-145. Thirty-six reps
-146. Thirty-seven reps
-147. Thirty-eight reps
-148. Thirty-nine reps
-149. Forty reps
-150. Ten seconds
-151. Fifteen seconds
-152. Twenty seconds
-153. Twenty-five seconds
-154. Thirty seconds
-155. Thirty-five seconds
-156. Forty seconds
-157. Forty-five seconds
-158. Fifty seconds
-159. Fifty-five seconds
-160. Sixty seconds
-161. Sixty-five seconds
-162. Seventy seconds
-163. Seventy-five seconds
-164. Eighty seconds
-165. Eighty-five seconds
-166. Ninety seconds
-167. Ninety-five seconds
-168. One hundred seconds
-169. One hundred five seconds
-170. One hundred ten seconds
-171. One hundred fifteen seconds
-172. One hundred twenty seconds
-173. Spot marching
-174. Arm circles
-175. Side bends
-176. Standing twists
-177. Cat cow
-178. Jumping jacks
-179. Step jacks
-180. High knees
-181. Marching knee drives
-182. Invisible rope
-183. Mountain climbers
-184. Burpees
-185. Sprawls, no jump
-186. Shadow boxing
-187. Chair squat
-188. Air squats
-189. Lunges
-190. Jump squats
-191. Cossack squats
-192. Pistol squats
-193. Tempo squats
-194. Desi baithak
-195. Split squats
-196. Glute bridge
-197. Wall sit
-198. Calf raises
-199. Walkouts
-200. Wall push-ups
-201. Incline push-ups
-202. Knee push-ups
-203. Push-ups
-204. Diamond push-ups
-205. Decline push-ups
-206. Pike push-ups
-207. Desi dand
-208. Shoulder taps
-209. Crunches
-210. Leg raises
-211. Plank
-212. Jackknives
-213. Hollow hold
-214. V-ups
-215. Superman
-216. Bird dog
-217. Forward fold
-218. Cobra stretch
-219. Child pose
-220. Downward dog
-221. Overhead stretch
-222. Deep breathing
-223. Knees up, swing your arms.
-224. Big, slow circles.
-225. One arm up, bend to the side.
-226. Feet still. Turn left and right.
-227. Back up, then back down. Slowly.
-228. Land softly, on your toes.
-229. No jumping. Step out, arms up.
-230. Knees up to your waist.
-231. Knee to the opposite elbow.
-232. Small jumps. Stay on your toes.
-233. Hips down. Knees to your chest.
-234. Down, chest to floor, and jump up.
-235. Step back, step in, stand up.
-236. Hands up. Fast punches.
-237. Sit, and stand up without hands.
-238. Chest up. Weight on your heels.
-239. Big step. Both knees bend.
-240. Jump up, land softly.
-241. Sit on one leg. Other leg straight.
-242. One leg. Go down slowly.
-243. Three seconds down. Hold. Then up.
-244. Go deep, on your toes. Swing your arms.
-245. Back knee straight down.
-246. Hips up, and squeeze.
-247. Back flat on the wall. Hold.
-248. Up on your toes. Down slowly.
-249. Walk out on your hands, and come back.
-250. Body straight. Chest to the wall.
-251. Body straight. Chest to the edge.
-252. Knees down. Chest to the floor.
-253. Body straight. Chest to the floor.
-254. Hands together, elbows close.
-255. Feet on the chair. Stomach tight.
-256. Hips high. Head goes down.
-257. Chest down, forward, and look up.
-258. Touch your shoulder. Hips still.
-259. Lift your shoulders, not your neck.
-260. Legs up. Down slowly.
-261. Straight line. Stomach tight.
-262. Hands and feet meet on top.
-263. Lower back stays on the floor.
-264. Up, and touch your toes.
-265. Chest and legs up. Hold one second.
-266. One arm, opposite leg. Stretch long.
-267. Bend forward. Leave your neck loose.
-268. Lift your chest, gently.
-269. Sit back, arms in front. Relax.
-270. Hips up. Press your heels down.
-271. Both arms up. Stretch fully.
-272. Breathe in. And slowly out.
+82. In through the nose. Out through the mouth.
+83. Stand tall. Open your chest.
+84. Turn your neck slowly. Left, then right.
+85. Roll your wrists a little.
+86. Tap your thighs lightly. Let them loosen.
+87. Wipe your sweat. Relax.
+88. Nothing to think about now. Just breathe.
+89. You are doing well today.
+90. Think of the next set. Slow and clean.
+91. Close your fists. Open. Let go.
+92. Finish your last reps. Take your time.
+93. Still going? No hurry.
+94. Complete your set. I am right here.
+95. When you finish, tap the button.
+96. Still with me? Tap to continue.
+97. Half the workout is done. Very good.
+98. Only the last part is left.
+99. Easy now. Just waking up the body.
+100. Let your body get warm.
+101. Keep your shoulders loose.
+102. Breathe normally. Keep moving.
+103. One
+104. Two
+105. Three
+106. Four
+107. Five
+108. Six
+109. Seven
+110. Eight
+111. Nine
+112. Ten
+113. Eleven
+114. Twelve
+115. Thirteen
+116. Fourteen
+117. Fifteen
+118. Sixteen
+119. Seventeen
+120. Eighteen
+121. Nineteen
+122. Twenty
+123. Twenty-one
+124. Twenty-two
+125. Twenty-three
+126. Twenty-four
+127. Twenty-five
+128. Twenty-six
+129. Twenty-seven
+130. Twenty-eight
+131. Twenty-nine
+132. Thirty
+133. Three reps
+134. Four reps
+135. Five reps
+136. Six reps
+137. Seven reps
+138. Eight reps
+139. Nine reps
+140. Ten reps
+141. Eleven reps
+142. Twelve reps
+143. Thirteen reps
+144. Fourteen reps
+145. Fifteen reps
+146. Sixteen reps
+147. Seventeen reps
+148. Eighteen reps
+149. Nineteen reps
+150. Twenty reps
+151. Twenty-one reps
+152. Twenty-two reps
+153. Twenty-three reps
+154. Twenty-four reps
+155. Twenty-five reps
+156. Twenty-six reps
+157. Twenty-seven reps
+158. Twenty-eight reps
+159. Twenty-nine reps
+160. Thirty reps
+161. Thirty-one reps
+162. Thirty-two reps
+163. Thirty-three reps
+164. Thirty-four reps
+165. Thirty-five reps
+166. Thirty-six reps
+167. Thirty-seven reps
+168. Thirty-eight reps
+169. Thirty-nine reps
+170. Forty reps
+171. Ten seconds
+172. Fifteen seconds
+173. Twenty seconds
+174. Twenty-five seconds
+175. Thirty seconds
+176. Thirty-five seconds
+177. Forty seconds
+178. Forty-five seconds
+179. Fifty seconds
+180. Fifty-five seconds
+181. Sixty seconds
+182. Sixty-five seconds
+183. Seventy seconds
+184. Seventy-five seconds
+185. Eighty seconds
+186. Eighty-five seconds
+187. Ninety seconds
+188. Ninety-five seconds
+189. One hundred seconds
+190. One hundred five seconds
+191. One hundred ten seconds
+192. One hundred fifteen seconds
+193. One hundred twenty seconds
+194. Spot marching
+195. Arm circles
+196. Side bends
+197. Standing twists
+198. Cat cow
+199. Jumping jacks
+200. Step jacks
+201. High knees
+202. Marching knee drives
+203. Invisible rope
+204. Mountain climbers
+205. Burpees
+206. Sprawls, no jump
+207. Shadow boxing
+208. Chair squat
+209. Air squats
+210. Lunges
+211. Jump squats
+212. Cossack squats
+213. Pistol squats
+214. Tempo squats
+215. Desi baithak
+216. Split squats
+217. Glute bridge
+218. Wall sit
+219. Calf raises
+220. Walkouts
+221. Wall push-ups
+222. Incline push-ups
+223. Knee push-ups
+224. Push-ups
+225. Diamond push-ups
+226. Decline push-ups
+227. Pike push-ups
+228. Desi dand
+229. Shoulder taps
+230. Crunches
+231. Leg raises
+232. Plank
+233. Jackknives
+234. Hollow hold
+235. V-ups
+236. Superman
+237. Bird dog
+238. Forward fold
+239. Cobra stretch
+240. Child pose
+241. Downward dog
+242. Overhead stretch
+243. Deep breathing
+244. Knees up, swing your arms.
+245. Big, slow circles.
+246. One arm up, bend to the side.
+247. Feet still. Turn left and right.
+248. Back up, then back down. Slowly.
+249. Land softly, on your toes.
+250. No jumping. Step out, arms up.
+251. Knees up to your waist.
+252. Knee to the opposite elbow.
+253. Small jumps. Stay on your toes.
+254. Hips down. Knees to your chest.
+255. Down, chest to floor, and jump up.
+256. Step back, step in, stand up.
+257. Hands up. Fast punches.
+258. Sit, and stand up without hands.
+259. Chest up. Weight on your heels.
+260. Big step. Both knees bend.
+261. Jump up, land softly.
+262. Sit on one leg. Other leg straight.
+263. One leg. Go down slowly.
+264. Three seconds down. Hold. Then up.
+265. Go deep, on your toes. Swing your arms.
+266. Back knee straight down.
+267. Hips up, and squeeze.
+268. Back flat on the wall. Hold.
+269. Up on your toes. Down slowly.
+270. Walk out on your hands, and come back.
+271. Body straight. Chest to the wall.
+272. Body straight. Chest to the edge.
+273. Knees down. Chest to the floor.
+274. Body straight. Chest to the floor.
+275. Hands together, elbows close.
+276. Feet on the chair. Stomach tight.
+277. Hips high. Head goes down.
+278. Chest down, forward, and look up.
+279. Touch your shoulder. Hips still.
+280. Lift your shoulders, not your neck.
+281. Legs up. Down slowly.
+282. Straight line. Stomach tight.
+283. Hands and feet meet on top.
+284. Lower back stays on the floor.
+285. Up, and touch your toes.
+286. Chest and legs up. Hold one second.
+287. One arm, opposite leg. Stretch long.
+288. Bend forward. Leave your neck loose.
+289. Lift your chest, gently.
+290. Sit back, arms in front. Relax.
+291. Hips up. Press your heels down.
+292. Both arms up. Stretch fully.
+293. Breathe in. And slowly out.

@@ -54,6 +54,7 @@ export function migrate(s) {
     p.ladders = 3
     p.loads = p.loads || {}
     p.frozen = p.frozen || {}
+    p.tempo = p.tempo || {} // this person's pace for each move, as a factor (see pace.js)
     loadHolds(p) // when each hold was set and lifted, so that copies from two phones can be combined
     p.volume = p.volume || p.difficulty || 1
     p.rest = p.rest || 75

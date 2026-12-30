@@ -6,9 +6,11 @@ import { EX } from '../data/exercises.js'
 import { DRILLS, pbKey } from '../data/journeys.js'
 import script from '../data/coach-script.json'
 import { tallySets, applyHolds } from '../lib/plan.js'
-import { makeCoach, paceOf, paceEnd, repsAt, timeOfRep, isMoving, pauseBetween, isFirst } from '../lib/timeline.js'
+import { makeCoach } from '../lib/timeline.js'
+import { READY, isFirst, isMoving, learnTempo, paceEnd, paceOf, pauseBetween, repsAt, tempoOf, timeOfRep } from '../lib/pace.js'
 import { LEVELS, say, cue, stopSpeaking, isSpeaking, canSpeak, lengthOf, loadPack, unlock, holdSound } from '../lib/sound.js'
 import { keepAwake, buzz, clipSrc } from '../lib/media.js'
+import { alive, endedAlone, goesBy, nobody, whyAsk } from '../lib/presence.js'
 import { ENOUGH, markOf, outcome } from '../lib/result.js'
 import { saveLive, clearLive, lastDay } from '../lib/live.js'
 import { useBackLayer } from '../lib/back.js'
@@ -18,7 +20,6 @@ import Sheet from '../components/Sheet.jsx'
 import { Amount, clock } from './Session.jsx'
 
 const AWAY = 10 * 60 // seconds a Peak clock keeps running while the app is closed; longer than this, no time is recorded
-const READY = 8 // seconds from the tap to the first move: time to put the phone down
 const LINE = Object.fromEntries(script.map((l) => [l.id, l]))
 // The words of a line, joined so that a phone's own voice reads them as one sentence.
 const wordsOf = (ids, lang) => ids.map((id) => LINE[id][lang]).reduce((a, b, k) => `${a}${/[.!?।,]$/.test(a) || !ids[k - 1].startsWith('ex_') ? ' ' : ', '}${b}`)
@@ -95,6 +96,7 @@ export default function Player({ live, onExit, onFinish }) {
   const [moving, setMoving] = useState(false) // a counted rep is under way
   const [closing, setClosing] = useState(null) // seconds until the set ends by itself, once all reps are counted
   const [more, setMore] = useState(false) // "I need more time": the set waits for Done
+  const [still, setStill] = useState(from.asked ? 'back' : null) // the question whether anyone is there: why it is asked
   const [banner, setBanner] = useBrief(2200)
   const [caption, setCaption] = useBrief(3000)
   const [told, setTold] = useBrief(2500)
@@ -111,6 +113,14 @@ export default function Player({ live, onExit, onFinish }) {
   if (!marks.current) marks.current = { ...from.marks }
   const [did, setDid] = useState(null) // reps of the set just finished, corrected on the rest screen
   const over = useRef(false)
+  const there = useRef(null) // signs of life, and the steps that ended without one
+  if (!there.current) there.current = { ...nobody(), unsure: from.asked ? from.unsure || [] : [], sure: from.sure ?? T.current.all }
+  const sign = () => { if (!now.current.still) { alive(there.current); there.current.sure = T.current.all } }
+  // This person's pace for each move, as it is learned during the workout; saved when it ends.
+  const tempo = useRef(null)
+  if (!tempo.current) tempo.current = { ...live.session.tempo, ...from.tempo }
+  const learned = useRef(null) // the last set it was learned from, in case the number of reps is corrected
+  const slow = useRef(!!from.slow) // asked for more time in this workout
   const [held, setHeld] = useState(live.held?.length ? live.held : null) // what was just replaced, said once
   const who = state.profiles.find((p) => p.id === live.profileId)
   const next = (n) => steps.findIndex((s, k) => k > n && !s.off)
@@ -127,9 +137,9 @@ export default function Player({ live, onExit, onFinish }) {
   const ex = EX[step.ex]
   const timed = phase !== 'work' || step.type !== 'reps'
   const upcoming = phase === 'ready' ? step : steps[next(i)] || (step.loop ? steps.find((s) => s.loop) : null)
-  const pace = phase === 'work' ? paceOf(step, { guided, first: isFirst(steps, i, pass) }) : null
+  const pace = phase === 'work' ? paceOf(step, { guided, first: isFirst(steps, i, pass), tempo: tempoOf(tempo.current, step.ex), slow: slow.current }) : null
   const now = useRef({})
-  now.current = { ...now.current, i, phase, kind, pass, rounds, timed, pace, more, emomDone, paused, asking, run: !paused && !asking, loop: !!step.loop && phase === 'work', core: !!step.timed && phase === 'work' }
+  now.current = { ...now.current, i, phase, kind, pass, rounds, timed, pace, more, emomDone, paused, asking, still, run: !paused && !asking && (!still || phase === 'rest'), loop: !!step.loop && phase === 'work', core: !!step.timed && phase === 'work' }
 
   // ---------- the coach ----------
   const coach = useRef(null)
@@ -150,8 +160,8 @@ export default function Player({ live, onExit, onFinish }) {
     perform(coach.current.tick({
       steps: ses.current.steps, i: c.i, pass: c.pass, phase: c.phase, kind: c.kind, next: c.phase === 'ready' ? c.i : next(c.i),
       t: k.at, left: c.timed ? k.left : null, total: k.total, pace: c.pace, level, cap: c.loop ? k.cap : null,
-      paused: c.asking ? 'quiet' : c.paused, waiting: c.emomDone, busy: isSpeaking(), now: k.on, tapped: !!c.tapped, skipped: !!c.skipped,
-      resumed: !!live.pos, running: k.core > k.at + 1000,
+      paused: c.asking ? 'quiet' : c.still ? 'asked' : c.paused, waiting: c.emomDone, busy: isSpeaking(), now: k.on, tapped: !!c.tapped, skipped: !!c.skipped,
+      resumed: !!live.pos || !!c.back, running: k.core > k.at + 1000,
     }))
     c.tapped = false
   }
@@ -164,11 +174,11 @@ export default function Player({ live, onExit, onFinish }) {
     const c = now.current
     const at = c.phase === 'rest' && next(c.i) > 0 ? next(c.i) : c.i
     const peak = steps.some((s, n) => s.timed && n < at) && steps[at]?.timed
-    saveLive({ ...live, session, pos: { i: at, pass: c.pass, rounds: c.rounds, cap: T.current.cap, all: T.current.all, core: T.current.core, sets: [...sets.current], marks: marks.current, inPeak: !!peak || c.core, away: from.away } })
+    saveLive({ ...live, session, pos: { i: at, pass: c.pass, rounds: c.rounds, cap: T.current.cap, all: T.current.all, core: T.current.core, sets: [...sets.current], marks: marks.current, asked: !!c.still, unsure: there.current.unsure, sure: there.current.sure, tempo: tempo.current, slow: slow.current, inPeak: !!peak || c.core, away: from.away } })
   }
   const saver = useRef(save)
   saver.current = save
-  useEffect(() => { saver.current() }, [i, phase, pass, did])
+  useEffect(() => { saver.current() }, [i, phase, pass, did, still])
   useEffect(() => {
     const id = setInterval(() => saver.current(), 5000)
     const hide = () => saver.current()
@@ -180,20 +190,40 @@ export default function Player({ live, onExit, onFinish }) {
   // `now` changes at once, so that a tick before the next drawing never sees half a change.
   const enter = (n, ph, kd, sec, o = {}) => {
     const s = steps[n]
-    Object.assign(now.current, { i: n, phase: ph, kind: kd, timed: ph !== 'work' || s.type !== 'reps', pace: null, more: false, emomDone: false, paused: false, run: !now.current.asking, loop: !!s.loop && ph === 'work', core: !!s.timed && ph === 'work', skipped: false, ...o })
+    Object.assign(now.current, { i: n, phase: ph, kind: kd, timed: ph !== 'work' || s.type !== 'reps', pace: null, more: false, emomDone: false, paused: false, run: !now.current.asking && (!now.current.still || ph === 'rest'), loop: !!s.loop && ph === 'work', core: !!s.timed && ph === 'work', skipped: false, ...o })
     Object.assign(T.current, { left: sec * 1000, total: sec * 1000, at: 0, last: Date.now() })
     setI(n); setPhase(ph); setKind(kd); setLeft(sec); setTotal(sec)
     setEmomDone(false); setPaused(false); setReps(0); setMoving(false); setClosing(null); setMore(false); setCaption(null)
   }
   const startWork = (n) => enter(n, 'work', null, steps[n].type === 'reps' ? 0 : steps[n].amount)
-  const finish = () => {
+  // Asks whether anyone is there. A rest runs on meanwhile; the next set does not start.
+  const ask = (why) => {
+    now.current.still = why
+    now.current.run = !now.current.asking && !now.current.paused && now.current.phase === 'rest'
+    setStill(why)
+    perform(coach.current.ask({ level }))
+  }
+  const answer = (yes) => {
+    const why = still, { unsure, sure } = there.current
+    if (!yes) {
+      for (const { key } of unsure) { delete marks.current[key]; sets.current.delete(key) }
+      T.current.all = Math.min(T.current.all, sure)
+    }
+    now.current.still = null
+    setStill(null); stopSpeaking(); sign()
+    if (why === 'end') { if (!yes) for (const { key } of unsure) marks.current[key] = false; return finish(true) }
+    if (!yes && unsure.length) { setDid(null); now.current.back = true; return enter(unsure[0].i, 'ready', null, READY) }
+    if (now.current.phase === 'rest' && T.current.left < 5000) longer(5)
+  }
+  const finish = (sure = false) => {
     if (over.current) return
+    if (sure !== true && whyAsk(there.current, 'end')) return ask('end')
     over.current = true
     clearLive(live.profileId)
     const res = outcome(session, marks.current)
     perform(coach.current.finish({ enough: res.share >= ENOUGH, level, test: phase === 'work' && !!step.timed }))
     const { reps: sum, done } = tallySets(sets.current.values())
-    onFinish({ live: { ...live, session }, seconds: Math.round(T.current.all / 1000), coreSeconds: Math.round(T.current.core / 1000), rounds, reps: sum, done, ...res, away: !!from.away })
+    onFinish({ live: { ...live, session }, seconds: Math.round(T.current.all / 1000), coreSeconds: Math.round(T.current.core / 1000), rounds, reps: sum, done, ...res, away: !!from.away, tempo: tempo.current })
   }
   // A finished set counts as done as prescribed; the rest screen lets the athlete correct the number.
   const setKey = markOf(step, i, pass)
@@ -205,16 +235,29 @@ export default function Player({ live, onExit, onFinish }) {
   const correct = (d) => {
     const n = Math.min(step.amount + 40, Math.max(0, did + d))
     setDid(n); logSet(n)
+    const x = learned.current
+    if (x) tempo.current[x.step.ex] = learnTempo(x.was, x.step, x.pace, x.ms, { asked: x.asked, reps: n })
     if (left < 6) longer(6) // time to finish correcting
+  }
+  // A tap on Done says how fast this person really is; the next set is counted at that pace.
+  const learn = () => {
+    learned.current = null
+    if (!pace) return
+    const was = tempoOf(tempo.current, step.ex)
+    learned.current = { was, step, pace, ms: T.current.at, asked: more }
+    tempo.current[step.ex] = learnTempo(was, step, pace, T.current.at, { asked: more })
   }
   // completed=false when the athlete skipped the move; tapped=false when the time or the count was up
   const advance = (completed = true, tapped = true) => {
     now.current.tapped = tapped
+    const waited = !tapped && pace && step.type === 'reps' ? pace.grace / 1000 : 0
+    if (tapped && completed && phase === 'work' && step.type === 'reps') learn(); else if (phase === 'work') learned.current = null
     if (phase === 'ready') return startWork(i)
     if (phase === 'rest') return next(i) < 0 ? finish() : startWork(next(i))
     const ok = completed || (step.type === 'emom' && emomDone)
     marks.current[setKey] = ok
     if (ok) logSet(); else sets.current.delete(setKey)
+    if (!tapped && ok && !step.timed && !step.loop) endedAlone(there.current, i, setKey)
     setDid(ok && step.type === 'reps' ? step.amount : null)
     refit(step.loop ? i : i + 1)
     const then = next(i)
@@ -225,11 +268,14 @@ export default function Player({ live, onExit, onFinish }) {
       return startWork(again)
     }
     if (then < 0) return finish()
-    const gap = pauseBetween(steps, i, then)
+    const gap = pauseBetween(steps, i, then, waited)
     if (gap) enter(i, 'rest', gap.kind, gap.seconds, { skipped: !ok }); else startWork(then)
+    if (!tapped && pace) { const why = whyAsk(there.current, 'set'); if (why) ask(why) }
   }
   const doAdvance = useRef(advance)
   doAdvance.current = advance
+  const asker = useRef(ask), signs = useRef(sign)
+  asker.current = ask; signs.current = sign
   const prev = () => {
     now.current.tapped = true
     if (phase === 'rest') return startWork(i) // the set just left
@@ -250,7 +296,7 @@ export default function Player({ live, onExit, onFinish }) {
     update((s) => { s.settings.pace = guided ? 'own' : 'guided' })
     setTold({ text: t(guided ? 'paceOwnTold' : 'paceGuidedTold') })
   }
-  const needMore = () => { setMore(true); now.current.more = true; setClosing(null) }
+  const needMore = () => { slow.current = true; setMore(true); now.current.more = true; setClosing(null) }
 
   useBackLayer(() => setAsking(true), true)
   useEffect(() => holdSound(), [])
@@ -272,6 +318,15 @@ export default function Player({ live, onExit, onFinish }) {
       k.last = at
       if (over.current) return
       k.on += dt
+      const counting = c.phase === 'work' && c.run && !c.emomDone && c.pace
+      const hidden = k.hidden
+      k.hidden = document.hidden
+      if (c.run && !c.still) {
+        goesBy(there.current, dt, { counting: !!counting, hidden })
+        const why = whyAsk(there.current, 'now')
+        if (why) return asker.current(why)
+        if (hidden && !k.hidden) signs.current() // back in the app
+      }
       if (c.run) {
         k.at += Math.min(dt, 1500)
         if (c.phase !== 'ready') {
@@ -284,7 +339,7 @@ export default function Player({ live, onExit, onFinish }) {
         if (c.timed) { k.left -= dt; setLeft(Math.ceil(k.left / 1000)) }
       }
       listener.current()
-      const p = c.phase === 'work' && c.run && !c.emomDone && c.pace
+      const p = now.current.run && !c.emomDone && c.phase === 'work' && c.pace
       if (!p) return
       const n = repsAt(p, k.at)
       setReps(n); setMoving(isMoving(p, k.at))
@@ -307,9 +362,9 @@ export default function Player({ live, onExit, onFinish }) {
   useEffect(() => { if (!held) return; const id = setTimeout(() => setHeld(null), 10000); return () => clearTimeout(id) }, [held])
 
   useEffect(() => {
-    if (timed && left <= 0) advance(true, false)
+    if (timed && left <= 0 && !still) advance(true, false)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [left])
+  }, [left, still])
 
   // AMRAP: when the clock runs out, leave the loop for what comes next, after a moment to breathe.
   useEffect(() => {
@@ -361,7 +416,7 @@ export default function Player({ live, onExit, onFinish }) {
     : paused ? <strong>{t('paused')}</strong>
     : waiting ? t('emomRest')
     : more ? t('takeTime')
-    : closing != null ? <strong>{t('closing', { n: closing })}</strong>
+    : closing != null ? <><strong className="pl-flash" role="status">{t('setDone', { n: pace.n })}</strong><br />{t('setWait')}</>
     : caption ? <strong>{caption.text}</strong>
     : cueing ? L(ex.cue)
     : step.type === 'emom' ? (step.reps ? t('emomDo', { n: step.reps }) : t('emomHold', { n: step.hold }))
@@ -402,17 +457,17 @@ export default function Player({ live, onExit, onFinish }) {
   const best = gate && session.forTime && who?.pbs?.[pbKey(session.peakId, session.split)]
 
   return (
-    <div className={`player ${change ? 'work change' : phase} ${gate ? 'gate' : ''}`} onPointerDown={unlock}>
+    <div className={`player ${change ? 'work change' : phase} ${gate ? 'gate' : ''}`} onPointerDown={() => { unlock(); sign() }}>
       {phase === 'work' || change ? (
         <div className="pl" key="work">
           {hud}
           <div className="pl-photo">
             <div className="pl-slide" key={`${at}-${pass}`}>
-              <Demo ex={EX[shown.ex]} size={230} animate={!paused && !asking && !waiting} beat={pace && !waiting ? { ms: pace.spr, rep: Math.min(reps, pace.n), on: moving } : null} />
+              <Demo ex={EX[shown.ex]} size={230} animate={!paused && !asking && !waiting && (!still || change)} tempo={tempoOf(tempo.current, shown.ex)} beat={pace && !waiting ? { ms: pace.spr, rep: Math.min(reps, pace.n), on: moving } : null} />
             </div>
             {change && <span className="pl-soon" role="timer" key={left}>{Math.max(0, left)}</span>}
             {canPace && <button className="pl-pill" onClick={switchPace} aria-pressed={guided}>{guided ? <ListOrdered size={18} /> : <Hand size={18} />} {t(guided ? 'paceGuided' : 'paceOwn')}</button>}
-            {canPace && step.type === 'reps' && pace && !more && <button className={`pl-pill right ${closing != null ? 'hot' : ''}`} onClick={needMore}><Hourglass size={18} /> {t('needTime')}</button>}
+            {canPace && step.type === 'reps' && pace && !more && closing == null && <button className="pl-pill right" onClick={needMore}><Hourglass size={18} /> {t('needTime')}</button>}
             {banner?.kind === 'clock' && <div className="pl-banner clock" role="status"><Timer size={44} strokeWidth={2.6} /><b>{t('clockNow')}</b></div>}
             {banner?.kind === 'round' && <div className={`pl-banner ${banner.last ? 'last' : ''}`} role="status"><b>{banner.loop ? t('roundNew') : banner.last ? t(banner.set ? 'setLast' : 'roundLast') : t(banner.set ? 'setN' : 'roundOf', { n: banner.n, t: banner.of })}</b></div>}
           </div>
@@ -429,6 +484,11 @@ export default function Player({ live, onExit, onFinish }) {
               <button className="btn-circle go soon" onClick={() => advance()}><Play size={24} fill="currentColor" /> {t('startNow')}</button>
               <button className="btn-circle" onClick={more15} aria-label={t('more15')}><b>+15</b></button>
             </div>
+          ) : closing != null && step.type === 'reps' ? (
+            <div className="dock two">
+              <button className="btn-circle go wait" onClick={needMore}><Hourglass size={24} /> {t('needTime')}</button>
+              <button className="btn-circle go" onClick={() => advance(true)}><Check size={28} strokeWidth={3} /> {t('done')} <small>{closing}</small></button>
+            </div>
           ) : (
             <div className={`dock ${pace && step.type === 'reps' ? 'four' : ''}`}>
               <button className="btn-circle" onClick={prev} disabled={i === 0} aria-label={t('back')}><SkipBack size={24} /></button>
@@ -436,7 +496,7 @@ export default function Player({ live, onExit, onFinish }) {
               {step.type === 'reps' ? (
                 <button className="btn-circle go" onClick={() => advance(true)}><Check size={30} strokeWidth={3} /> {t('done')}</button>
               ) : step.type === 'emom' ? (
-                <button className="btn-circle go" onClick={() => { now.current.emomDone = true; setEmomDone(true); setClosing(null) }} disabled={emomDone}><Check size={30} strokeWidth={3} /> {t('done')}</button>
+                <button className="btn-circle go" onClick={() => { learn(); now.current.emomDone = true; setEmomDone(true); setClosing(null) }} disabled={emomDone}><Check size={30} strokeWidth={3} /> {t('done')}</button>
               ) : (
                 <button className="btn-circle go" onClick={() => setPaused(!paused)}>{paused ? <Play size={26} fill="currentColor" /> : <Pause size={26} fill="currentColor" />} {paused ? t('resume') : t('pause')}</button>
               )}
@@ -461,7 +521,7 @@ export default function Player({ live, onExit, onFinish }) {
           </div>
           {upcoming && (
             <div className="rs-next">
-              <div className="pl-photo"><Demo ex={EX[upcoming.ex]} size={200} animate={!paused && !asking} /></div>
+              <div className="pl-photo"><Demo ex={EX[upcoming.ex]} size={200} animate={!paused && !asking} tempo={tempoOf(tempo.current, upcoming.ex)} /></div>
               <div className="rs-info">
                 <span>{caption ? caption.text : phase === 'rest' ? `${t('next')} · ${label}` : label}</span>
                 <h2 className="pl-name">{nameOf(upcoming)}</h2>
@@ -478,6 +538,15 @@ export default function Player({ live, onExit, onFinish }) {
               </>
             ) : <button className="main" onClick={() => advance()}><Play size={22} fill="currentColor" /> {t('startNow')}</button>}
           </div>
+        </div>
+      )}
+
+      {still && (
+        <div className="pl-ask" role="alertdialog" aria-label={t('stillTitle')}>
+          <h1>{t('stillTitle')}</h1>
+          <p>{!there.current.unsure.length ? t('stillNone') : there.current.unsure.length === 1 ? t('stillSub1') : t('stillSub', { n: there.current.unsure.length })}</p>
+          <button className="btn lg" onClick={() => answer(true)}>{t(there.current.unsure.length ? 'stillYes' : 'stillGo')}</button>
+          {there.current.unsure.length > 0 && <button className="btn ghost" onClick={() => answer(false)}>{still === 'end' ? t('stillNoEnd') : t('stillNo', { x: nameOf(steps[there.current.unsure[0].i]) })}</button>}
         </div>
       )}
 

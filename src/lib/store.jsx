@@ -194,7 +194,7 @@ export function newProfile(data) {
     id: Math.random().toString(36).slice(2, 10),
     name: '', goal: 'active', level: 'beginner', limits: [], quiet: false, kg: null, cm: null, days: 3,
     journeyId: null, progress: {}, completed: [], history: [], weights: [], pbs: {}, points: 0,
-    volume: 1, rest: 75, streaks: {}, mastery: {}, best: {}, loads: {}, moved: {}, swaps: {}, avoids: {}, frozen: {}, ladders: 3, adapt: null,
+    volume: 1, rest: 75, streaks: {}, mastery: {}, best: {}, loads: {}, moved: {}, swaps: {}, avoids: {}, frozen: {}, tempo: {}, ladders: 3, adapt: null,
     ...data,
   }
   p.tiers = { ...START_TIERS[p.level], ...(data.tiers || {}) }

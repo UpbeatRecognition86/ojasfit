@@ -5,8 +5,9 @@ import { useT } from '../lib/i18n.js'
 import { keepPhotos } from '../lib/offline.js'
 import { EX } from '../data/exercises.js'
 import { buildSession } from '../lib/plan.js'
+import { stepTimes } from '../lib/pace.js'
 import { DRILLS, SPLITS, splitRounds, pbKey } from '../data/journeys.js'
-import { unlock, prime } from '../lib/sound.js'
+import { unlock, prime, loadPack } from '../lib/sound.js'
 import { removeTime } from '../lib/result.js'
 import Demo from '../components/Demo.jsx'
 import Sheet from '../components/Sheet.jsx'
@@ -37,9 +38,9 @@ export function ExerciseSheet({ ex, onClose }) {
   )
 }
 
-// The player comes apart from the rest of the app, which opens faster without it. Asked for as soon as
-// a workout is looked at, and stored on the phone with the app.
-const getPlayer = () => import('./Player.jsx')
+// The player comes apart from the rest of the app, which opens faster without it. It is fetched while
+// Home is idle (see App.jsx), so that a connection lost by the time of Start does not matter.
+export const getPlayer = () => Promise.all([import('./Player.jsx'), loadPack()]).then(([m]) => m)
 const Player = lazy(() => getPlayer().catch(() => new Promise((r) => setTimeout(r, 1500)).then(getPlayer)))
 // The coach's lines a session can need: everything but the names, cues and amounts of other sessions.
 export function linesFor(session) {
@@ -113,8 +114,10 @@ function drillRows(steps) {
   }
   return [...rows.values()].map((r) => (r.type === 'reps' && r.hi > r.lo ? { ...r, range: `${r.lo}–${r.hi}` } : r))
 }
-const secMin = (steps) => Math.max(1, Math.round(steps.reduce((a, s) => a + (s.type === 'reps' ? s.amount * EX[s.ex].spr : s.amount) + s.rest, 0) / 60))
 export function sessionSummary(session, t, L) {
+  // The same clock as the length of the whole session.
+  const times = stepTimes(session.steps, session.tempo)
+  const secMin = (steps) => Math.max(1, Math.round(session.steps.reduce((a, s, i) => a + (steps.includes(s) ? times[i] : 0), 0) / 60))
   const by = (sec) => session.steps.filter((s) => s.section === sec)
   const out = []
   if (by('warm').length) out.push(t('sum_warm', { m: secMin(by('warm')) }))

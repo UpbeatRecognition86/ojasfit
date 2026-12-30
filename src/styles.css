@@ -658,7 +658,6 @@ html[lang='hi'] .pl-cue { line-height: 1.5; min-height: 3em; }
 .pl-pill { position: absolute; top: 2px; left: 10px; z-index: 4; min-height: 44px; max-width: 48%; padding: 6px 13px 6px 10px; display: inline-flex; align-items: center; gap: 7px; border-radius: 22px; background: rgba(43, 51, 101, 0.92); color: var(--ink); font-size: 0.92rem; line-height: 1.25; font-weight: 700; text-align: left; }
 .pl-pill svg { flex: none; }
 .pl-pill.right { left: auto; right: 10px; }
-.pl-pill.hot { background: var(--ink); color: var(--bg); }
 .pl-soon { position: absolute; top: 6px; left: 14px; z-index: 4; width: 76px; height: 76px; display: grid; place-items: center; border-radius: 50%; background: var(--blue); color: var(--bg); font-size: 2.9rem; line-height: 1; font-weight: 850; font-variant-numeric: tabular-nums; animation: pop 0.22s; }
 .pl-bar i { transition-timing-function: linear; }
 .pl-bar.soon i { background: var(--blue); }
@@ -668,6 +667,18 @@ html[lang='hi'] .pl-cue { line-height: 1.5; min-height: 3em; }
 .dock.four { gap: 8px; }
 .dock.four .btn-circle:not(.go) { width: 58px; height: 58px; }
 .dock.four .btn-circle.go { font-size: 1.25rem; gap: 7px; min-width: 0; }
+
+/* The last rep is counted: two large answers, and the set waits. */
+.dock.two .btn-circle.go { flex: 1 1 0; width: 0; font-size: 1.25rem; line-height: 1.2; gap: 8px; padding: 0 8px; }
+.dock.two .btn-circle.go svg { flex: none; }
+.dock.two .go.wait { background: var(--ink); color: var(--bg); font-size: 1.05rem; }
+.dock.two small { font-size: 1.05rem; font-weight: 800; opacity: 0.75; font-variant-numeric: tabular-nums; }
+
+/* Nobody has touched the phone for a long time: readable and tappable from the floor. */
+.pl-ask { position: absolute; inset: 0; z-index: 8; display: flex; flex-direction: column; justify-content: center; gap: 14px; padding: 24px 20px; max-width: 480px; margin: 0 auto; background: rgba(11, 13, 26, 0.96); text-align: center; }
+.pl-ask h1 { font-size: 2.6rem; line-height: 1.25; font-weight: 850; }
+.pl-ask p { font-size: 1.2rem; line-height: 1.5; color: #c3c8e6; margin-bottom: 10px; }
+.pl-ask .btn { min-height: 76px; font-size: 1.25rem; }
 
 /* A new round and the start of the clock take the photo for two seconds. */
 .pl-banner { position: absolute; inset: 0; z-index: 5; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; background: rgba(15, 18, 40, 0.86); color: var(--ink); text-align: center; pointer-events: none; animation: banner 2.2s both; }

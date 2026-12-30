@@ -1,3 +1,4 @@
+import { READY, stepTimes } from './pace.js'
 import { EX, TREES, TREE_OF, PATTERN, LANDING, ALTERNATING, EARN, START_TIERS, LADDER_CLEAN, LADDER_GAP } from '../data/exercises.js'
 import { loadHolds, setHold, dropHold } from './holds.js'
 import { JMAP, PMAP, PEAKS, DRILLS, SPLITS, splitRounds, phaseOf } from '../data/journeys.js'
@@ -448,22 +449,30 @@ export function buildSession(tpl, index, profile, adapt = {}, opts = {}) {
   const coolAdd = (raw) => { const id = resolve(raw, ctx); if (id && EX[id].type === 'time' && EX[id].area === 'mobility' && !cool.includes(id)) cool.push(id) }
   coolList.forEach(coolAdd)
   for (const id of ['overhead_stretch', 'side_bend', 'breathing']) if (cool.length < (ctx.time ? 2 : 3)) coolAdd(id)
-  const used = () => secOf(steps) + (format === 'amrap' ? cap - secOf(steps.filter((x) => x.loop)) : 0) + cool.reduce((a, id) => a + EX[id].base + 5, 0)
+  // From here on the clock is the real one: with the time to get ready, to change over and to finish a
+  // set, at this person's own pace.
+  const sum = (list) => list.reduce((a, x) => a + x, 0)
+  const lasts = (list) => READY + (format === 'amrap' ? cap : 0) + sum(stepTimes(list, profile.tempo))
+  const lastCore = steps[steps.length - 1]
+  if (lastCore?.section === 'core' && !lastCore.loop) lastCore.rest = lastCore.type === 'emom' ? 15 : Math.min(30, Math.max(15, lastCore.rest))
+  const used = () => lasts([...steps, ...cool.map((id) => ({ ex: id, type: 'time', section: 'cool', amount: rounded(EX[id], EX[id].base), rest: 5 }))])
   const spare = () => target * 60 - used()
   // Circuits keep their rest: they are meant to keep the heart rate up.
-  const between = steps.filter((x) => x.hard && !(format === 'intervals' && x.block === 1))
+  const between = steps.filter((x) => x.hard && x !== lastCore && !(format === 'intervals' && x.block === 1))
   let pairRest = rest
   const setRest = (v) => { pairRest = v; for (const x of between) x.rest = v }
   if (full && !light) {
     while (pairRest < 90 && between.length && spare() > between.length * 15 + 60) setRest(pairRest + 15)
     for (const id of ['cat_cow', 'child_pose', 'downdog', 'side_bend', 'torso_twist', 'cobra', 'forward_fold']) if (spare() > 90 && cool.length < 10) coolAdd(id)
   }
-  if (full && spare() < -120) setRest(60)
-  while (full && spare() < -180 && cool.length > 4) cool.splice(0, 1)
+  while (full && pairRest > 60 && between.length && spare() < -60) setRest(Math.max(60, pairRest - 5))
+  while (full && spare() < -60 && cool.length > 3) cool.splice(0, 1)
+  // Still well over the promised time, as reps have grown for weeks: the sets stay, those that are not
+  // on a ladder get a little shorter.
+  const flex = steps.filter((x) => x.section === 'core' && !x.tree && !x.timed && !x.loop && x.type !== 'emom').map((x) => [x, x.amount])
+  for (let r = 0.95; full && flex.length && spare() < -180 && r >= 0.55; r -= 0.05) for (const [x, amt] of flex) x.amount = rounded(EX[x.ex], amt * r)
   // Breathing always comes last.
   cool.sort((a, b) => (a === 'breathing') - (b === 'breathing'))
-  const lastCore = steps[steps.length - 1]
-  if (lastCore?.section === 'core' && !lastCore.loop) lastCore.rest = lastCore.type === 'emom' ? 15 : Math.min(30, Math.max(15, lastCore.rest))
   for (const id of cool) push({ id, wanted: id }, 'cool', { amount: rounded(EX[id], EX[id].base), rest: 5 })
   if (steps.length) steps[steps.length - 1].rest = 0
   for (const x of steps) delete x.hard
@@ -471,17 +480,15 @@ export function buildSession(tpl, index, profile, adapt = {}, opts = {}) {
   // Estimates
   const kg = profile.kg || 65
   const kc = (sec, met) => (sec / 60) * met * 3.5 * kg / 200
-  let seconds = 5
+  const seconds = Math.round(lasts(steps))
   let kcal = 0
   for (const st of steps) {
     if (st.loop) continue
     const work = st.type === 'emom' ? (st.reps ? st.reps * EX[st.ex].spr : st.hold) : stepSeconds(st)
-    seconds += (st.type === 'emom' ? 60 : work) + st.rest
     kcal += kc(work, EX[st.ex].met)
   }
   if (format === 'amrap') {
     const loop = steps.filter((x) => x.loop)
-    seconds += cap
     kcal += kc(cap * 0.85, loop.reduce((a, x) => a + EX[x.ex].met, 0) / Math.max(1, loop.length))
   }
   // What the feedback needs: the ladders trained in the workout itself, and the most any set asked of each rung.
@@ -494,7 +501,7 @@ export function buildSession(tpl, index, profile, adapt = {}, opts = {}) {
     forTime: format === 'fortime', week: week + 1, day: day + 1, trees: [...new Set(core.map((x) => x.tree))], plan, seconds,
     rules: { quiet: ctx.quiet, tight: ctx.tight, avoid: ctx.avoid },
     canShorten: isJourney, hasJumps: steps.some((x) => EX[x.ex].jump || (x.swapped && EX[x.swapped].jump)),
-    minutes: Math.max(1, Math.round(seconds / 60)), kcal: Math.round(kcal), kcalPerSec: kcal / Math.max(1, seconds),
+    tempo: profile.tempo, minutes: Math.max(1, Math.round(seconds / 60)), kcal: Math.round(kcal), kcalPerSec: kcal / Math.max(1, seconds),
   }
 }
 
