@@ -19,7 +19,7 @@ Live at **https://ojasfit.co.in**.
 - **Skill ladders** — six (push, shoulders, legs, hips and back, core, engine), a goal per rung
 - **Peaks** — 15 signature for-time workouts in three types, each climbable in three splits
   (Base Camp, Ridge, Summit) with a personal best per split. Journeys schedule them by phase
-- **Adapt session** — quiet mode, small space, 20 or 15 minutes, sore body parts; saved for the day
+- **Change today's workout** — quiet mode, small space, 20 or 15 minutes, sore body parts; saved for the day
 - **Guided player** — video slot (falls back to an animated figure), giant rep counter, timers,
   voice coaching from recorded clips or the phone's text-to-speech
 - **Recap** — result card shared as an image through the phone's share sheet
@@ -61,7 +61,9 @@ Every push to `main` builds the app and publishes it to GitHub Pages (`.github/w
 | Exercises, substitutions, skill ladders | `src/data/exercises.js` |
 | Journeys, training phases, Peaks | `src/data/journeys.js` |
 | Coach engine: session builder, adaptation, feedback | `src/lib/plan.js` |
-| All UI text, both languages | `src/lib/i18n.js` |
+| All UI text, both languages | `src/lib/i18n.js` and `src/lib/i18n/` (player, home, finish) |
+| Styles: tokens and shared parts, then one file per area | `src/styles/base.css`, `player.css`, `home.css`, `finish.css`, `rest.css` |
+| Movement between pages | `src/lib/move.js`, timing in `src/styles/base.css` |
 | Stick-figure poses | `src/components/Figure.jsx` |
 
 ## The public pages

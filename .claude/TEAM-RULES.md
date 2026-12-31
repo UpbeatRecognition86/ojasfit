@@ -18,7 +18,7 @@ Everything in English and Hindi: every new string needs both (`src/lib/i18n.js`)
 
 **Limits**
 - Free tools and services only.
-- Original work: never copy Freeletics or any other app's names, workouts, text or design.
+- Original work: never copy any other app's names, workouts, text or design.
 - No invented reviews, user counts, results or endorsements, anywhere. No medical or guaranteed
   weight-loss claims.
 - Collect no new personal data and add no trackers without the owner's approval; the privacy policy

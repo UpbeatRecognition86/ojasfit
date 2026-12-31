@@ -1,0 +1,108 @@
+/* ================= Home: one page for the day =================
+   The week line, the days, the coach's sentence and the photo stand on the same wall as the photo itself
+   (--studio-top), from edge to edge. Below the floor of the photo the page goes on in its own colour. */
+.screen.home { padding-top: 0; padding-inline: 0; gap: 0; background: linear-gradient(to bottom, var(--studio-top) 220px, transparent 220px); }
+
+/* The week line; it scrolls away. */
+.hometop { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: env(safe-area-inset-top) 4px 0 var(--gutter); font-size: var(--fs-body); }
+.hometop > b { font-weight: 650; line-height: 1.3; }
+.weekbars { display: inline-flex; gap: 4px; flex: none; }
+.weekbars i { width: 20px; height: 6px; border-radius: 3px; background: #4a5290; }
+.weekbars i.on { background: var(--ok); }
+.weekrun { display: inline-flex; align-items: center; gap: 3px; font-weight: 750; color: var(--gold); font-variant-numeric: tabular-nums; }
+.face { width: 48px; height: 44px; display: grid; place-items: center; flex: none; }
+.face span { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: var(--press); color: var(--brand-lite); font-weight: 750; }
+
+/* The days: they stay at the top. Each state has its own shape: a tick, a dot, a dash, a flag. */
+.daybar { position: sticky; top: 0; z-index: 3; background: var(--studio-top); padding-bottom: 6px; }
+.daybar.stuck { padding-top: env(safe-area-inset-top); box-shadow: 0 1px 0 var(--line); }
+.daystrip { overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; scroll-snap-type: x proximity; }
+.daystrip::-webkit-scrollbar { display: none; }
+.days { position: relative; display: flex; width: calc(100% / 7 * var(--n)); }
+.daycell { position: relative; flex: 1 0 0; min-width: 0; min-height: 52px; padding: 7px 0 6px; display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 3px; scroll-snap-align: start; color: var(--muted); }
+.daytile { position: absolute; top: 0; bottom: 0; left: 0; width: calc(100% / var(--n)); transform: translateX(calc(100% * var(--at))); transition: transform 0.2s var(--ease); }
+.daytile::before { content: ''; position: absolute; inset: 0 2px; border-radius: 12px; background: var(--press); }
+.dayname { font-size: 0.82rem; font-weight: 600; line-height: 1.35; white-space: nowrap; }
+html.big .dayname { font-size: 0.74rem; }
+.daycell.on .dayname, .daycell.today .dayname { color: var(--ink); font-weight: 750; }
+.daycell:active { opacity: 0.7; }
+.mark { height: 18px; display: grid; place-items: center; }
+.mark i { display: block; }
+.mark.done { color: var(--ok); }
+.mark.session i { width: 8px; height: 8px; border-radius: 50%; background: var(--soft); }
+.mark.now i { width: 12px; height: 12px; border-radius: 50%; background: var(--brand); }
+.mark.rest i { width: 10px; height: 2.5px; border-radius: 2px; background: #7d86b8; }
+.mark.end i { width: 10px; height: 10px; border-radius: 2px; background: var(--gold); transform: rotate(45deg); }
+
+/* The coach, then the man, whole and in the middle. */
+.dayview { flex: 1; display: flex; flex-direction: column; touch-action: pan-y pinch-zoom; }
+.stage { background: var(--studio-top); }
+.say { font-size: var(--fs-say); font-weight: 700; line-height: 1.3; letter-spacing: -0.01em; min-height: 2.6em; margin: 10px var(--gutter) 6px; animation: fade var(--t-calm) both; }
+.say span { display: inline-block; text-wrap: balance; }
+.stagepic { position: relative; height: clamp(160px, calc(68dvh - 270px), min(100vw, 360px)); background: var(--studio); }
+.fadein { position: absolute; inset: 0; animation: fade var(--t-calm) both; }
+.dayin > * { animation: fade var(--t-calm) both; }
+.dayin { display: flex; flex-direction: column; background: linear-gradient(to bottom, var(--studio-low), var(--bg) 120px); padding: 8px var(--gutter) 0; }
+.kicker { font-size: var(--fs-note); font-weight: 600; color: var(--soft); }
+.dayhead h1 { font-size: var(--fs-name); line-height: 1.12; }
+.facts { display: flex; flex-wrap: wrap; gap: 0 16px; height: 1.5em; overflow: hidden; margin-top: 4px; line-height: 1.5; font-size: 1rem; color: var(--soft); font-variant-numeric: tabular-nums; }
+
+/* The parts of the workout */
+.blocks { position: relative; margin-top: 14px; }
+.block { position: relative; background: var(--bg); border-top: 1px solid var(--line); margin: 0 calc(-1 * var(--gutter)); padding: 0 var(--gutter); }
+.block h2 { line-height: inherit; }
+.blockend { height: 1px; background: var(--line); margin: 0 calc(-1 * var(--gutter)); }
+.blockrow { display: flex; align-items: center; gap: 8px; width: calc(100% + 2 * var(--gutter)); margin: 0 calc(-1 * var(--gutter)); padding: 8px var(--gutter); min-height: 52px; font-size: 1.1rem; font-weight: 700; letter-spacing: 0; line-height: 1.3; }
+.blockrow:active { background: var(--press); }
+.blockfacts { font-size: 0.92rem; font-weight: 500; color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
+.blockrow svg { flex: none; color: var(--muted); }
+.blockrow[aria-expanded='true'] svg { transform: rotate(180deg); }
+.blockin { padding-bottom: 18px; animation: fade 0.16s both; }
+.blockin > p { font-size: 0.92rem; margin: -2px 0 12px; }
+.tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 8px; }
+.tile { display: flex; flex-direction: column; min-width: 0; animation: fade 0.16s both; }
+.tile:active { opacity: 0.75; }
+.tile-pic { position: relative; display: block; width: 100%; aspect-ratio: 1; border-radius: 10px; overflow: hidden; background: var(--card-2); margin-bottom: 6px; }
+.tile-swap { position: absolute; right: 6px; top: 6px; z-index: 2; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: var(--press); color: var(--ink); }
+.tile b { font-size: 1.06rem; line-height: 1.3; font-variant-numeric: tabular-nums; }
+.tile b em { font-style: normal; font-size: 0.86rem; font-weight: 750; margin-left: 6px; color: var(--soft); }
+.tile b em.up { color: var(--ok); }
+.tile > span:last-child { font-size: 0.88rem; line-height: 1.35; color: var(--soft); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; hyphens: auto; }
+.textbtn { align-self: center; min-height: 48px; margin-top: 10px; padding: 8px 16px; color: var(--soft); font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }
+
+/* The fixed buttons: Start, and what was changed with the cross that takes it back. */
+.float-dock .btn.go { font-size: 1.25rem; }
+.changed { flex: 0 1 46%; min-width: 0; display: flex; align-items: stretch; min-height: 56px; border-radius: var(--r-pill); background: var(--card-2); pointer-events: auto; overflow: hidden; }
+.changed > button { flex: 1; min-width: 0; padding: 4px 0 4px 18px; font-weight: 700; font-size: 0.95rem; line-height: 1.25; text-align: center; }
+.changed > .undo { flex: 0 0 50px; padding: 0 6px 0 0; display: grid; place-items: center; color: var(--soft); }
+.changed > button:active { background: var(--press); }
+
+/* A day of rest */
+.restwhy { margin-top: 6px; color: var(--soft); }
+.loosen, .daypart { margin-top: 22px; }
+.loosen .muted { font-size: 0.92rem; margin: 2px 0 12px; }
+.daypart h2 { margin-bottom: 10px; }
+.tip { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--line); color: var(--soft); font-size: 0.95rem; }
+
+/* A trained day */
+.trained + .trained { margin-top: 28px; padding-top: 18px; border-top: 1px solid var(--line); }
+.again { font-size: 1.5rem; }
+.trained > .btn { margin-top: 16px; }
+.numbers { display: grid; grid-template-columns: repeat(3, auto); justify-content: space-between; gap: 8px; margin: 12px 0 0; }
+.numbers > div { display: flex; flex-direction: column; }
+.numbers dd { margin: 0; font-size: 1.6rem; font-weight: 800; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.numbers dt { font-size: var(--fs-note); color: var(--muted); }
+
+.card.homejourney { width: calc(100% - 2 * var(--gutter)); margin: 24px var(--gutter) 0; }
+.homejourney > div + div { margin-bottom: 10px; }
+
+/* The sheet that changes today's workout: what it does is always in view, above its button. */
+.adapt-q { font-size: 1.4rem; }
+.adapt-part { gap: 8px; margin-top: 4px; }
+.adapt-end { position: sticky; bottom: calc(-20px - env(safe-area-inset-bottom)); margin: 0 calc(-1 * var(--gutter)) calc(-20px - env(safe-area-inset-bottom)); padding: 10px var(--gutter) calc(20px + env(safe-area-inset-bottom)); background: var(--card); display: flex; flex-direction: column; gap: 10px; }
+.adapt-line { font-weight: 600; line-height: 1.4; min-height: 2.8em; display: grid; align-items: center; }
+
+/* Hindi: room for the vowel signs above and below. */
+html[lang='hi'] .say { line-height: 1.42; min-height: 2.84em; }
+html[lang='hi'] .dayhead h1 { line-height: 1.36; }
+html[lang='hi'] .facts { height: 1.6em; line-height: 1.6; }

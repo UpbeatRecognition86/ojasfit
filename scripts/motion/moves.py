@@ -137,6 +137,7 @@ M['step_jacks']=dict(JACK,align=False,src=('jumping_jacks-0','jumping_jacks-1'),
    tree=FRONT+chain('shL','elL','wrL','hnL')+chain('shR','elR','wrR','hnR')); M['step_jacks'].pop('ground')
 M['mc_far']['plant']='toL'; M['mc_far']['layers'][0]['clone']=dict(A='legR')
 M['chair_sit_stand'].update(win=(.22,.34)); M['chair_sit_stand']['static']['B']=[[(290,430),(420,430),(420,620),(487,620),(489,735),(498,765),(498,870),(290,870)]]
+M['chair_sit_stand']['static']['bareB']=[[(440,604),(510,604),(512,868),(440,868)]]
 M['step_jacks'].update(anchor=['anR'],ik=[('hpL','knL','anL',dict(t1=.9,lift=12))],tail=[('anL','toL')],tree=[('anR','toR'),('anR','knR'),('knR','hpR'),('hpR','hpM'),('hpM','hpL'),('hpM','nkM'),('nkM','shL'),('nkM','shR'),('nkM','eaM')]+chain('shL','elL','wrL','hnL')+chain('shR','elR','wrR','hnR'))
 M['step_jacks']['ik']=[('hpL','knL','anL',dict(t1=.9,lift=12,straight=1))]
 M['mountain_climbers']['bump']={'anR':(32,1.),'toR':(25,1.)}; M['mc_far']['bump']={'anL':(32,1.),'toL':(25,1.)}
@@ -164,3 +165,19 @@ M['arm_circles']['fillB']=.3; M['arm_circles']['layers']=[dict(l,outA=9.,close=5
 for l in M['arm_circles']['layers']:
     l.pop('outA',None)
     if l['name'][:3]=='arm': l['clothA']=1.6
+# On a lit wall the outline must be whole: what a hand or a chair covered in the photo, drawn in here.
+for n in ('jumping_jacks','step_jacks'):
+    M[n]['patch']={'A':{'legL':[(500,480),(556,480),(553,612),(500,612)],'legR':[(408,480),(460,480),(460,612),(410,612)]}}
+M['jumping_jacks'].update(win=(.84,.96)); M['step_jacks'].update(win=(.84,.95))
+M['incline_pushup']['static'].update(A=[[(612,622),(660,600),(775,600),(790,465),(860,465),(860,870),(612,870)]],B=[[(645,628),(660,612),(690,600),(810,596),(826,545),(831,500),(846,400),(900,400),(925,870),(645,870)]])
+M['march']['patch']={'A':{'body':[(440,390),(512,390),(515,440),(515,530),(440,530)]}}
+M['high_knees'].update(add={'A':{'legR':[(509,400),(560,400),(560,422),(509,422)]}},limbcut={'A':{'armL':[[(500,230),(545,230),(538,292),(500,310)]]}},patch={'A':{'body':[(410,380),(509,380),(511,415),(505,450),(495,490),(410,490)]}},hull={'A':[(424,262),(436,228),(515,238),(533,290),(526,340),(512,420),(410,420)]},bodycut={'A':[(380,215),(438,224),(422,262),(413,315),(380,315)]})
+M['pike_pushup'].update(patch={'A':{'body':[(636,630),(662,634),(674,697),(636,697)]}},add={'A':{'armR':[(632,630),(654,630),(660,650),(661,672),(666,690),(674,702),(684,735),(690,770),(660,780),(630,700)]}},bodycut={'B':[(555,682),(583,680),(607,702),(590,740),(555,740)]},nofill={'A':[[(590,697),(720,697),(720,800),(590,800)]],'B':[[(560,740),(650,740),(690,812),(760,830),(760,860),(560,860)]]})
+M['bird_dog']['slit']=61
+for n in ('jump_squat','glute_bridge'): M[n]['fringe']=1
+M['knee_pushup'].update(patch={'B':{'body':[(600,745),(660,745),(660,788),(634,793),(600,793)]}},fringe=1); M['pushup'].update(patch={'B':{'body':[(620,745),(665,745),(665,783),(648,785),(620,785)]}},fringe=1)
+M['squat'].update(mix=1,win={**M['squat']['win'],'*':(.70,.76)})   # the hem moves too far for an estimated picture: a one-frame dissolve
+# The shorts bend at the hip as one piece of cloth, without a lump on the thigh; the sleeve changes within two pictures.
+for n in ('squat','jump_squat','march','high_knees'): M[n]['crease']=111
+M['squat']['win']['armR']=(.21,.25)
+M['march']['lit']=(262,480,(425,470))

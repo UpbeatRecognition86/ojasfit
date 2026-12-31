@@ -5,6 +5,7 @@ import { START_TIERS } from '../data/exercises.js'
 import { migrate } from './migrate.js'
 import { merge, stamp, erase, restore, equal, pack } from './merge.js'
 import { startLang } from './start.js'
+import { settleAnswered } from './result.js'
 
 // While the app is free, everyone gets full access and no paywall is shown anywhere.
 export const FREE_LAUNCH = PAYMENTS.mode === 'free'
@@ -16,6 +17,7 @@ function load() {
   try {
     const raw = localStorage.getItem(APP.storageKey)
     if (raw) s = migrate({ ...blank(), ...JSON.parse(raw) })
+    if (raw?.includes('"share"')) s = stamp(s, settleAnswered(structuredClone(s)), Date.now())
   } catch {
     // Storage unavailable, or not readable any more: start fresh, but keep what was there.
     try { localStorage.setItem(APP.storageKey + '_damaged', localStorage.getItem(APP.storageKey)) } catch { /* ignore */ }

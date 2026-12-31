@@ -1,7 +1,7 @@
 // Offline support. The build fills in the next line with this release's files (see vite.config.js).
 const BUILD = { version: 'dev', entry: '', files: [] } // @build
 const APP = `ojasfit-app-${BUILD.version}` // one release: the page and everything it needs to start
-const FILES = 'ojasfit-files' // exercise photos and other files, shared by all releases (also filled by src/lib/offline.js)
+const FILES = 'ojasfit-files-2' // exercise photos and other files, shared by all releases (also filled by src/lib/offline.js)
 const HASHED = /^assets\// // the name changes with the content, so a cached copy is always right
 const SCOPE = new URL('./', self.location).pathname
 const DAY = 864e5
@@ -25,7 +25,7 @@ self.addEventListener('install', (e) => {
 // The release before this one is kept: a page still open from it may need its files.
 self.addEventListener('activate', (e) => {
   e.waitUntil((async () => {
-    const old = (await caches.keys()).filter((k) => k.startsWith('ojasfit-') && k !== APP && k !== FILES)
+    const old = (await caches.keys()).filter((k) => k.startsWith('ojasfit-') && k !== APP && !k.startsWith('ojasfit-files'))
     await Promise.all(old.slice(0, -1).map((k) => caches.delete(k)))
     await self.clients.claim()
   })())
@@ -48,10 +48,13 @@ const asset = async (req) => (await caches.match(req)) || fetch(req)
 // Everything else: the stored copy now, a newer one for next time (checked at most once a day).
 async function stored(req) {
   const files = await caches.open(FILES)
-  const old = (await files.match(req)) || (await caches.match(req))
+  const get = () => fetch(req).then(async (res) => { if (res.status === 200) await files.put(req, res.clone()); return res })
+  const own = await files.match(req)
+  const old = own || (await caches.match(req))
+  // Pictures kept by an earlier version look different: they are only for want of a connection.
+  if (old && !own && /\/(demo|video)\//.test(req.url)) return { now: await get().catch(() => old) }
   if (old && Date.now() - Date.parse(old.headers.get('date')) < DAY) return { now: old }
-  const net = fetch(req).then(async (res) => { if (res.status === 200) await files.put(req, res.clone()); return res })
-  return old ? { now: old, later: net.catch(() => {}) } : { now: await net }
+  return old ? { now: old, later: get().catch(() => {}) } : { now: await get() }
 }
 
 self.addEventListener('fetch', (e) => {

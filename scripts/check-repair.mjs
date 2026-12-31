@@ -4,7 +4,9 @@ import assert from 'node:assert/strict'
 import { migrate } from '../src/lib/migrate.js'
 import { isBackup } from '../src/lib/repair.js'
 import { merge, content, pack, restore, covers } from '../src/lib/merge.js'
+import { EX } from '../src/data/exercises.js'
 import { JOURNEYS, PMAP } from '../src/data/journeys.js'
+import { rateWorkout, stillTrue, campAdvice } from '../src/lib/nextdiff.js'
 import { buildSession, applyFeedback, holds, ladderStatus, mainMoves, totalSessions } from '../src/lib/plan.js'
 import { moveGains, peakTimes, stepsClimbed } from '../src/lib/progress.js'
 import { weekRun, recordKind, hasStruck, dropStruck, removeTime } from '../src/lib/result.js'
@@ -18,12 +20,14 @@ for (let i = 0; i < 4; i++) {
   const date = new Date(t).toISOString().slice(0, 10)
   const s = i === 2 ? buildSession(PMAP.nilgiri, 0, p, {}, { date }) : buildSession(j, i, p, {}, { date })
   const moves = mainMoves(s)
-  const h = { id: t, date, title: s.title, jid: i === 2 ? null : j.id, idx: i, pid: s.peakId, split: s.split, format: s.format, minutes: 40, seconds: 2400, time: i === 2 ? 400 : null, kcal: 200, points: 300, pb: false, reps: 150, goal: 3, trees: s.trees, plan: s.plan, moves, done: { ...s.plan }, rpe: 3, tech: 1 }
+  const h = { id: t, date, title: s.title, jid: i === 2 ? null : j.id, idx: i, pid: s.peakId, split: s.split, format: s.format, minutes: 40, seconds: 2400, time: i === 2 ? 400 : null, kcal: 200, points: 300, pb: false, reps: 150, goal: 3, trees: s.trees, plan: s.plan, moves, done: { ...s.plan } }
   p.history.push(h)
   p.points += 300
-  h.flags = i === 3 ? [{ ex: moves[0].ex, how: 'pain', part: 'wrists' }] : []
-  h.fb = applyFeedback(p, s, 3, 1, h.flags, h.done, date, t)
+  p.progress[j.id] = 3
+  rateWorkout(p, h, { rpe: i === 1 ? 1 : 4, tech: 1, flagged: i === 3 ? [{ ex: moves[0].ex, how: 'pain', part: 'wrists' }] : [] }, { today: date, now: t })
 }
+for (const h of p.history) h.diff = [h.diff[0], ...h.diff.filter((r) => r.kind === 'swap').slice(0, 1)] // enough to damage
+assert.ok(p.nudge && p.history.every((h) => h.diff.length && h.next && h.ratedAt), 'the sample has everything a rating saves')
 p.pbs = { 'nilgiri:summit': 400 }
 removeTime(p, 'nilgiri:summit')
 const good = { v: 2, lang: 'hi', profiles: [p], activeId: 'a', premium: null, settings: { voice: true, sound: true, bigText: false, coach: 'essential', pace: 'own' }, updatedAt: NOW, viewAt: NOW, gone: { z: 5 }, erasedAt: 5 }
@@ -38,6 +42,9 @@ function use(s, at) {
     assert.ok(Number.isFinite(q.points + q.history.reduce((a, h) => a + h.minutes + h.kcal, 0)), at)
     moveGains(q); peakTimes(q); stepsClimbed(q); weekRun(q, TODAY); q.history.forEach((h) => recordKind(q, h)); holds(q, TODAY); ladderStatus(q, j, TODAY)
     if (hasStruck(q)) dropStruck(q)
+    const s2 = buildSession(j, 3, q, {}, { date: TODAY })
+    for (const h of q.history) { campAdvice(h); for (const r of h.diff || []) { stillTrue(r, s2, h.diff); assert.ok(r.kind === 'rest' || EX[r.id], at) } }
+    if (q.history.length) { const w = structuredClone(q); const h = w.history.at(-1); delete h.rpe; rateWorkout(w, h, { rpe: 4, tech: 1 }, { today: TODAY, now: NOW }) }
     applyFeedback(structuredClone(q), { trees: ['push'], plan: {} }, 3, 1, [], { pushup: 12 }, TODAY, NOW)
   }
   const m = merge(good, s)

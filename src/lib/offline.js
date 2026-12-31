@@ -3,8 +3,11 @@
 import demoFrames from '../data/demos.json'
 import { clipPath } from './media.js'
 
-const CACHE = 'ojasfit-files' // the same name as in public/sw.js
+// The same name as in public/sw.js. Raise the number in both when pictures or clips change under the same
+// file names: then nobody sees old and new ones side by side.
+const CACHE = 'ojasfit-files-2'
 const asked = new Set()
+const photo = (id, n) => new URL(`./demo/${id}-${n}.webp`, location.href).href
 
 // Stores the photos of these exercises (all of them by default) that are not on the phone yet; with
 // `clips` also their movement clips, for the workout about to start. All clips at once would be too much.
@@ -15,7 +18,7 @@ export async function keepPhotos(ids = Object.keys(demoFrames), clips = false) {
     const cache = await caches.open(CACHE)
     const have = new Set((await cache.keys()).map((r) => r.url))
     const urls = [...new Set(ids)].filter((id) => demoFrames[id])
-      .flatMap((id) => ['t', ...Array(demoFrames[id]).keys()].map((n) => new URL(`./demo/${id}-${n}.webp`, location.href).href))
+      .flatMap((id) => ['t', ...Array(demoFrames[id]).keys()].map((n) => photo(id, n)))
       .concat(clips ? [...new Set(ids)].map(clipPath).filter(Boolean).map((p) => new URL(p, location.href).href) : [])
       .filter((u) => !have.has(u) && !asked.has(u))
     const next = async () => {
@@ -26,19 +29,19 @@ export async function keepPhotos(ids = Object.keys(demoFrames), clips = false) {
       }
     }
     await Promise.all([next(), next(), next(), next()])
+    if (Object.keys(demoFrames).every((id) => asked.has(photo(id, 't')) || have.has(photo(id, 't')))) await retireOld(cache)
   } catch { /* storage blocked or full */ }
 }
 
-// Versions until December 2026 kept everything in one cache. Once this version runs the page, its
-// photos move over and the rest goes.
-async function retireOld() {
-  const OLD = 'ojasfit-v1'
-  try {
-    if (!(await caches.has(OLD))) return
-    const [old, files] = await Promise.all([caches.open(OLD), caches.open(CACHE)])
-    for (const r of await old.keys()) if (r.url.includes('/demo/') && !(await files.match(r))) { const res = await old.match(r); if (res) await files.put(r, res) }
-    await caches.delete(OLD)
-  } catch { /* another time */ }
+// Once every picture of this version is on the phone the older caches go. Until then they are what shows
+// without a connection. The coach's recorded lines have not changed and move over.
+async function retireOld(cache) {
+  if (!navigator.serviceWorker?.controller) return
+  if (await caches.has('ojasfit-files')) {
+    const old = await caches.open('ojasfit-files')
+    for (const r of await old.keys()) if (r.url.includes('/audio/') && !(await cache.match(r))) { const res = await old.match(r); if (res) await cache.put(r, res) }
+  }
+  await Promise.all(['ojasfit-files', 'ojasfit-v1'].map((k) => caches.delete(k)))
 }
 
 export function startOffline() {
@@ -56,11 +59,6 @@ export function startOffline() {
       setTimeout(look, 3000)
       document.addEventListener('visibilitychange', look)
     }).catch(() => {})
-    // Now, or as soon as the new service worker has taken over from the old one.
-    if ('caches' in window) {
-      navigator.serviceWorker.addEventListener('controllerchange', retireOld)
-      caches.keys().then((keys) => { if (navigator.serviceWorker.controller && keys.some((k) => k.startsWith('ojasfit-app-'))) retireOld() }).catch(() => {})
-    }
     // Photos wait until the app is up and idle, and are not fetched ahead when the phone saves data.
     if (navigator.connection?.saveData) return
     setTimeout(() => (window.requestIdleCallback || setTimeout)(() => keepPhotos()), 4000)

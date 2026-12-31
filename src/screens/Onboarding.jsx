@@ -1,9 +1,11 @@
 import { useMemo, useState } from 'react'
 import { ArrowLeft, Check, Clock } from 'lucide-react'
-import { useStore, newProfile, dayStr, addDays, FREE_LAUNCH } from '../lib/store.jsx'
+import { useStore, newProfile, dayStr, FREE_LAUNCH } from '../lib/store.jsx'
 import { useT, LANGS, tr as T } from '../lib/i18n.js'
 import { JOURNEYS, JMAP, recommend, LENGTHS, defaultLength } from '../data/journeys.js'
-import { buildSession, mainMoves, daysPerWeek, TRAIN_DAYS } from '../lib/plan.js'
+import { buildSession, mainMoves, totalSessions } from '../lib/plan.js'
+import { planWeek } from '../lib/week.js'
+import { asDate } from '../lib/dates.js'
 import { demoCount } from '../lib/media.js'
 import { APP } from '../config.js'
 import { MovePhoto, MoveThumb, Welcome } from '../components/Photo.jsx'
@@ -40,25 +42,17 @@ function JourneyOption({ j, on, onClick, badge }) {
   )
 }
 
-const asDate = (str) => { const [y, m, d] = str.split('-').map(Number); return new Date(y, m - 1, d) }
-
-// The first seven days, laid out exactly as the Coach tab does it: today is always a session,
-// then the training days of the chosen pattern.
+// The first seven days, from the same plan as Home (lib/week.js): today is always a session.
 function firstWeek(profile) {
   const j = JMAP[profile.journeyId]
-  const pattern = TRAIN_DAYS[daysPerWeek(j, profile)]
   const seen = new Set()
-  const out = []
-  for (let k = 0; k < 7; k++) {
-    const date = addDays(dayStr(), k)
-    if (k > 0 && !pattern.includes((asDate(date).getDay() + 6) % 7)) continue
-    const session = buildSession(j, out.length, profile)
+  return planWeek(profile, dayStr(), { left: totalSessions(j, profile), ahead: 6 }).days.filter((d) => d.kind === 'session').map(({ date, idx }) => {
+    const session = buildSession(j, idx, profile, {}, { date })
     const moves = mainMoves(session).map((m) => m.ex)
     const photo = moves.find((m) => !seen.has(m)) || moves[0]
     seen.add(photo)
-    out.push({ date, session, photo })
-  }
-  return out
+    return { date, session, photo }
+  })
 }
 
 function FirstWeek({ profile }) {

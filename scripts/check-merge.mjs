@@ -3,7 +3,8 @@
 import assert from 'node:assert/strict'
 import { merge, stamp, erase, restore, content, pack, rescaleProgress } from '../src/lib/merge.js'
 import { moveGains, stepsClimbed, peakTimes } from '../src/lib/progress.js'
-import { removeTime } from '../src/lib/result.js'
+import { settle, removeTime } from '../src/lib/result.js'
+import { rateWorkout } from '../src/lib/nextdiff.js'
 import { applyFeedback, clearHold, holds, buildSession, ladderStatus } from '../src/lib/plan.js'
 import { migrate } from '../src/lib/migrate.js'
 import { JMAP } from '../src/data/journeys.js'
@@ -314,6 +315,45 @@ test('"Bring back" wins over the older hold on a phone that had not heard of it'
   // Lifting it on a phone whose clock is behind counts all the same.
   assert.deepEqual(heldOn(both(back(a, T0 - DAY, { ex: 'incline_pushup' }), a), T0 + DAY), ['wrists'])
 })
+test('when one phone says it hurt and another says the same workout was easy, nothing goes up', () => {
+  const done = { incline_pushup: 12, squat: 18 }
+  const base = edit(athlete(), T0, (x) => { p0(x).history.push(work(T0, { idx: 1, done, trees: ['push', 'legs'], plan: done, date: day(T0), moves: [{ ex: 'incline_pushup', tree: 'push', main: true }, { ex: 'squat', tree: 'legs', main: true }] })); p0(x).progress.strength = 2 })
+  const rated = (at, rpe, pain) => edit(base, at, (x) => rateWorkout(p0(x), p0(x).history.at(-1), { rpe, tech: 1, flagged: pain ? [{ ex: 'incline_pushup', tree: 'push', how: 'pain', part: 'wrists' }] : [] }, { today: day(T0), now: at }))
+  for (const [painAt, easyAt] of [[T0 + 1, T0 + HOUR], [T0 + HOUR, T0 + 1]]) {
+    const hurt = rated(painAt, 3, true), easy = rated(easyAt, 1), m = both(hurt, easy)
+    const h = p0(m).history.at(-1)
+    assert.deepEqual([h.rpe, h.flags], [3, p0(hurt).history.at(-1).flags], 'the answer that names pain is the one kept')
+    for (const k of ['volume', 'tiers', 'loads', 'nudge', 'mastery']) assert.deepEqual(p0(m)[k], p0(hurt)[k], `${k}: with the coaching that came with it`)
+    assert.ok(p0(m).coachAt > p0(easy).coachAt, 'later than the easy one, for a phone that only looks at the time')
+    assert.notDeepEqual(p0(easy).loads, p0(hurt).loads)
+  }
+})
+test('a workout that was put right at the finish stays so, whatever the other copy holds', () => {
+  const s = athlete(), p = s.profiles[0]
+  p.history = [{ id: T0, date: day(T0), title: { en: 'X' }, minutes: 30, seconds: 1800, reps: 200, kcal: 200, points: 320, done: { squat: 12, pushup: 8 } }]
+  p.points = 320
+  const q = structuredClone(s), h = q.profiles[0].history[0]
+  h.doubt = { seconds: 600, reps: 60, done: { squat: 12 }, skipped: 9 }
+  settle(q.profiles[0], h, 0.2)
+  assert.deepEqual([h.minutes, h.reps, h.points, h.kcal, h.skipped, q.profiles[0].points], [10, 60, 120, 67, 7, 120])
+  const m = both(s, q).profiles[0]
+  assert.deepEqual([m.history[0].minutes, m.history[0].reps, m.history[0].done, m.points], [10, 60, { squat: 12 }, 120])
+  // A phone with an earlier version fills the numbers up again and keeps the mark: the right ones win here.
+  const full = structuredClone(s)
+  Object.assign(full.profiles[0].history[0], { part: true, skipped: 7 })
+  assert.deepEqual([both(q, full).profiles[0].history[0].reps, both(q, full).profiles[0].points], [60, 120])
+})
+test('the open question about a workout ends with an answer or a rating, on whichever phone', () => {
+  const s = state([withWork(prof('a'), T0)]), h = s.profiles[0].history[0]
+  Object.assign(h, { reps: 100, doubt: { seconds: 60, reps: 5, done: {}, skipped: 9 } })
+  assert.ok(both(s, s).profiles[0].history[0].doubt, 'it is kept until then')
+  assert.deepEqual(migrate(structuredClone(s)).profiles[0].history[0].doubt, h.doubt, 'and saved')
+  const part = structuredClone(s); settle(part.profiles[0], part.profiles[0].history[0], 0.5)
+  const rated = structuredClone(s); Object.assign(rated.profiles[0].history[0], { rpe: 3, tech: 1, ratedAt: T0 + 9 }); delete rated.profiles[0].history[0].doubt
+  for (const x of [part, rated]) assert.equal(both(s, x).profiles[0].history[0].doubt, undefined)
+  const odd = structuredClone(s); odd.profiles[0].history[0].doubt = { seconds: 'x' }
+  assert.equal(migrate(odd).profiles[0].history[0].doubt, undefined, 'a damaged one is dropped')
+})
 test('pain again after "Bring back" is a new hold', () => {
   const a = rate(athlete(), T0, { pain: 'incline_pushup', part: 'wrists' })
   const lifted = back(a, T0 + HOUR, { ex: 'incline_pushup' })
@@ -334,6 +374,43 @@ test('holds saved by the earlier version are kept, and still combine', () => {
   assert.deepEqual(migrate(structuredClone(now)), now)
   assert.deepEqual(heldOn(both(now, rate(athlete(), T0 + DAY)), T0 + DAY), ['incline_pushup', 'wrists'])
   assert.deepEqual(heldOn(both(back(now, T0 + DAY, { ex: 'incline_pushup' }), now), T0 + DAY), ['wrists'])
+})
+
+// ---------- ratings, and what they changed ----------
+const RATED = (rpe, at) => ({ rpe, tech: 1, ratedAt: at, flags: [], fb: { change: rpe > 3 ? 'easier' : 'harder', extra: rpe }, diff: [{ kind: 'reps', id: 'squat', from: 12, to: rpe > 3 ? 11 : 13, dir: rpe > 3 ? 'down' : 'up' }], next: { say: rpe > 3 ? 'less' : 'more', jid: 'express', idx: 1 } })
+const rateIt = (s, id, rpe, at, nudge) => edit(s, at, (x) => { const p = x.profiles[0]; Object.assign(p.history.find((h) => h.id === id), RATED(rpe, at)); p.volume = 1 + (3 - rpe) / 10; if (nudge) p.nudge = nudge; else delete p.nudge })
+const entry = (s, id) => s.profiles[0].history.find((h) => h.id === id)
+test('one workout rated on two phones: one whole answer is kept, the later one, never a mix', () => {
+  const base = state([withWork(prof('a'), T0)])
+  const a = rateIt(base, T0, 5, T0 + 100, { jid: 'express', idx: 1, step: -1, until: '2026-01-20' }), b = rateIt(base, T0, 1, T0 + 200)
+  const m = both(a, b)
+  const { rpe, fb, diff, next, ratedAt } = entry(m, T0)
+  assert.deepEqual({ rpe, tech: 1, ratedAt, flags: [], fb, diff, next }, RATED(1, T0 + 200))
+  // The plan is the one that answer gave, without a one-off change left over from the other.
+  assert.deepEqual([m.profiles[0].volume, m.profiles[0].nudge], [1.2, undefined])
+  const c = rateIt(base, T0, 4, T0 + 300, { jid: 'express', idx: 1, step: -2, until: '2026-01-20' })
+  for (const x of [merge(merge(a, b), c), merge(a, merge(b, c)), merge(merge(c, a), b)]) { assert.deepEqual(entry(x, T0).next.say, 'less'); assert.equal(x.profiles[0].nudge.step, -2); same(x, merge(merge(a, b), c)) }
+})
+test('an unrated copy never takes a rating away, and unrated workouts stay unrated', () => {
+  const base = state([withWork(prof('a'), T0, T0 + DAY)])
+  const m = both(rateIt(base, T0, 4, T0 + DAY + 5), edit(base, T0 + 3 * DAY, (s) => { s.profiles[0].name = 'Asha' }))
+  assert.deepEqual([entry(m, T0).rpe, entry(m, T0).diff.length, entry(m, T0 + DAY).rpe, entry(m, T0 + DAY).diff], [4, 1, undefined, undefined])
+})
+test('a rating saved by an earlier version, without a time or a list of changes, still merges', () => {
+  const base = state([withWork(prof('a'), T0)])
+  const old = structuredClone(base); Object.assign(entry(old, T0), { rpe: 3, tech: 1, fb: { change: 'same' } })
+  assert.equal(entry(both(old, base), T0).rpe, 3)
+  const m = both(old, rateIt(base, T0, 5, T0 + 100))
+  assert.deepEqual([entry(m, T0).rpe, entry(m, T0).fb.change], [5, 'easier'])
+  // The same rating, once shortened: the details come back.
+  const short = structuredClone(rateIt(base, T0, 5, T0 + 100)); for (const k of ['diff', 'next', 'flags']) delete entry(short, T0)[k]
+  assert.equal(entry(both(short, rateIt(base, T0, 5, T0 + 100)), T0).diff.length, 1)
+})
+test('the cloud keeps what changed for the last ten workouts only', () => {
+  const s = state([prof('a', { history: Array.from({ length: 14 }, (_, i) => work(T0 + i * DAY, RATED(4, T0 + i * DAY))) })])
+  const kept = JSON.parse(pack(s, '2026-01-15')).profiles[0].history.map((h) => !!h.diff && !!h.next)
+  assert.deepEqual(kept, [...Array(4).fill(false), ...Array(10).fill(true)])
+  assert.equal(JSON.parse(pack(s, '2026-01-15')).profiles[0].history[0].fb.change, 'easier')
 })
 
 if (!process.exitCode) console.log(`Progress merge: ${n} checks hold.`)

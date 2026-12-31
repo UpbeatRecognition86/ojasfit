@@ -1,0 +1,282 @@
+/* OjasFit design tokens: athletic dark theme. One accent, high contrast, readable mid-workout. */
+:root {
+  /* Indigo night surfaces, one coral accent. Text pairs are measured: ink 14.6:1, muted 7.3:1,
+     coral 5.2:1 on cards (use --brand-lite for coral text on --card-2); button labels use dark ink on coral (6.4:1) because white fails (3.0:1). */
+  --bg: #0b0d1a;
+  --card: #1a2042;
+  --card-2: #272e58;
+  --ink: #f4f5ff;
+  --muted: #a8aed0;
+  --line: rgba(200, 210, 255, 0.15);
+  --fill: #272e58;
+  --brand: #ff5a6e;
+  --brand-ink: #1a0812;
+  --brand-soft: rgba(255, 90, 110, 0.15);
+  --brand-dim: #7d2a36;
+  --brand-lite: #ffb0bb;
+  --blue: #8ea2ff;
+  --blue-soft: rgba(142, 162, 255, 0.16);
+  --ok: #4be3a0;
+  --ok-soft: rgba(75, 227, 160, 0.14);
+  --gold: #ffc247;
+  --gold-soft: rgba(255, 194, 71, 0.14);
+  --danger: #ff5252;
+  --soft: #c3c8e6;
+  --press: #2f3868;
+  /* The wall and floor behind the photos, measured from them. A page that carries a photo uses these, so
+     photo and page read as one room: --studio-top above the photo, --studio-low below, --studio beside it. */
+  --studio-top: rgb(27, 31, 66);
+  --studio-low: rgb(15, 14, 30);
+  --studio: linear-gradient(to bottom, rgb(27,31,66) 0%, rgb(27,31,66) 35%, rgb(27,31,65) 45%, rgb(25,28,60) 55%, rgb(22,24,51) 65%, rgb(18,19,40) 75%, rgb(16,15,33) 85%, rgb(15,14,30) 95%, rgb(15,14,30) 100%);
+  --ring: rgba(255, 90, 110, 0.55);
+  --r-sm: 8px;
+  --r-md: 12px;
+  --r-lg: 16px;
+  --r-xl: 20px;
+  --r-pill: 999px;
+  --font: 'Anek Devanagari Variable', system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans Devanagari', sans-serif;
+  /* Sizes of type, from the name of a workout down to a caption. All grow with "bigger text". */
+  --fs-name: 2.1rem;
+  --fs-title: 1.75rem;
+  --fs-say: 1.4rem;
+  --fs-head: 1.2rem;
+  --fs-body: 1rem;
+  --fs-note: 0.86rem;
+  /* The side margin is 4% of the width everywhere. The tab bar's height, without the phone's own strip. */
+  --gutter: min(4vw, 19.2px);
+  --tabbar: calc(44px + 1.19rem);
+  /* Movement: one curve, and its own time for each kind. Only transform and opacity move. Pages are
+     moved by lib/move.js, sheets by components/Sheet.jsx; --t-step and --ease-step are for going from
+     one move to the next in the player. */
+  --ease: cubic-bezier(0.3, 0.7, 0.3, 1);
+  --ease-step: cubic-bezier(0.45, 0, 0.55, 1);
+  --t-deeper: 360ms;
+  --t-back: 300ms;
+  --t-rise: 380ms;
+  --t-sheet: 300ms;
+  --t-sheet-out: 200ms;
+  --t-step: 320ms;
+  --t-calm: 120ms;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html { font-size: 16px; background: var(--bg); }
+html.big { font-size: 19px; }
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--font); font-size: var(--fs-body); line-height: 1.45; overscroll-behavior-y: none; -webkit-font-smoothing: antialiased; }
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; border: 0; background: none; padding: 0; text-align: inherit; }
+button:focus-visible, a:focus-visible, input:focus-visible { outline: 3px solid var(--ring); outline-offset: 2px; }
+h1, h2, h3, p { margin: 0; }
+h1 { font-size: var(--fs-title); line-height: 1.15; font-weight: 800; letter-spacing: -0.02em; text-wrap: balance; }
+h2 { font-size: var(--fs-head); line-height: 1.25; font-weight: 750; letter-spacing: -0.01em; }
+h3, .h3 { font-size: 1rem; line-height: 1.45; font-weight: 700; letter-spacing: 0; }
+p { text-wrap: pretty; }
+b { font-weight: 700; }
+.eyebrow { font-size: 0.82rem; font-weight: 700; color: var(--muted); }
+
+.app { max-width: 480px; margin: 0 auto; min-height: 100dvh; display: flex; flex-direction: column; }
+.screen { flex: 1; padding: calc(20px + env(safe-area-inset-top)) var(--gutter) calc(96px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 14px; }
+.screen.plain { padding-bottom: calc(24px + env(safe-area-inset-bottom)); }
+/* Pages that come before, between or after the ones with a large photo stand in the same room. */
+.screen.lit { background: linear-gradient(var(--studio-top), var(--bg) 420px); }
+@keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes up { from { transform: translateY(100%); } }
+@keyframes down { to { transform: translateY(100%); } }
+@keyframes fade-out { to { opacity: 0; } }
+.muted { color: var(--muted); }
+.accent { color: var(--brand); }
+.small { font-size: var(--fs-note); }
+.center { text-align: center; }
+.row { display: flex; align-items: center; gap: 10px; }
+.between { justify-content: space-between; }
+.grow { flex: 1; min-width: 0; }
+.stack { display: flex; flex-direction: column; gap: 10px; }
+.wrap { flex-wrap: wrap; }
+.spacer { flex: 1; }
+.num-font { font-variant-numeric: tabular-nums; }
+
+.card { background: var(--card); border: 1px solid var(--line); border-radius: var(--r-lg); padding: 16px; }
+.card.tap { display: block; width: 100%; transition: background 0.15s, transform 0.12s; }
+.card.tap:active { transform: scale(0.985); background: var(--card-2); }
+
+/* Buttons: a pill, its words in sentence case. One coral one on a screen, the others are .ghost. */
+.btn { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 52px; padding: 10px 18px; border-radius: var(--r-pill); font-weight: 750; font-size: 1.05rem; line-height: 1.3; background: var(--brand); color: var(--brand-ink); text-align: center; transition: transform 0.12s, opacity 0.12s; }
+.btn:active { transform: scale(0.98); opacity: 0.9; }
+.btn:disabled { background: var(--card-2); color: var(--muted); box-shadow: none; }
+.btn.lg { min-height: 58px; font-size: 1.15rem; }
+.btn.ghost { background: var(--card-2); color: var(--ink); }
+.btn.soft { background: var(--brand-soft); color: var(--brand-lite); }
+.btn.ok { background: var(--brand); color: var(--brand-ink); }
+.btn.wa { background: #25d366; color: #06150c; }
+.btn.sm { min-height: 44px; width: auto; padding: 6px 16px; font-size: 0.86rem; }
+.btn.plain-case { font-weight: 650; font-size: 0.9rem; min-height: 44px; }
+.link { color: var(--brand); font-weight: 700; }
+.iconbtn { width: 44px; height: 44px; border-radius: var(--r-md); display: grid; place-items: center; background: var(--card); border: 1px solid var(--line); flex: none; transition: transform 0.12s; }
+.iconbtn:active { transform: scale(0.94); }
+/* The main action, always in the same place just above the tab bar, with nothing showing through under
+   it: <div className="float-dock"> with one .btn, or a .btn.ghost before it that takes a third. The page
+   carries .docked, which leaves room for it at the end. Without a tab bar add .low. */
+/* It reaches two pixels under the tab bar, so that no line of the page shows between them. */
+.float-dock { position: fixed; bottom: calc(var(--tabbar) + env(safe-area-inset-bottom) - 2px); left: 50%; transform: translateX(-50%); z-index: 4; display: flex; gap: 10px; width: 100%; max-width: 480px; padding: 24px var(--gutter) 12px; background: linear-gradient(to bottom, transparent, var(--bg) 24px); pointer-events: none; }
+.float-dock > .btn { flex: 1; width: auto; min-width: 0; min-height: 56px; pointer-events: auto; }
+.float-dock > .btn.ghost:not(:only-child) { flex: 0 0 32%; padding-inline: 10px; }
+.float-dock.low { bottom: 0; padding-bottom: calc(12px + env(safe-area-inset-bottom)); }
+.screen.docked { padding-bottom: calc(var(--tabbar) + 106px + env(safe-area-inset-bottom)); }
+.sticky-cta { position: sticky; bottom: calc(12px + env(safe-area-inset-bottom)); }
+.sticky-cta .btn { box-shadow: 0 12px 28px -8px rgba(0, 0, 0, 0.7); }
+
+/* Badges */
+.chip { display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: 6px; font-size: 0.82rem; font-weight: 700; background: var(--brand-soft); color: var(--brand-lite); white-space: nowrap; line-height: 1.5; }
+.chip.ok { background: var(--ok-soft); color: var(--ok); }
+.chip.gold { background: var(--gold-soft); color: var(--gold); }
+.chip.blue { background: var(--blue-soft); color: var(--blue); }
+.chip.plain { background: var(--card-2); color: var(--muted); }
+
+/* Selectable rows */
+.opt { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--line); background: var(--card); min-height: 60px; transition: border-color 0.15s, background 0.15s; }
+.opt.on { border-color: var(--brand); background: var(--brand-soft); }
+.opt-icon { width: 38px; height: 38px; border-radius: 10px; background: var(--card-2); color: var(--muted); display: grid; place-items: center; flex: none; transition: background 0.15s, color 0.15s; }
+.opt.on .opt-icon { background: var(--brand); color: var(--brand-ink); }
+.opt b, .opt .grow > .small { display: block; }
+.pills { display: flex; gap: 6px; flex-wrap: wrap; }
+.pill { padding: 8px 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--card); font-weight: 650; font-size: 0.9rem; min-height: 44px; min-width: 44px; text-align: center; transition: background 0.15s, color 0.15s; }
+.pill.on { border-color: var(--brand); background: var(--brand); color: var(--brand-ink); }
+.seg { display: flex; background: var(--card-2); border-radius: 10px; padding: 3px; gap: 3px; }
+.seg button { flex: 1; min-height: 44px; padding: 6px; border-radius: 8px; font-size: 0.85rem; font-weight: 700; text-align: center; color: var(--muted); }
+.seg button.on { background: var(--brand); color: var(--brand-ink); }
+.hscroll { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; margin: 0 calc(-1 * var(--gutter)); padding-inline: var(--gutter); }
+.hscroll::-webkit-scrollbar { display: none; }
+.hscroll > * { flex: none; }
+
+.input { width: 100%; min-height: 50px; padding: 10px 14px; border-radius: var(--r-md); border: 1px solid var(--line); background: var(--card); }
+.input:focus, .input:focus-within { outline: none; border-color: var(--brand); }
+.input::placeholder, .input input::placeholder { color: var(--muted); }
+label.field { display: flex; flex-direction: column; gap: 6px; font-weight: 650; font-size: 0.9rem; }
+
+.tabbar { position: fixed; bottom: 0; left: 50%; transform: translateX(-50%); width: 100%; max-width: 480px; display: flex; background: var(--bg); border-top: 1px solid var(--line); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05); padding-bottom: env(safe-area-inset-bottom); z-index: 5; }
+.tabbar button { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 10px 1px 8px; font-size: 0.82rem; font-weight: 700; color: var(--muted); letter-spacing: 0; white-space: nowrap; }
+.tabbar button.on { color: var(--brand); }
+
+.topbar { display: flex; align-items: center; gap: 10px; min-height: 44px; }
+.avatar { width: 44px; height: 44px; border-radius: 50%; background: var(--card-2); color: var(--brand-lite); border: 1px solid var(--line); display: grid; place-items: center; font-weight: 800; font-size: 1.05rem; flex: none; }
+.avatar.sm { width: 36px; height: 36px; font-size: 0.95rem; }
+
+.hero-card { background: linear-gradient(145deg, #272e58, #1a2042); border: 1px solid rgba(255, 90, 110, 0.28); border-radius: 18px; padding: 18px; display: flex; flex-direction: column; gap: 10px; position: relative; overflow: hidden; }
+.hero-card h2 { font-size: 1.5rem; font-weight: 800; letter-spacing: -0.02em; }
+.meta { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 0.86rem; color: var(--muted); }
+.meta span { display: inline-flex; align-items: center; gap: 4px; }
+
+.bar { height: 6px; border-radius: 99px; background: var(--card-2); overflow: hidden; }
+.bar > i { display: block; height: 100%; background: var(--brand); border-radius: 99px; transition: width 0.5s; }
+
+.list { display: flex; flex-direction: column; }
+.li { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); width: 100%; min-height: 58px; }
+.li:last-child { border-bottom: 0; padding-bottom: 2px; }
+.li.off { opacity: 0.75; }
+.num { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 0.86rem; background: var(--card-2); color: var(--muted); flex: none; }
+.num.done { background: var(--ok); color: #05150d; }
+.num.next { background: transparent; color: var(--brand); box-shadow: inset 0 0 0 2px var(--brand); }
+
+/* ================= Pictures of the moves =================
+   Photos and clips are square and always shown whole, never cropped. Any extra width is filled with the
+   photo's own background (--studio), matched to its edge, so the padding cannot be seen. What lies in
+   it stacks by itself, never over a button on top. */
+.figbox { background: var(--card-2); border-radius: var(--r-md); display: grid; place-items: center; flex: none; overflow: hidden; position: relative; }
+.figbox .photos { overflow: hidden; border-radius: inherit; }
+.photos { position: absolute; inset: 0; background: var(--studio); isolation: isolate; }
+.photos img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.photos.thumb img { object-fit: cover; }
+.photos .from { position: absolute; top: 0; left: var(--gutter); width: 27%; }
+.photos .from img { position: static; display: block; height: auto; aspect-ratio: 1; border-radius: var(--r-md); box-shadow: 0 0 0 2px var(--soft); }
+.photos .from span { display: flex; align-items: center; justify-content: center; gap: 4px; margin-top: 6px; font-size: 1.05rem; line-height: 1.3; font-weight: 700; color: var(--ink); white-space: nowrap; }
+/* A clip lies exactly over its first photo and shows once its first picture is drawn. */
+.photos video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; opacity: 0; z-index: 2; pointer-events: none; }
+.photos video.on { opacity: 1; }
+.photos video::-webkit-media-controls, .photos video::-webkit-media-controls-start-playback-button { display: none !important; }
+
+/* Exercise figure (stand-in until a video exists for the move) */
+.figure { flex: none; display: block; }
+.fig-shadow { fill: #000; }
+.fig-prop { stroke: var(--muted); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; fill: none; opacity: 0.5; }
+.fig-near, .fig-far, .fig-torso { stroke: var(--brand); stroke-linecap: round; stroke-linejoin: round; fill: none; }
+.fig-arm { stroke-width: 4.2; }
+.fig-leg { stroke-width: 5.2; }
+.fig-torso { stroke-width: 7.4; }
+.fig-far { stroke: var(--brand-dim); }
+.fig-near.fig-arm { stroke: var(--brand-lite); }
+.fig-head { fill: var(--brand); }
+
+/* ================= Sheets ================= */
+.sheet-bg { position: fixed; inset: 0; z-index: 40; display: flex; align-items: flex-end; justify-content: center; overflow: hidden; }
+.sheet-bg::before { content: ''; position: absolute; inset: 0; background: rgba(0, 0, 0, 0.7); animation: fade var(--t-sheet) var(--ease) backwards; }
+.sheet { width: 100%; max-width: 480px; background: var(--card); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08); border-radius: var(--r-xl) var(--r-xl) 0 0; padding: 10px var(--gutter) calc(20px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 12px; max-height: 90dvh; overflow-y: auto; animation: up var(--t-sheet) var(--ease) backwards; border-top: 1px solid var(--line); position: relative; }
+/* Closed: what was drawn goes down by itself, over a page that already goes on. */
+.sheet-bg.out { pointer-events: none; }
+.sheet-bg.out::before { animation: fade-out var(--t-sheet-out) var(--ease) forwards; }
+.sheet-bg.out .sheet { animation: down var(--t-sheet-out) var(--ease) forwards; }
+.sheet::before { content: ''; width: 40px; height: 4px; border-radius: 2px; background: var(--card-2); align-self: center; flex: none; margin-bottom: 6px; }
+.sheet > * { flex: none; }
+.sheet .opt { background: var(--bg); }
+.sheet .opt.on { background: var(--brand-soft); }
+
+.switch { width: 46px; height: 28px; border-radius: 99px; background: #353c66; position: relative; flex: none; transition: background 0.15s; }
+.switch::after { content: ''; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; transition: transform 0.15s, background 0.15s; }
+.switch.on { background: var(--brand); }
+.switch.on::after { transform: translateX(18px); background: var(--brand-ink); }
+.note { background: var(--card-2); border-radius: var(--r-md); padding: 12px 14px; font-size: 0.9rem; text-align: left; }
+.note.warn { background: var(--gold-soft); }
+.note.ok { background: var(--ok-soft); }
+
+.input.row input { background: none; border: 0; outline: none; color: inherit; font: inherit; min-height: 30px; }
+
+/* ================= Hindi type =================
+   Hindi: letter-spacing pulls the headline stroke of a word apart, and vowel signs need 97% above and
+   39% below the baseline (measured at weight 800), so tight Latin line heights make two lines collide. */
+html[lang='hi'] * { letter-spacing: 0 !important; }
+html[lang='hi'] h1 { line-height: 1.36; }
+html[lang='hi'] h2 { line-height: 1.38; }
+/* Inputs clip to their own line box: give it the font's full 170%. */
+.input, .input input { line-height: 1.7; }
+div.field { display: flex; flex-direction: column; gap: 6px; font-weight: 650; font-size: 0.9rem; }
+.field .input { font-size: 1rem; font-weight: 500; }
+.sticky-cta.fade { z-index: 3; margin: 0 calc(-1 * var(--gutter)) calc(-24px - env(safe-area-inset-bottom)); padding: 16px var(--gutter) calc(16px + env(safe-area-inset-bottom)); bottom: 0; background: linear-gradient(to bottom, transparent, var(--bg) 30%); }
+
+.seg button small { display: block; font-size: 0.82rem; font-weight: 600; line-height: 1.25; }
+
+/* Touch targets */
+.li > button.row { min-height: 44px; margin-block: -4px; }
+.chip.solid { background: var(--brand); color: var(--brand-ink); }
+
+.seg.big button { min-height: 48px; font-size: 1rem; }
+.sticky-cta { z-index: 3; }
+
+/* ================= Pages: deeper, back, the player up and down =================
+   lib/move.js names the movement on <html>; the browser moves pictures of the two pages. The page that
+   is left goes a quarter of the way and dims. Tabs, and phones without view transitions, change at once. */
+::view-transition { background: var(--bg); }
+::view-transition-group(root) { animation: none; }
+::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+@keyframes page-in { from { transform: translateX(100%); } }
+@keyframes page-out { to { transform: translateX(100%); } }
+@keyframes page-under { to { transform: translateX(-25%); opacity: 0.6; } }
+@keyframes page-back { from { transform: translateX(-25%); opacity: 0.6; } }
+@keyframes dim { to { opacity: 0.6; } }
+@keyframes undim { from { opacity: 0.6; } }
+[data-move='deeper']::view-transition-old(root) { animation: page-under var(--t-deeper) var(--ease) both; }
+[data-move='deeper']::view-transition-new(root) { animation: page-in var(--t-deeper) var(--ease) both; }
+[data-move='back']::view-transition-old(root) { animation: page-out var(--t-back) var(--ease) both; z-index: 1; }
+[data-move='back']::view-transition-new(root) { animation: page-back var(--t-back) var(--ease) both; }
+[data-move='rise']::view-transition-old(root) { animation: dim var(--t-rise) var(--ease) both; }
+[data-move='rise']::view-transition-new(root) { animation: up var(--t-rise) var(--ease) both; }
+[data-move='drop']::view-transition-old(root) { animation: down var(--t-sheet-out) var(--ease) both; z-index: 1; }
+[data-move='drop']::view-transition-new(root) { animation: undim var(--t-sheet-out) var(--ease) both; }
+
+/* Less motion: nothing travels, the new page or sheet fades in. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+  html[data-move]::view-transition-old(root) { animation: none; z-index: auto; }
+  html[data-move]::view-transition-new(root) { animation: fade var(--t-calm) both; }
+  .sheet-bg .sheet, .sheet-bg::before { animation: fade var(--t-calm) both; animation-duration: var(--t-calm) !important; }
+  .sheet-bg.out .sheet, .sheet-bg.out::before { animation: fade-out var(--t-calm) both; animation-duration: var(--t-calm) !important; }
+}

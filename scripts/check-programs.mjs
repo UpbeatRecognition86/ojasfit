@@ -4,6 +4,8 @@ import fs from 'node:fs'
 import { JOURNEYS, PEAKS, SPLITS, DRILLS, splitRounds, phaseOf, recommend, JMAP } from '../src/data/journeys.js'
 import { EX, EXERCISES, TREES, LADDER_CLEAN, START_TIERS } from '../src/data/exercises.js'
 import * as plan from '../src/lib/plan.js'
+import { rateWorkout } from '../src/lib/nextdiff.js'
+import { planWeek } from '../src/lib/week.js'
 const { buildSession, totalSessions, applyFeedback, tiersOf } = plan
 
 const fails = new Map()
@@ -30,6 +32,7 @@ const repeats = (s, x) => { if (!x.loop) return 1; const loop = s.steps.filter((
 const setsBy = (s) => { const c = { squat: 0, hinge: 0, push: 0, core: 0 }; for (const x of s.steps) { const k = patternOf(x.ex); if (inMain(x) && k) c[k] += repeats(s, x) } return c }
 const hardSets = (s) => Object.values(setsBy(s)).reduce((a, b) => a + b, 0)
 const landings = (s) => s.steps.filter((x) => LANDING.includes(x.ex) && inMain(x)).reduce((a, x) => a + (x.type === 'emom' ? x.reps : x.amount) * repeats(s, x), 0)
+const hardWork = (s) => Math.round(s.steps.filter((x) => inMain(x) && !x.loop && EX[x.ex].area !== 'mobility').reduce((a, x) => a + (x.type === 'emom' ? (x.reps ? x.reps * EX[x.ex].spr : x.hold) : secs(x)), 0) + (s.steps.some((x) => x.loop) ? s.cap * 0.85 : 0))
 const addDays = (str, k) => { const [y, m, d] = str.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d + k)).toISOString().slice(0, 10) }
 const treeOf = (id) => Object.keys(TREES).find((tr) => TREES[tr].steps.includes(id)) || null
 const athlete = (o = {}) => ({ level: 'beginner', days: 3, limits: [], volume: 1, rest: 75, length: 30, ...o })
@@ -276,12 +279,102 @@ for (const j of JOURNEYS) for (const level of LEVELS) for (const length of [30, 
 }
 { const p = athlete({ level: 'inter' }); applyFeedback(p, { trees: ['push'], light: 'comeback' }, 1, 1, [], { pushup: 8 }, '2027-01-14'); if (p.volume > 1 || p.loads.pushup) fail('a light session feeling light does not raise the next one', JSON.stringify([p.volume, p.loads])) }
 
+// ---------- Day by day, as the app runs it ----------
+// Someone who trains on the days the week plans, does what is asked and rates it. rate(i) is [effort, form];
+// away: { workout: days off after it }. Returns [{ s, h, date, p: the profile before it }].
+function live(jid, o, { rate, away = {}, days = 63 }) {
+  const j = JMAP[jid]
+  const p = athlete({ journeyId: jid, name: 'A', progress: { [jid]: 0 }, history: [], completed: [], pbs: {}, best: {}, moved: {}, swaps: {}, avoids: {}, frozen: {}, tempo: {}, loads: {}, mastery: {}, ladders: 3, ...o, tiers: { ...START_TIERS[o.level] } })
+  const total = totalSessions(j, p), log = []
+  for (let k = 0, off = 0; k < days; k++) {
+    const date = addDays('2027-01-04', k), i = p.progress[jid]
+    if (i >= total) break
+    if (off-- > 0) continue
+    if (planWeek(p, date, { idx: i, left: total - i }).days.find((d) => d.date === date).kind !== 'session') continue
+    const s = buildSession(j, i, p, {}, { date }), was = structuredClone(p); n++
+    const { done, sets, land } = plan.tallySets(s.steps.flatMap((x) => Array(repeats(s, x)).fill(x)).map((x) => ({ ex: x.ex, n: x.type === 'emom' ? x.reps || 0 : x.amount, main: inMain(x), emom: x.type === 'emom', time: x.type === 'time' })))
+    const h = { id: k + 1, date, title: s.title, jid, idx: i, minutes: s.minutes, moves: plan.mainMoves(s), trees: s.trees, plan: s.plan, light: s.light, quiet: s.quiet, pid: s.peakId, split: s.split, done, sets, land, work: s.work }
+    p.history.push(h); p.progress[jid] = i + 1
+    const [rpe, tech] = rate(i)
+    if (rpe) rateWorkout(p, h, { rpe, tech }, { today: date, now: k + 1 })
+    log.push({ s, h, date, p: was })
+    if (away[i]) off = away[i] - 1
+  }
+  return log
+}
+// Hard jumping: burpees and jump squats by the rep, fast hopping by the five seconds.
+const HOPS = ['high_knees', 'skipping', 'jumping_jacks']
+const impact = (s) => landings(s) + s.steps.filter((x) => HOPS.includes(x.ex) && inMain(x)).reduce((a, x) => a + (x.amount / 5) * repeats(s, x), 0)
+let pairs = 0
+for (const jid of ['shred', 'express', 'strength']) for (const level of LEVELS) for (const length of [30, 45, 60]) for (const days of [4, 5, 6]) for (const r of [1, 3]) {
+  const log = live(jid, { level, length, days }, { rate: () => [r, 1] })
+  log.forEach(({ s, date }, k) => {
+    const y = log[k - 1]
+    if (!y || y.date !== addDays(date, -1) || impact(y.s) <= LANDING_CAP[level] / 2) return
+    pairs++
+    if (!s.benchmark && impact(s) > LANDING_CAP[level] / 2) fail('the day after hard jumping has at most half of it', `${jid} ${level} L${length} d${days} r${r} ${date}: ${Math.round(impact(y.s))} then ${Math.round(impact(s))}`)
+    // Only the jumps come out: the workout itself keeps its length, unless the last rating asked for less.
+    if (!s.benchmark && !s.light && s.minutes < RANGE[length][0]) fail('the day after hard jumping is still a full workout', `${jid} ${level} L${length} d${days} r${r} ${date} = ${s.minutes} min`)
+  })
+}
+if (pairs < 20) fail('the check on two days of jumping sees such days', `${pairs}`)
+
+// Two very hard workouts in a row: the drill comes down a level, and an easier Peak or an easier move
+// is found where a ladder has dropped far below the level's start.
+let drills = 0, far = 0, seen = 0
+for (const j of JOURNEYS) for (const level of LEVELS) for (const length of [30, 45, 60]) for (const days of [3, 5]) for (const r of [4, 5]) {
+  let long = null
+  for (const { s, h, p } of live(j.id, { level, length, days }, { rate: () => [r, r === 5 ? 2 : 1] })) {
+    const where = `${j.id} ${level} L${length} d${days} r${r} #${h.idx + 1}`
+    // "Asks for less" is so against the workout just done as well, or the app says that it is a longer one.
+    if (long && h.idx === long.idx + 1 && long.next?.say === 'less' && !long.next.long && hardWork(s) > hardWork(long.s) * 1.3) fail('a workout that asks for less holds no more hard work than the last one, or says so', `${where}: ${hardWork(long.s)} s, then ${hardWork(s)} s`)
+    long = { ...h, s }
+    if (h.idx < 6 || s.benchmark || s.light) continue
+    if (s.drill) { drills++; if (s.drill.level > Math.max(1, LEVELS.indexOf(level))) fail('after two very hard workouts in a row the drill is a level below the athlete', `${where}: ${s.drill.id} ${s.drill.level}`) }
+    seen++
+    if (s.steps.some((x) => inMain(x) && ['push', 'shoulders', 'legs', 'core'].some((tr) => START_TIERS[level][tr] > p.tiers[tr] && TREES[tr].steps.indexOf(x.ex) - p.tiers[tr] >= 2))) far++
+  }
+}
+if (drills < 100) fail('the check on drills sees some', `${drills}`)
+if (far > seen * 0.08) fail('after hard weeks, moves stay near where the ladders stand', `${far} of ${seen} workouts have a move two or more rungs above`)
+
+// Coming back after two weeks or more: in steps, with a free day after the first one, and "easy" adds nothing.
+for (const j of JOURNEYS) for (const level of LEVELS) for (const [length, days] of [[30, 3], [45, 4], [60, 6]]) for (const [gap, steps] of [[16, 2], [60, 3]]) for (const at of [4, 7]) {
+  const run = (back) => live(j.id, { level, length, days }, { rate: (i) => (i > at ? [back, 1] : [2, 1]), away: { [at]: gap }, days: gap + 45 }).slice(at + 1)
+  const [easy, right] = [run(1), run(3)], where = `${j.id} ${level} L${length} d${days} #${at + 1}, ${gap} days`
+  if (addDays(easy[0].date, 1) === easy[1].date) fail('the day after the first workout back is free', where)
+  Array.from({ length: steps }, (_, k) => {
+    const { s, p, date } = easy[k]
+    const full = buildSession(j, at + 1 + k, { ...p, history: [] }, {}, { date })
+    if (full.benchmark || full.light) return
+    if (s.light !== 'comeback' || s.back !== k + 1) fail('the first workouts after a break are light, in steps', `${where}, day ${k + 1}: ${s.light} ${s.back}`)
+    if (hardWork(s) >= hardWork(full)) fail('each of them has less work than a full one', `${where}, day ${k + 1}: ${hardWork(s)} of ${hardWork(full)} s`)
+    if (!full.peakId && full.format !== 'amrap' && hardSets(s) > hardSets(full) - (k ? 0 : 1)) fail('and fewer hard sets', `${where}, day ${k + 1}: ${hardSets(s)} of ${hardSets(full)}`)
+    if (k && hardWork(right[k].s) < hardWork(s)) fail('"easy" on a day of coming back adds nothing to the next', `${where}, day ${k + 1}: ${hardWork(right[k].s)} s, but ${hardWork(s)} after "easy"`)
+  })
+}
+
+// Moving up a ladder keeps what someone already does well; the last rung goes on growing.
+{
+  const up = (did) => { const p = athlete({ level: 'advanced', tiers: { ...START_TIERS.advanced }, mastery: {}, loads: {}, history: did ? [{ date: '2027-01-20', rpe: 1, tech: 1, done: { burpee: did } }] : [] }); const k = TREES.engine.steps.indexOf('burpee') - 1, ex = TREES.engine.steps[k]; p.tiers.engine = k; p.loads[ex] = 1; p.mastery.engine = { clean: LADDER_CLEAN - 1 }; const f = applyFeedback(p, { trees: ['engine'], plan: { [ex]: TREES.engine.goals[k] } }, 1, 1, [], { [ex]: TREES.engine.goals[k] }, '2027-01-25'); return [p.loads.burpee, f.promoted.length, TREES.engine.goals[k + 1]] }
+  const [fresh, a] = up(0), [known, b, goal] = up(16)
+  if (a !== 1 || b !== 1 || fresh !== 0.65 || Math.abs(known - Math.min(1.3, (0.8 * 16) / goal)) > 0.011) fail('a new rung starts at 65% of its goal, or 80% of recent clean sets', JSON.stringify([fresh, known, goal]))
+  const p = athlete({ level: 'advanced', tiers: { ...START_TIERS.advanced }, mastery: {}, loads: {}, history: [] }), top = TREES.push.steps.length - 1, ex = TREES.push.steps[top]
+  p.tiers.push = top; p.loads[ex] = 1
+  let from = 0
+  const grow = (rpe) => { for (let k = 0; k < 12; k++) applyFeedback(p, { trees: ['push'], plan: { [ex]: 99 } }, rpe, 1, [], { [ex]: Math.ceil(TREES.push.goals[top] * p.loads[ex]) }, addDays('2027-02-01', (from += 3))); return p.loads[ex] }
+  if (grow(3) !== 1 || grow(1) !== 1.3) fail('the last rung grows past its goal when it feels light, by at most 30%', `${p.loads[ex]}`)
+}
+
 // ---------- Honest words ----------
 {
-  const text = fs.readFileSync(new URL('../src/lib/i18n.js', import.meta.url), 'utf8')
+  const files = ['i18n.js', ...fs.readdirSync(new URL('../src/lib/i18n/', import.meta.url)).map((f) => `i18n/${f}`)]
+  const text = files.map((f) => fs.readFileSync(new URL(`../src/lib/${f}`, import.meta.url), 'utf8')).join('\n')
   const all = text + fs.readFileSync(new URL('../src/data/journeys.js', import.meta.url), 'utf8') + fs.readFileSync(new URL('../store/listing.md', import.meta.url), 'utf8')
   for (const bad of [/fix(es)? posture/i, /posture/i, /पोस्चर/, /find your level/i, /स्तर पता चले/, /अपना स्तर पहचानें/, /balanced (muscle|body)/i, /complete (muscle|body)/i]) { const m = all.match(bad); if (m) fail('no claim the training cannot back', m[0]) }
   if (!/noPull: \['[^']*pull/.test(text)) fail('the journey page says there is no pulling work', 'noPull missing')
+  const seen = new Set() // the words that change with accounts on are written again on purpose
+  for (const [, key] of text.replace(/^if \(ACCOUNTS_ON\)[^]*?^\}\)/m, '').matchAll(/^ {2}(\w+): \[/gm)) { if (seen.has(key)) fail('a string is written once, in one file', key); seen.add(key) }
   for (const [, key, rest] of text.matchAll(/^ {2}(\w+): \[(.*)\],?$/gm)) if (!/[\u0900-\u097F]/.test(rest) && !['fmt_amrap', 'fmt_emom'].includes(key)) fail('every string has Hindi', key)
 }
 

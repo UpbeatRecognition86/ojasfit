@@ -31,10 +31,13 @@ const CAPTIONS = {
   ],
 }
 
+// Always a Monday, a day with a workout in this plan.
+const NOW = new Date(); NOW.setDate(NOW.getDate() - ((NOW.getDay() + 6) % 7)); NOW.setHours(18, 0, 0, 0)
+
 function seed(lang) {
-  const day = (n) => { const d = new Date(); d.setDate(d.getDate() - n); return d.toISOString().slice(0, 10) }
+  const day = (n) => { const d = new Date(NOW); d.setDate(d.getDate() - n); return d.toISOString().slice(0, 10) }
   const history = []
-  const daysAgo = [15, 13, 11, 9, 8, 6, 4, 3, 2, 1]
+  const daysAgo = [18, 17, 14, 13, 11, 10, 7, 6, 4, 3]
   daysAgo.forEach((n, i) => {
     const minutes = 15 + (i % 4)
     history.push({ id: i + 1, date: day(n), title: { en: 'Burn Circuit', hi: 'बर्न सर्किट' }, jid: 'shred', format: 'intervals', minutes, seconds: minutes * 60, kcal: minutes * 5, points: minutes * 10, reps: 140 + i * 6, rpe: 3, tech: 1 })
@@ -49,6 +52,20 @@ function seed(lang) {
   }
 }
 
+async function signIn(p, lang) {
+  const mail = p.locator('button:has(svg.lucide-mail)')
+  await mail.or(p.locator('.tabbar')).first().waitFor()
+  if (!(await mail.count())) return // a build without accounts opens at once
+  await mail.click()
+  await p.locator('input[type=email]').fill(`shots-${lang}-${Date.now()}@example.com`)
+  await p.locator('input[type=password]').fill('screenshots1')
+  await p.locator('.btn').last().click()
+  await p.locator('input[autocomplete="name"]').waitFor()
+  await p.locator('input[autocomplete="name"]').fill(lang === 'hi' ? 'आयुष' : 'Ayush')
+  await p.locator('input[autocomplete="tel-national"]').fill('9812345678')
+  await p.locator('.btn').last().click()
+}
+
 async function captureRaw(browser, lang) {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 760 }, deviceScaleFactor: 2 })
   const p = await ctx.newPage()
@@ -57,57 +74,59 @@ async function captureRaw(browser, lang) {
   await p.evaluate((s) => { localStorage.kasrat_v1 = JSON.stringify(s) }, seed(lang))
   await p.reload()
   // Sign up (the seeded progress on this phone moves into the new account), then the details step.
-  await p.locator('button:has(svg.lucide-mail)').click()
-  await p.locator('input[type=email]').fill(`shots-${lang}-${Date.now()}@example.com`)
-  await p.locator('input[type=password]').fill('screenshots1')
-  await p.locator('.btn').last().click()
-  await p.locator('input[autocomplete="name"]').waitFor()
-  await p.locator('input[autocomplete="name"]').fill(lang === 'hi' ? 'आयुष' : 'Ayush')
-  await p.locator('input[autocomplete="tel-national"]').fill('9812345678')
-  await p.locator('.btn').last().click()
+  await signIn(p, lang)
   await p.locator('.tabbar').waitFor()
-  await p.clock.install()
+  await p.clock.install({ time: NOW })
+  await p.reload()
+  await p.locator('.tabbar').waitFor()
   await p.clock.runFor(800)
   const shots = []
   // Screen and switch transitions run on real time, so freeze them before each capture.
   const snap = async () => { await p.clock.runFor(700); await p.waitForTimeout(450); shots.push(await p.screenshot({ animations: 'disabled' })) }
   const tab = (n) => p.locator('.tabbar button').nth(n).click()
-  const tapDone = async () => { const go = p.locator('.btn-circle.go'); await p.clock.runFor(1500); await go.click(); await p.waitForTimeout(20) }
+  const dock = (cls) => p.locator('.float-dock .btn' + cls).first().click()
 
   await snap() // 1 dashboard
-  // 2 player: start today's session and stop on the first rep-counted move of the workout
-  await p.locator('.hero-card .btn.lg').first().click(); await p.clock.runFor(500)
-  await p.locator('.sticky-cta .btn').click(); await p.clock.runFor(5600)
-  for (let g = 0; g < 80; g++) {
-    if ((await p.locator('.player.work .repnum').count()) && !(await p.locator('.repnum small').count()) && (await p.locator('.hud .grow').innerText()).match(/\d/)) break
-    await p.clock.runFor(5000); await p.waitForTimeout(20)
-  }
-  await snap()
-  // 3 adapt sheet (from the dashboard)
-  await p.locator('.hud .iconbtn').click(); await p.clock.runFor(300)
-  await p.locator('.sheet .btn.ghost').click(); await p.clock.runFor(400)
-  await p.goBack(); await p.clock.runFor(500)
-  await p.locator('.hero-card .btn.ghost').first().click(); await p.clock.runFor(400)
+  // 3 the change sheet, closed without using it
+  await dock('.ghost'); await p.clock.runFor(400)
   await p.locator('.sheet .opt').first().click()
   await p.locator('.sheet .seg button').nth(2).click()
   await p.locator('.sheet .pill').first().click()
   await snap()
-  await p.locator('.sheet-bg').click({ position: { x: 5, y: 5 } }); await p.clock.runFor(400)
-  // 4 + 5: play a quick Peak through to the rating screen and the recap
-  await tab(2); await p.clock.runFor(400)
-  await p.locator('.li', { hasText: /Nilgiri|नीलगिरि/ }).click(); await p.clock.runFor(400)
-  await p.locator('.sticky-cta .btn').click(); await p.clock.runFor(5600)
-  for (let g = 0; g < 400 && !(await p.locator('.seg').count()); g++) {
-    const go = p.locator('.btn-circle.go')
-    if (/Done|हो गया/.test((await go.getAttribute('aria-label').catch(() => '')) || '')) await tapDone(); else { await p.clock.runFor(5000); await p.waitForTimeout(20) }
+  const sheet = shots.pop()
+  await p.keyboard.press('Escape'); await p.clock.runFor(600); await p.waitForTimeout(400)
+  // 2 player: start today's session and stop on the first rep-counted move of the workout
+  await dock('.go'); await p.waitForTimeout(500)
+  for (let g = 0; g < 400; g++) {
+    if ((await p.locator('.player.work .pp:not(.out) .pl-num').count()) && /times|बार/.test(await p.locator('.player .pp:not(.out)').last().innerText())) break
+    await p.clock.runFor(3000); await p.waitForTimeout(20)
   }
+  await p.clock.runFor(9000)
+  await snap()
+  shots.push(sheet)
+  await p.locator('.pl-fix .pl-icon').first().click(); await p.clock.runFor(400)
+  await p.locator('.sheet .btn.ghost').click(); await p.clock.runFor(600); await p.waitForTimeout(500)
+  // 4 + 5: play a quick Peak through to the rating and what it changes
+  await tab(2); await p.clock.runFor(400)
+  await p.locator('.seg button').nth(1).click(); await p.clock.runFor(200)
+  await p.locator('.li', { hasText: /Nilgiri|नीलगिरि/ }).click(); await p.clock.runFor(400); await p.waitForTimeout(500)
+  await dock('')
+  for (let g = 0; g < 900 && !(await p.locator('.cheer').count()); g++) {
+    const done = p.locator('.pp:not(.out) .pp-btn.done')
+    await p.clock.runFor(20000); await p.waitForTimeout(20)
+    if (await done.count()) await done.first().click({ timeout: 500 }).catch(() => {})
+  }
+  await p.clock.runFor(4000); await p.waitForTimeout(300)
   await snap() // 4 rating
-  await p.locator('.btn.lg').click(); await p.clock.runFor(3200)
+  await p.locator('.five button').nth(1).click(); await p.clock.runFor(900); await p.waitForTimeout(500)
+  await p.locator('.answers button').first().click(); await dock(''); await p.clock.runFor(900); await p.waitForTimeout(500)
+  if (await p.locator('.level').count()) { await p.locator('.level .btn.lg').click(); await p.clock.runFor(900); await p.waitForTimeout(500) }
   await snap() // 5 recap
-  await p.locator('.btn.ghost').last().click(); await p.clock.runFor(500)
+  await p.locator('.float-dock .btn').last().click(); await p.clock.runFor(500); await p.waitForTimeout(500)
   // 6 skill ladders
   await tab(2); await p.clock.runFor(300)
-  await p.locator('.ladder-card button').first().click()
+  await p.locator('.seg button').first().click(); await p.clock.runFor(200)
+  await p.locator('.rungcard-head').first().click()
   await snap()
   await ctx.close()
   return shots
