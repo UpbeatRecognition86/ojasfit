@@ -86,6 +86,7 @@ const S = {
   swappedFor: ['In place of {x}', '{x} की जगह'],
   halfway: ['Halfway', 'आधा हो गया'],
   switchSides: ['Switch sides', 'अब दूसरी तरफ़'],
+  lastCool: ['Last one. Slow and easy.', 'आख़िरी है। आराम से, धीरे-धीरे।'],
   lastOne: ['Last one. Finish strong!', 'आख़िरी है। पूरा दम लगाइए!'],
   coach: ['Coach', 'कोच'],
   c_journeyDone: ['{name}, you finished the whole journey. That takes real discipline. Pick the next one when you are ready.', '{name}, आपने पूरी यात्रा पूरी कर ली। यह सच्चा अनुशासन है। तैयार हों तो अगली चुनिए।'],

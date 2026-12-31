@@ -84,6 +84,7 @@ export default function Player({ live, onExit, onFinish }) {
   const [i, setI] = useState(from.i || 0)
   const [phase, setPhase] = useState('ready') // ready | work | rest
   const [kind, setKind] = useState(null) // of a rest: rest | change (the next move slides in) | gate (before a clock starts)
+  const [coreSec, setCoreSec] = useState(Math.floor((live.pos?.core || 0) / 1000))
   const [left, setLeft] = useState(READY)
   const [total, setTotal] = useState(READY)
   const [capLeft, setCapLeft] = useState(from.cap != null ? Math.ceil(from.cap / 1000) : session.cap)
@@ -333,7 +334,7 @@ export default function Player({ live, onExit, onFinish }) {
           // Time asleep counts in full against a Peak or an AMRAP; elsewhere a forgotten phone does not
           // turn a rest or a set into an hour of training.
           k.all += c.core || c.loop ? dt : Math.min(dt, c.timed ? Math.max(0, k.left) : AWAY * 1000)
-          if (c.core) k.core += dt
+          if (c.core) { k.core += dt; setCoreSec(Math.floor(k.core / 1000)) } // the clock on screen has to run too
           if (c.loop) { k.cap -= dt; setCapLeft(Math.ceil(k.cap / 1000)) }
         }
         if (c.timed) { k.left -= dt; setLeft(Math.ceil(k.left / 1000)) }
@@ -401,7 +402,7 @@ export default function Player({ live, onExit, onFinish }) {
     : t(shown.section)
   const progress = step.loop && phase === 'work' ? 1 - capLeft / session.cap : (i + (phase === 'ready' ? 0 : 1)) / steps.length
   const isLast = next(i) < 0
-  const clockNow = session.forTime && step.timed && phase === 'work' ? clock(T.current.core / 1000) : step.loop && phase === 'work' ? clock(capLeft) : ''
+  const clockNow = session.forTime && step.timed && phase === 'work' ? clock(coreSec) : step.loop && phase === 'work' ? clock(capLeft) : ''
   const secs = (n) => (n > 99 ? clock(n) : Math.max(0, n))
   const waiting = step.type === 'emom' && emomDone && phase === 'work'
   const counting = !!pace && !waiting && (moving || reps > 0)
@@ -420,7 +421,7 @@ export default function Player({ live, onExit, onFinish }) {
     : caption ? <strong>{caption.text}</strong>
     : cueing ? L(ex.cue)
     : step.type === 'emom' ? (step.reps ? t('emomDo', { n: step.reps }) : t('emomHold', { n: step.hold }))
-    : isLast ? <strong>{t('lastOne')}</strong>
+    : isLast ? <strong>{t(step.section === 'cool' ? 'lastCool' : 'lastOne')}</strong>
     : upcoming ? <>{t('next')}: <strong>{nameOf(upcoming)}</strong></> : null
   // How full the bar is: reps done (it glides through the one under way) or time left.
   const bar = pace && !waiting ? { width: `${(Math.min(pace.n, reps + (moving && !paused && !asking ? 1 : 0)) / pace.n) * 100}%`, transitionDuration: moving && !paused && !asking ? `${pace.spr}ms` : '0.2s' }

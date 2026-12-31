@@ -1,6 +1,6 @@
 import { useEffect, useState, useRef, useMemo } from 'react'
 import { ArrowLeft, Play, Check, Flame, Clock, ChevronRight, ChevronDown, Search, Share2, Sparkles, SlidersHorizontal, Trophy, TrendingUp, TrendingDown, Lock, Repeat, Moon, CheckCircle2 } from 'lucide-react'
-import { useStore, activeProfile, stats, dayStr, addDays, weekStart } from '../lib/store.jsx'
+import { useStore, activeProfile, stats, dayStr, addDays } from '../lib/store.jsx'
 import { useT, TIPS } from '../lib/i18n.js'
 import { JOURNEYS, JMAP, PEAKS, DRILLS, SPLITS, pbKey, phaseOf, recommend } from '../data/journeys.js'
 import { EXERCISES, EX, TREES, LADDER_CLEAN } from '../data/exercises.js'
@@ -102,7 +102,6 @@ export function Home({ nav, today }) {
   const [adapting, setAdapting] = useState(false)
   const p = activeProfile(state)
   const st = stats(p)
-  const ws = weekStart()
   const j = JMAP[p.journeyId] || JOURNEYS[0]
   const total = totalSessions(j, p)
   const idx = Math.min(p.progress[j.id] || 0, total)
@@ -114,8 +113,10 @@ export function Home({ nav, today }) {
   const phase = phaseOf(week, j.weeks)
   const pct = Math.round((idx / total) * 100)
   const lastH = p.history[p.history.length - 1]
-  const weekDone = !!(!finished && idx > 0 && idx % dpw === 0 && lastH?.weekDone && lastH.date >= ws)
-  const msg = coachMessage(p, { finished, weekDone, dpw, left: dpw - (idx % dpw), comeback: session?.light === 'comeback' })
+  // The same count as the strip and the weekly goal: days trained this week, not the place in the journey.
+  const trained = st.weekCount
+  const weekDone = !finished && trained >= dpw
+  const msg = coachMessage(p, { finished, weekDone, dpw, left: Math.max(0, dpw - trained), comeback: session?.light === 'comeback' })
   const n = adaptCount(adapt)
   const days = planWeek(p, j, idx, total, today)
   const sessionsByIdx = useMemo(() => Object.fromEntries(days.filter((d) => d.kind === 'session').map((d, k) => [d.idx, k === 0 && d.date === today ? session : buildSession(j, d.idx, p, d.date === today ? adapt : {}, { date: d.date })])), [p, j, idx, adapt, session, today]) // eslint-disable-line react-hooks/exhaustive-deps
