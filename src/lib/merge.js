@@ -4,6 +4,8 @@
 // Kept from both sides: workouts (by id), weights (by date), best times, finished journeys.
 // Moves and body parts on hold are combined one by one (holds.js): pain is never forgotten.
 // The learned counting pace follows the phone that trained last, rated or not (tempo).
+// A rating and what it changed belong together: when both phones rated the same workout, the later answer
+// is kept whole (ratedAt).
 // Taken whole from one side, the one changed last: a profile's settings, its coaching state,
 // the app settings. Each has its own time stamp, so a renamed profile does not undo coaching.
 // Stamps, all in milliseconds:
@@ -56,13 +58,16 @@ export function rescaleProgress(progress, from, to) {
 }
 const daysOf = (p) => Math.min(6, Math.max(2, p.days || 3))
 
+const RATING = ['rpe', 'tech', 'flags', 'fb', 'diff', 'next', 'ratedAt']
 function mergeEntry(a, b) {
   if (!a || !b || JSON.stringify(a) === JSON.stringify(b)) return a || b
   const x = text(a), y = text(b)
   if (x === y) return a
   // The rated copy leads, then the one with more detail.
   const d = (a.rpe != null) - (b.rpe != null) || x.length - y.length || (x < y ? -1 : 1)
-  return d < 0 ? { ...a, ...b } : { ...b, ...a }
+  const out = d < 0 ? { ...a, ...b } : { ...b, ...a }
+  const later = a.rpe != null && b.rpe != null ? (a.ratedAt || 0) - (b.ratedAt || 0) : 0
+  return later ? { ...omit(out, RATING), ...only(later > 0 ? a : b, RATING) } : out
 }
 
 function mergeProfile(a, b) {
@@ -85,6 +90,8 @@ function mergeProfile(a, b) {
     updatedAt: Math.max(...[a, b].map((p) => p.updatedAt ?? lastId(p))),
     coachAt: Math.max(...[a, b].map((p) => p.coachAt ?? lastId(p))),
   }
+  // A one-off change for the next workout belongs to the coaching it came with.
+  if (!c1.nudge) delete out.nudge
   // What hurts on one phone is on hold on all of them, and coaching given without knowing is taken back.
   const news = joinHolds(out, a, b, c1)
   if (news.length) takeBack(out, news)
@@ -179,6 +186,8 @@ const MAX_CHARS = 890000, MAX_BYTES = 1000000
 const SHORT = ['id', 'date', 'title', 'jid', 'idx', 'pid', 'split', 'minutes', 'seconds', 'time', 'kcal', 'points', 'pb', 'reps', 'loops', 'rpe', 'tech', 'weekDone', 'goal', 'first', 'noTime', 'done', 'fb']
 const TOTALS = ['id', 'date', 'minutes', 'kcal', 'points', 'pid', 'split', 'time', 'goal', 'rpe', 'tech', 'done', 'fb']
 // Full detail for [days] or the last [n] workouts, short for the next, totals only for the rest.
+// What changed after a workout is only shown for the last few.
+export const DIFFS = 10
 const LEVELS = [{ full: [90, 30], short: [Infinity, 0] }, { full: [30, 20], short: [365, 30] }, { full: [0, 12], short: [0, 30] }]
 
 function compact(state, today, level) {
@@ -197,7 +206,7 @@ function compact(state, today, level) {
     const firsts = firstClean(p.history || [])
     return { ...p, history: (p.history || []).map((h, i, all) => {
       const back = all.length - i
-      if (back <= full[1] || age(h) <= full[0]) return h
+      if (back <= full[1] || age(h) <= full[0]) return back > DIFFS && (h.diff || h.next) ? omit(h, ['diff', 'next']) : h
       return pick(slim(h, firsts), back <= short[1] || age(h) <= short[0] ? SHORT : TOTALS)
     }) }
   }) }

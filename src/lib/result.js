@@ -64,6 +64,50 @@ export function dropStruck(p) {
   }
 }
 
+// ---------- What the finish page says ----------
+// The move that stands for a workout: a ladder move of its main part, never one of the drill. Workouts
+// saved before moves were marked as `main` go by the ladders they trained.
+export function leadMove(h, ok = () => true) {
+  const all = (h.moves || []).filter((m) => ok(m.ex))
+  const main = all.filter((m) => m.main)
+  const list = main.length ? main : all
+  return (list.find((m) => m.tree && (m.main || h.trees?.includes(m.tree))) || list[0])?.ex || null
+}
+
+// How this workout compares with the last time the same one was done, only where that is good news or
+// neutral: { kind: 'first' }, { kind: 'more', of: 'rounds' | 'reps', n }, { kind: 'same', of } or
+// { kind: 'count', n } (how many times it has been done). A Peak time has its own words (recordKind).
+export function compareLast(p, h) {
+  const name = (x) => `${x.title?.en}|${x.pid || ''}|${x.split || ''}`
+  const before = p.history.filter((x) => x.id < h.id && name(x) === name(h))
+  const last = before.at(-1)
+  if (!last) return { kind: 'first' }
+  const of = h.loops > 0 ? 'rounds' : 'reps'
+  const [a, b] = of === 'rounds' ? [last.loops, h.loops] : [last.reps, h.reps]
+  // A light week asks for less, so it is not measured against a full one.
+  if (a > 0 && b > 0 && !h.light && !last.light) {
+    if (b > a) return { kind: 'more', of, n: b - a }
+    if (b === a) return { kind: 'same', of }
+  }
+  return { kind: 'count', n: before.length + 1 }
+}
+
+// Different days trained in the week of a workout, up to that workout: { n, goal }.
+export function weekOf(p, h) {
+  const w = monday(h.date)
+  const days = new Set(p.history.filter((x) => x.id <= h.id && monday(x.date) === w).map((x) => x.date))
+  return { n: days.size, goal: h.goal || p.days || 3 }
+}
+
+// The person as they were before their last workout, for what is new since: badges and rank.
+export function beforeLast(p, h) {
+  const history = p.history.filter((x) => x !== h)
+  const pbs = { ...p.pbs }
+  if (h.pid && h.first) delete pbs[keyOf(h)]
+  const over = h.jid && (p.completed || []).includes(h.jid) && !history.some((x) => x.jid === h.jid && x.idx >= h.idx)
+  return { ...p, history, pbs, points: (p.points || 0) - (h.points || 0), completed: over ? p.completed.filter((j) => j !== h.jid) : p.completed }
+}
+
 // ---------- Weeks in a row ----------
 const at = (str) => { const [y, m, d] = str.split('-').map(Number); return Date.UTC(y, m - 1, d) }
 const monday = (str) => { const t = at(str); return t - ((new Date(t).getUTCDay() + 6) % 7) * 864e5 }

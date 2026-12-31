@@ -81,6 +81,25 @@ Suggested length at onboarding: beginner 30, some experience 45, regular 60.
 10. The first session after 10 or more days away is lighter: the same cut in sets, and 15% fewer reps. A Peak on that day
     uses its shortest split. Any light day has at most half the usual burpees and jump squats **(judgement)**.
 
+## Every rating is answered
+
+Checked by `scripts/check-nextdiff.mjs`.
+
+1. After "very hard" or "exhausting" (4 or 5), broken form, or a move marked too hard or hurt, the very next
+   workout asks for less: fewer reps, shorter holds, fewer rounds, an easier Peak camp or an easier move.
+   Nothing in it asks for more than before.
+2. After 1 or 2 with strict form, something goes up, inside every limit above. A day that is already full
+   (the longest Peak camp with no extra work) passes it on to the first workout after it that has room.
+3. After 3 the plan may stay the same, and the app says so. When form slipped, nothing goes up.
+4. When the usual coaching leaves the next workout unchanged, that one workout gets a one-off change: one
+   to three reps a set (or steps of five seconds, or pairs of reps), one camp, one round, or one pair of
+   extra moves **(judgement)**. It ends with that workout, or after 21 days.
+5. The first and the last workout of a journey are the same test, so no rating changes them.
+6. The app announces a change only when it is found by comparing the built workout before and after the
+   rating, and stops showing it once the plan no longer holds it.
+7. A rating may change the rest after hard sets (60, 75 or 90 seconds). The number of sets is planned with
+   75 seconds, so more rest never adds or removes work.
+
 ## Honest words
 
 No claim about posture, and none of complete or balanced muscle building. The journey page says that
