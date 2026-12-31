@@ -31,7 +31,7 @@ export async function recapImage(card) {
   // result
   c.fillStyle = '#ff5a6e'; c.font = font(750, 46); c.fillText(card.kicker, X, 1352)
   c.fillStyle = '#f4f5ff'
-  const size = fit(card.big, 800, 230, card.unit ? 560 : 936, 120)
+  const size = fit(card.big, 800, 230, card.unit ? 560 : 936, card.unit ? 120 : 72) // the name of a move can be long
   c.fillText(card.big, X - 8, 1352 + 34 + size * 0.72)
   if (card.unit) { const x = X + 20 + c.measureText(card.big).width; c.fillStyle = '#c3c8e6'; fit(card.unit, 700, 58, W - X - x); c.fillText(card.unit, x, 1352 + 34 + size * 0.72) }
   c.fillStyle = '#f4f5ff'; fit(card.title, 750, 56, W - 2 * X); c.fillText(card.title, X, 1630)

@@ -336,4 +336,41 @@ test('holds saved by the earlier version are kept, and still combine', () => {
   assert.deepEqual(heldOn(both(back(now, T0 + DAY, { ex: 'incline_pushup' }), now), T0 + DAY), ['wrists'])
 })
 
+// ---------- ratings, and what they changed ----------
+const RATED = (rpe, at) => ({ rpe, tech: 1, ratedAt: at, flags: [], fb: { change: rpe > 3 ? 'easier' : 'harder', extra: rpe }, diff: [{ kind: 'reps', id: 'squat', from: 12, to: rpe > 3 ? 11 : 13, dir: rpe > 3 ? 'down' : 'up' }], next: { say: rpe > 3 ? 'less' : 'more', jid: 'express', idx: 1 } })
+const rateIt = (s, id, rpe, at, nudge) => edit(s, at, (x) => { const p = x.profiles[0]; Object.assign(p.history.find((h) => h.id === id), RATED(rpe, at)); p.volume = 1 + (3 - rpe) / 10; if (nudge) p.nudge = nudge; else delete p.nudge })
+const entry = (s, id) => s.profiles[0].history.find((h) => h.id === id)
+test('one workout rated on two phones: one whole answer is kept, the later one, never a mix', () => {
+  const base = state([withWork(prof('a'), T0)])
+  const a = rateIt(base, T0, 5, T0 + 100, { jid: 'express', idx: 1, step: -1, until: '2026-01-20' }), b = rateIt(base, T0, 1, T0 + 200)
+  const m = both(a, b)
+  const { rpe, fb, diff, next, ratedAt } = entry(m, T0)
+  assert.deepEqual({ rpe, tech: 1, ratedAt, flags: [], fb, diff, next }, RATED(1, T0 + 200))
+  // The plan is the one that answer gave, without a one-off change left over from the other.
+  assert.deepEqual([m.profiles[0].volume, m.profiles[0].nudge], [1.2, undefined])
+  const c = rateIt(base, T0, 4, T0 + 300, { jid: 'express', idx: 1, step: -2, until: '2026-01-20' })
+  for (const x of [merge(merge(a, b), c), merge(a, merge(b, c)), merge(merge(c, a), b)]) { assert.deepEqual(entry(x, T0).next.say, 'less'); assert.equal(x.profiles[0].nudge.step, -2); same(x, merge(merge(a, b), c)) }
+})
+test('an unrated copy never takes a rating away, and unrated workouts stay unrated', () => {
+  const base = state([withWork(prof('a'), T0, T0 + DAY)])
+  const m = both(rateIt(base, T0, 4, T0 + DAY + 5), edit(base, T0 + 3 * DAY, (s) => { s.profiles[0].name = 'Asha' }))
+  assert.deepEqual([entry(m, T0).rpe, entry(m, T0).diff.length, entry(m, T0 + DAY).rpe, entry(m, T0 + DAY).diff], [4, 1, undefined, undefined])
+})
+test('a rating saved by an earlier version, without a time or a list of changes, still merges', () => {
+  const base = state([withWork(prof('a'), T0)])
+  const old = structuredClone(base); Object.assign(entry(old, T0), { rpe: 3, tech: 1, fb: { change: 'same' } })
+  assert.equal(entry(both(old, base), T0).rpe, 3)
+  const m = both(old, rateIt(base, T0, 5, T0 + 100))
+  assert.deepEqual([entry(m, T0).rpe, entry(m, T0).fb.change], [5, 'easier'])
+  // The same rating, once shortened: the details come back.
+  const short = structuredClone(rateIt(base, T0, 5, T0 + 100)); for (const k of ['diff', 'next', 'flags']) delete entry(short, T0)[k]
+  assert.equal(entry(both(short, rateIt(base, T0, 5, T0 + 100)), T0).diff.length, 1)
+})
+test('the cloud keeps what changed for the last ten workouts only', () => {
+  const s = state([prof('a', { history: Array.from({ length: 14 }, (_, i) => work(T0 + i * DAY, RATED(4, T0 + i * DAY))) })])
+  const kept = JSON.parse(pack(s, '2026-01-15')).profiles[0].history.map((h) => !!h.diff && !!h.next)
+  assert.deepEqual(kept, [...Array(4).fill(false), ...Array(10).fill(true)])
+  assert.equal(JSON.parse(pack(s, '2026-01-15')).profiles[0].history[0].fb.change, 'easier')
+})
+
 if (!process.exitCode) console.log(`Progress merge: ${n} checks hold.`)
