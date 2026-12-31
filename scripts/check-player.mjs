@@ -1,6 +1,7 @@
 // Checks what a finished workout counts for: enough work done, honest Peak times, weeks in a row.
 // Usage: node scripts/check-player.mjs
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { JMAP, PMAP, PEAKS, SPLITS, pbKey } from '../src/data/journeys.js'
 import { buildSession, applyHolds, clearHold } from '../src/lib/plan.js'
 import { setHold } from '../src/lib/holds.js'
@@ -46,6 +47,13 @@ const key = pbKey('nilgiri', 'summit')
   assert.equal(p.pbs[key], 580); assert.equal(p.history[1].time, null); assert.equal(p.history.length, 3); assert.equal(p.pbs[pbKey('nilgiri', 'base')], 200)
   p.pbs[key] = 19; assert.ok(hasStruck(p)); dropStruck(p); assert.equal(p.pbs[key], 580); assert.ok(!hasStruck(p))
   const q = { pbs: { [key]: 1 }, history: [run(1, 1, { pb: true })] }; removeTime(q, key); assert.ok(!(key in q.pbs))
+}
+
+// Warm-up and cool-down moves have a moving picture: only the main part may use two photos.
+{
+  const clips = JSON.parse(readFileSync(new URL('../src/data/clips.json', import.meta.url)))
+  for (const j of Object.values(JMAP)) for (const level of ['beginner', 'inter', 'advanced']) for (const length of [15, 30, 45, 60]) for (const quiet of [false, true]) for (let n = 0; n < 16; n++)
+    for (const s of buildSession(j, n, { ...who, journeyId: j.id, level, length, quiet }).steps) if (['warm', 'cool'].includes(s.section)) assert.ok(clips[s.ex], `${j.id} ${n} ${level}: ${s.ex} in ${s.section} has no clip`)
 }
 
 // Weeks in a row. 28 Dec 2026 is a Monday.

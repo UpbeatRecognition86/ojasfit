@@ -147,13 +147,14 @@ function pairUp(moves) {
   return out
 }
 
-// Warm-up: general movement, then an easy rehearsal of a squat, a hinge and a push-up.
+// Warm-up: general movement, then an easy rehearsal of a squat, a hinge and a push-up. The warm-up, the
+// cool-down and everything that only fills time use moves that have a clip.
 const REHEARSE = ['squat', 'glute_bridge', 'wall_pushup']
 const warmPlan = (size, jacks) => size === 'short'
   ? { min: 90, list: [['march', 30], ['squat', 8], ['wall_pushup', 6], ['glute_bridge', 8]] }
   : size === 'mid'
-    ? { min: 185, list: [['march', 40], ['arm_circles', 30], [jacks ? 'jumping_jacks' : 'torso_twist', 30], ['squat', 8], ['wall_pushup', 8], ['glute_bridge', 8]] }
-    : { min: 295, list: [['march', 60], ['arm_circles', 40], ['torso_twist', 40], [jacks ? 'jumping_jacks' : 'side_bend', 30], ['knee_drive', 20], ['squat', 8], ['wall_pushup', 8], ['glute_bridge', 10]] }
+    ? { min: 185, list: [['march', 40], ['arm_circles', 30], [jacks ? 'jumping_jacks' : 'step_jacks', 30], ['squat', 8], ['wall_pushup', 8], ['glute_bridge', 8]] }
+    : { min: 295, list: [['march', 60], ['arm_circles', 40], ['overhead_stretch', 30], [jacks ? 'jumping_jacks' : 'step_jacks', 40], ['knee_drive', 20], ['squat', 8], ['wall_pushup', 8], ['glute_bridge', 10]] }
 
 // Build a playable session. `tpl` is a journey or a Peak. opts.split picks the split of a standalone
 // Peak, opts.date the day it is for, opts.phase overrides the training phase (used by the gate).
@@ -256,7 +257,7 @@ export function buildSession(tpl, index, profile, adapt = {}, opts = {}) {
   if (peak) main = peak.items.map(fixedMove).filter((m, k, all) => m && all.findIndex((x) => x?.id === m.id) === k)
   else main = unique((lvlN === 1 && src.easy && src.items.some(unearned) ? src.easy : src.items))
   // If exclusions leave too few moves, top up with ones that load nothing sore.
-  for (const f of ['knee_drive', 'glute_bridge', 'calf_raise', 'march', 'step_jacks', 'side_bend']) {
+  for (const f of ['knee_drive', 'glute_bridge', 'calf_raise', 'march', 'step_jacks', 'overhead_stretch']) {
     if (main.length >= (format === 'emom' ? 2 : 3)) break
     const id = resolve(f, ctx)
     if (id && !main.some((m) => m.id === id)) main.push({ id, wanted: id, slot: false, ...(peak ? { fixed: amount(EX[id], factor) } : {}) })
@@ -267,7 +268,7 @@ export function buildSession(tpl, index, profile, adapt = {}, opts = {}) {
     const loops = (min) => Math.ceil((min * 60 * 0.85) / Math.max(60, main.reduce((a, m) => a + secs(m.id, setOf(m)), 0)))
     let min = express ? 11 : ctx.time === 20 ? 10 : [10, 12, 16][size]
     // Too many rounds of one pattern: change the repeated move for one that loads something else.
-    for (const f of ['knee_drive', 'march', 'calf_raise', 'step_jacks', 'glute_bridge', 'side_bend']) {
+    for (const f of ['knee_drive', 'march', 'calf_raise', 'step_jacks', 'glute_bridge', 'overhead_stretch']) {
       const c = tally(main.map((m) => [m.id, 0, loops(min)])).sets
       const over = main.findLastIndex((m) => c[PATTERN[m.id]] > setCap)
       const id = resolve(f, ctx)
@@ -365,7 +366,7 @@ export function buildSession(tpl, index, profile, adapt = {}, opts = {}) {
     // The ladder trained longest ago goes first.
     const at = (tr) => profile.mastery?.[tr]?.at || ''
     const turn = tpl.ladders.map((_, k) => tpl.ladders[(k + index) % tpl.ladders.length]).sort((a, b) => at(a).localeCompare(at(b)))
-    const cands = unique([...turn.filter((tr) => ladder[tr].st && !ladder[tr].frozen && !(tr === 'legs' && legDay)).map((tr) => '@' + tr), 'calf_raise', 'bird_dog', 'glute_bridge', '@push-1', 'shadow_boxing', 'side_bend'])
+    const cands = unique([...turn.filter((tr) => ladder[tr].st && !ladder[tr].frozen && !(tr === 'legs' && legDay)).map((tr) => '@' + tr), 'calf_raise', 'bird_dog', 'glute_bridge', '@push-1', 'march', 'step_jacks'])
     while (pairs.length < PAIRS[lvlN][size]) {
       const left = target * 60 - nominal
       let block = null
@@ -414,7 +415,7 @@ export function buildSession(tpl, index, profile, adapt = {}, opts = {}) {
   const wp = warmPlan(ctx.time ? 'short' : target >= 45 ? 'long' : 'mid', tpl.jacks)
   const warmAdd = (raw, amt) => { const id = REHEARSE.includes(raw) && !fits(raw) ? null : resolve(raw, ctx); if (id && !steps.some((x) => x.ex === id)) push({ id, wanted: raw }, 'warm', { amount: id === raw ? amt : rounded(EX[id], EX[id].base), rest: 5 }) }
   wp.list.forEach(([id, amt]) => warmAdd(id, amt))
-  for (const [id, amt] of [['side_bend', 40], ['knee_drive', 20], ['calf_raise', 16], ['step_jacks', 30], ['torso_twist', 40], ['overhead_stretch', 30]]) if (secOf(steps) < wp.min) warmAdd(id, amt)
+  for (const [id, amt] of [['knee_drive', 20], ['calf_raise', 16], ['step_jacks', 30], ['overhead_stretch', 30], ['cat_cow', 40], ['breathing', 40]]) if (secOf(steps) < wp.min) warmAdd(id, amt)
 
   if (skill) {
     for (let r = 1; r <= skill.n; r++) push({ id: skill.ex, wanted: skill.ex }, 'skill', { amount: skill.amt, round: r, rounds: skill.n, rest: r < skill.n ? 45 : 20 })
@@ -449,7 +450,7 @@ export function buildSession(tpl, index, profile, adapt = {}, opts = {}) {
   const cool = []
   const coolAdd = (raw) => { const id = resolve(raw, ctx); if (id && EX[id].type === 'time' && EX[id].area === 'mobility' && !cool.includes(id)) cool.push(id) }
   coolList.forEach(coolAdd)
-  for (const id of ['overhead_stretch', 'side_bend', 'breathing']) if (cool.length < (ctx.time ? 2 : 3)) coolAdd(id)
+  for (const id of ['overhead_stretch', 'breathing', 'child_pose', 'downdog', 'forward_fold']) if (cool.length < (ctx.time ? 2 : 3)) coolAdd(id)
   // From here on the clock is the real one: with the time to get ready, to change over and to finish a
   // set, at this person's own pace.
   const sum = (list) => list.reduce((a, x) => a + x, 0)
@@ -464,7 +465,7 @@ export function buildSession(tpl, index, profile, adapt = {}, opts = {}) {
   const setRest = (v) => { pairRest = v; for (const x of between) x.rest = v }
   if (full && !light) {
     while (pairRest < 90 && between.length && spare() > between.length * 15 + 60) setRest(pairRest + 15)
-    for (const id of ['cat_cow', 'child_pose', 'downdog', 'side_bend', 'torso_twist', 'cobra', 'forward_fold']) if (spare() > 90 && cool.length < 10) coolAdd(id)
+    for (const id of ['cat_cow', 'child_pose', 'downdog', 'cobra', 'forward_fold']) if (spare() > 90 && cool.length < 10) coolAdd(id)
   }
   // Too long: rest gives first, then the cool-down, down to three stretches (two on a shortened day). If
   // it is still over, as reps have grown for weeks, the sets stay but those that are not on a ladder get
