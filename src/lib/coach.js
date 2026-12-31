@@ -42,12 +42,36 @@ export function changesIn(h, session, at) {
   return rows.map((r) => ({ ...r, ...(won.has(r.to_id) && { won: true }), ...(hurt.has(r.id) && { hurt: true }) })).sort((a, b) => other(a) - other(b) || rank(a) - rank(b))
 }
 
+// ---------- What this person really did ----------
+// A change is planned against the plan, but it is read as "more than last time". So a number only counts as
+// up or down when it is so against the last time that move was done.
+const wasIn = (h, id) => h.done?.[id] != null || !!h.moves?.some((m) => m.ex === id)
+const lastTime = (p, id) => (p.history || []).findLast((h) => wasIn(h, id))
+// { from, way: 'up' | 'down' }, or null when the last time says something else, or nothing.
+export function really(r, p) {
+  const h = lastTime(p, r.id), from = r.kind === 'rounds' ? h?.sets?.[r.id] : h?.done?.[r.id]
+  const way = r.to > from ? 'up' : r.to < from ? 'down' : null
+  return way && way === (r.to > r.from ? 'up' : 'down') ? { from, way } : null
+}
+// Never in a workout before. Workouts saved without their moves could have had it.
+export const isNew = (p, id) => (p.history || []).every((h) => (h.moves || h.done) && !wasIn(h, id))
+// What a workout asks of each move, warm-up and cool-down aside, in the way it is saved once done:
+// { id: { n: the largest amount, sets } }
+function asked(session) {
+  const out = {}
+  for (const s of session.steps) if (!s.off && s.section !== 'warm' && s.section !== 'cool') { const m = (out[s.ex] ||= { n: 0, sets: 0 }); m.sets++; m.n = Math.max(m.n, s.type === 'emom' ? s.reps ?? s.hold : s.amount) }
+  return out
+}
+
 const nameOf = (id) => ({ ex: id })
-export function changeLine(r) {
+export function changeLine(r, p) {
   if (r.split) return { key: 'say_camp', vars: { a: { camp: r.split[0] }, b: { camp: r.split[1] } } }
-  if (r.kind === 'swap') return { key: r.won ? 'say_new' : 'say_swap', vars: { x: nameOf(r.to_id), y: nameOf(r.id) } }
-  if (r.kind === 'in' || r.kind === 'out') return { key: r.kind === 'in' ? 'say_new' : 'say_out', vars: { x: nameOf(r.id) } }
-  return { key: `say_${r.kind}_${r.to > r.from ? 'up' : 'down'}`, vars: { x: nameOf(r.id), a: r.from, b: r.to } }
+  const to = r.to_id || r.id, x = nameOf(to)
+  if (r.kind === 'swap' && !r.won) return { key: 'say_swap', vars: { x, y: nameOf(r.id) } }
+  if (r.kind === 'swap' || r.kind === 'in') return { key: isNew(p, to) ? 'say_new' : r.won ? 'say_rung' : 'say_in', vars: { x } }
+  if (r.kind === 'out') return { key: 'say_out', vars: { x } }
+  const is = really(r, p)
+  return { key: `say_${r.kind}_${is ? is.way : 'now'}`, vars: { x, ...(is && { a: is.from }), b: r.to } }
 }
 
 function causeOf(h, change) {
@@ -127,20 +151,28 @@ export function coachSay(c) {
   const last = p.history[p.history.length - 1]
   if (c.adapt && askedFor(c.adapt)) return adaptedLines(c.adapt, c.usual, session)
   if (!last) return session.benchmark ? [{ key: 'say_first', vars: { w: { title: session.title } } }, { key: 'say_again', vars: { n: c.benchAgain } }] : [{ key: 'say_welcome', vars: { name } }, about]
-  if (session.light === 'comeback') return [{ key: 'say_back', vars: { name } }, { key: 'say_lighter' }]
+  if (session.light === 'comeback' && !(session.back > 1)) return [{ key: 'say_back', vars: { name } }, { key: 'say_lighter' }]
   if (week.moved) return [{ key: 'say_moved', vars: { d: { day: week.moved } } }, { key: 'say_nothingLost' }]
   const at = { jid: p.journeyId, idx: day.idx }
+  // First what can be said with a number that is so, among what answers the rating.
   const news = changesIn(last, session, at)
-  if (news[0]?.dir) return [causeOf(last, news[0]), changeLine(news[0])]
+  // A move that also comes elsewhere today, with another amount, has no one number to name.
+  const sum = asked(session)
+  const plain = (r) => r.split || !['reps', 'hold', 'rounds'].includes(r.kind) || sum[r.id]?.[r.kind === 'rounds' ? 'sets' : 'n'] === r.to
+  const same = news.filter((r) => r.dir && r.dir === news[0].dir && plain(r))
+  const told = same.find((r) => !/_now$/.test(changeLine(r, p).key)) || same[0]
+  if (told) return [causeOf(last, told), changeLine(told, p)]
   if (last.fb?.pain) return [causeOf(last), { key: 'say_care' }]
   if (session.benchmark) return [{ key: 'say_benchBack', vars: { w: { title: session.title } } }, { key: 'say_compare' }]
+  if (session.light === 'comeback') return [{ key: 'say_backDay', vars: { n: session.back } }, { key: 'say_lighter' }]
   if (session.light === 'deload') return [{ key: 'say_deload' }, { key: 'say_lighter' }]
-  if (last.rpe && isFor(last, at) && last.next.say === 'same') return [causeOf(last), { key: last.diff?.length ? 'say_level' : session.peakId ? 'say_peakSame' : 'say_same' }]
+  const today1 = { key: lead.length > 1 ? 'say_today' : 'say_today1', vars: pair }
+  if (last.rpe && isFor(last, at) && last.next.say === 'same') return [causeOf(last), session.peakId && !last.light && !last.diff?.length ? { key: 'say_peakSame' } : today1]
   if (week.away >= (week.goal >= 5 ? 3 : week.goal >= 3 ? 4 : 5)) return [{ key: 'say_goodToSee', vars: { name } }, about]
   const run = weekRun(p, today)
   if (run >= 2 && week.done + week.todo >= week.goal) return [{ key: week.todo === 1 ? 'say_keep1' : 'say_keep', vars: { n: run, m: week.todo } }]
   if (week.todo === 1 && week.done + 1 >= week.goal) return [{ key: 'say_lastOne' }, about]
-  return [{ key: lead.length > 1 ? 'say_today' : 'say_today1', vars: pair }]
+  return [today1]
 }
 
 // Minutes trained in each of the last `n` calendar weeks (oldest first).

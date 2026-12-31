@@ -7,7 +7,7 @@ import { JOURNEYS, JMAP, DRILLS, phaseOf } from '../data/journeys.js'
 import { EX } from '../data/exercises.js'
 import { buildSession, totalSessions, daysPerWeek, contextFor, resolve } from '../lib/plan.js'
 import { mondayOf, planWeek, plusDays } from '../lib/week.js'
-import { coachSay, changesIn } from '../lib/coach.js'
+import { coachSay, changesIn, really, isNew } from '../lib/coach.js'
 import { stepTimes } from '../lib/pace.js'
 import { vague, weekRun } from '../lib/result.js'
 import { readLive, clearLive, reopen } from '../lib/live.js'
@@ -272,7 +272,7 @@ function Page({ nav, today, p }) {
   const built = useMemo(() => new Map(), [p, j]) // eslint-disable-line react-hooks/exhaustive-deps
   const sessionOf = (i, date, changes = {}) => {
     const key = `${i} ${date} ${JSON.stringify(changes)}`
-    if (!built.has(key)) built.set(key, buildSession(j, i, p, changes, { date }))
+    if (!built.has(key)) built.set(key, buildSession(j, i, p, changes, { date, from: week.days.find((d) => d.kind === 'session')?.date }))
     return built.get(key)
   }
   const plannedToday = week.days.find((d) => d.date === today && d.kind === 'session')
@@ -340,8 +340,9 @@ function Page({ nav, today, p }) {
 
   const marks = {}
   if (day.kind === 'session' && ses && !carryOn) for (const c of changesIn(last, ses, { jid: j.id, idx: day.idx })) {
-    if (c.kind === 'reps' || c.kind === 'hold') marks[c.id] = { text: c.to > c.from ? `+${c.to - c.from}` : `−${c.from - c.to}`, up: c.to > c.from }
-    if (c.kind === 'swap' && c.won) marks[c.to_id] = { text: t('tileNew'), up: true }
+    const is = (c.kind === 'reps' || c.kind === 'hold') && really(c, p)
+    if (is) marks[c.id] = { text: is.way === 'up' ? `+${c.to - is.from}` : `−${is.from - c.to}`, up: is.way === 'up' }
+    if (c.kind === 'swap' && c.won && isNew(p, c.to_id)) marks[c.to_id] = { text: t('tileNew'), up: true }
   }
   const nameOf = (s) => `${L(s.title)}${s.peakId && !s.benchmark ? ` · ${t('split_' + s.split)}` : ''}`
   const early = () => nav.go('session', { jid: j.id, idx })

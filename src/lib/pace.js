@@ -57,6 +57,12 @@ export function learnTempo(was, step, p, ms, { asked = false, reps = p?.n } = {}
 export const tempoOf = (map, ex) => { const x = map?.[ex]; return x >= TEMPO[0] && x <= TEMPO[1] ? x : 1 }
 
 // ---------- between two steps ----------
+// The step after `i`, or -1. `running`: `i` is under way in an open-ended round whose clock still runs, so
+// the round starts again after its last move.
+export function stepAfter(steps, i, running = false) {
+  const n = steps.findIndex((s, k) => k > i && !s.off)
+  return running && steps[i].loop && !steps[n]?.loop ? steps.findIndex((s) => s.loop && !s.off) : n
+}
 export const READY = 8 // seconds from the tap to the first move: time to put the phone down
 export const CHANGE = 10 // seconds: up to here the player stays and the next move slides in
 // Timed moves on the floor or at a wall: getting there takes longer, and the clock does not wait.

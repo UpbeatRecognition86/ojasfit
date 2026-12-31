@@ -4,11 +4,12 @@
 //   - a missed day moves forward to the first day that suits it, and is never called a failure;
 //   - with 2 or 3 days a week there is a day between two workouts, with 4 at most two in a row,
 //     with 5 at most three;
-//   - the first workout ever is today, whatever day it is, and the day after it is free;
+//   - the first workout ever is today, whatever day it is, and the day after it is free, as it is after
+//     the first workout of someone who has been away for two weeks or more;
 //   - when the rest of the week has no room for all of them, the plan is smaller, not more crowded.
 // Pure functions on days saved as text ("2026-12-31"), checked by scripts/check-week.mjs. They count in
 // whole calendar days, so summer time and a phone taken to another time zone make no difference.
-import { TRAIN_DAYS, daysPerWeek } from './plan.js'
+import { TRAIN_DAYS, FRESH_DAYS, daysPerWeek } from './plan.js'
 
 const DAY = 864e5
 const ms = (date) => { const [y, m, d] = date.split('-').map(Number); return Date.UTC(y, m - 1, d) }
@@ -34,17 +35,22 @@ function choices(n, size) {
   return (known[key] = out.sort((a, b) => b.length - a.length || a.join().localeCompare(b.join())))
 }
 
+// The first workout, ever or after a long break: the day after it is for rest.
+const isFresh = (date, all) => { for (let k = 1; k < FRESH_DAYS; k++) if (all.has(plusDays(date, -k))) return false; return true }
+
 // The training days still to come in the week of `monday`, from `from` on. `busy` holds the days
-// trained or planned around them, `free` a day that is kept clear, `must` one that has to be used.
-function place(goal, monday, from, busy, { free = null, must = null } = {}) {
+// trained or planned around them, `must` a day that has to be used.
+function place(goal, monday, from, busy, must = null) {
   const week = Array.from({ length: 7 }, (_, k) => plusDays(monday, k))
   const need = goal - week.filter((d) => busy.has(d)).length
   if (need <= 0) return []
-  const open = week.filter((d) => d >= from && d !== free && !busy.has(d))
+  const open = week.filter((d) => d >= from && !busy.has(d))
   const fits = (pick) => {
     if (must && !pick.includes(must)) return false
     const all = new Set([...busy, ...pick])
     return pick.every((d) => {
+      const eve = plusDays(d, -1)
+      if (all.has(eve) && isFresh(eve, all)) return false
       let run = 1
       for (let x = plusDays(d, -1); all.has(x); x = plusDays(x, -1)) run++
       for (let x = plusDays(d, 1); all.has(x); x = plusDays(x, 1)) run++
@@ -65,9 +71,9 @@ function place(goal, monday, from, busy, { free = null, must = null } = {}) {
 }
 
 // Was a session planned for this day of the past, on the morning of that day?
-function wasPlanned(goal, date, trained, first) {
+function wasPlanned(goal, date, trained) {
   const before = new Set([...trained].filter((d) => d < date))
-  return place(goal, mondayOf(date), date, before, { free: plusDays(first, 1) }).includes(date)
+  return place(goal, mondayOf(date), date, before).includes(date)
 }
 
 // The strip on Home and everything the coach says about the week come from this one answer.
@@ -88,8 +94,7 @@ export function planWeek(p, today, { idx = 0, left = Infinity, back = 14, ahead 
   const busy = new Set(trained)
   const planned = []
   for (let w = monday; w <= plusDays(today, ahead + 7); w = plusDays(w, 7)) {
-    const start = { free: plusDays(first || today, 1), must: !first && w === monday ? today : null }
-    for (const d of place(goal, w, w < today ? today : w, busy, start)) { planned.push(d); busy.add(d) }
+    for (const d of place(goal, w, w < today ? today : w, busy, !first && w === monday ? today : null)) { planned.push(d); busy.add(d) }
   }
 
   // Sessions in their order; after the last one the journey is over.
@@ -110,7 +115,7 @@ export function planWeek(p, today, { idx = 0, left = Infinity, back = 14, ahead 
 
   let moved = null
   if (num.has(today) && first) for (let d = last >= monday ? plusDays(last, 1) : monday; d < today && !moved; d = plusDays(d, 1)) {
-    if (d > first && wasPlanned(goal, d, trained, first)) moved = d
+    if (d > first && wasPlanned(goal, d, trained)) moved = d
   }
   const inWeek = (d) => d >= monday && d <= plusDays(monday, 6)
   const next = [...num.keys()].find((d) => d > today)

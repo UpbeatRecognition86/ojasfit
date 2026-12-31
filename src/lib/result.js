@@ -33,16 +33,28 @@ export function outcome(session, marks) {
 // Hardly anything of it was sure: then no number is shown, instead of a zero for someone who trained.
 export const vague = (h) => !!h.part && !h.reps
 
-// "Not all of it", said at the finish by someone who had not touched the phone for long: only what is sure
-// stays. `less`: { seconds, reps, done, skipped } from the player. The day itself still counts. `part` says
+// How much of a workout someone says they did, who had not touched the phone for long.
+export const SHARES = { all: 1, most: 0.8, half: 0.5, start: 0.2 }
+// Puts that answer into the workout. h.doubt: { seconds, reps, done, skipped }, what is sure without an
+// answer; it always counts, and the share is taken of the whole. The day itself still counts. `part` says
 // that this was put right, so that a copy on another phone does not undo it (see mergeEntry).
-export function onlySure(p, h, less) {
-  if (h.part || h.rpe != null) return
-  const minutes = Math.max(1, Math.round(less.seconds / 60)), was = h.points || 0
+export function settle(p, h, share = 1) {
+  const sure = h.doubt
+  if (!sure || h.rpe != null) return
+  delete h.doubt
+  if (share >= 1 || h.part) return
+  const of = (all, least) => Math.min(all, Math.max(least, Math.round(all * share)))
+  const full = h.seconds, seconds = of(full, sure.seconds), minutes = Math.max(1, Math.round(seconds / 60)), was = h.points || 0
   h.points = Math.max(0, was - Math.max(0, h.minutes - minutes) * 10)
-  h.kcal = Math.round((h.kcal * less.seconds) / Math.max(1, h.seconds))
-  Object.assign(h, { seconds: less.seconds, minutes, reps: less.reps, done: less.done, part: true })
-  if (less.skipped) h.skipped = less.skipped
+  h.kcal = Math.round((h.kcal * seconds) / Math.max(1, h.seconds))
+  // The moves come in the order of the workout: the first ones were done.
+  const all = Object.entries(h.done || {})
+  h.done = { ...Object.fromEntries(all.slice(0, Math.round(all.length * share))), ...sure.done }
+  Object.assign(h, { seconds, minutes, reps: of(h.reps, sure.reps), part: true })
+  const skipped = Math.max(h.skipped || 0, Math.round((sure.skipped || 0) * (1 - share)))
+  if (skipped) h.skipped = skipped
+  if (h.work) h.work = Math.round(h.work * (seconds / Math.max(1, full)))
+  delete h.sets // how many sets of each is not known
   p.points = Math.max(0, (p.points || 0) + h.points - was)
 }
 

@@ -55,12 +55,19 @@ export function contextFor(profile, adapt = {}, tpl = {}, date = today()) {
   }
 }
 
-// Follow quiet / small-space / sore substitutions until a move fits, or drop it.
+// Fast hopping, measured in seconds: easier on the joints than a burpee, but it adds up.
+const HOPS = ['high_knees', 'skipping', 'jumping_jacks']
+const HOP_SEC = 5 // seconds of it that count as one hard landing (coach's judgement)
+// How many hard landings `n` reps or seconds of a move come to.
+export const impactOf = (ex, n) => (LANDING.includes(ex) ? n : HOPS.includes(ex) ? n / HOP_SEC : 0)
+
+// Follow quiet / small-space / sore substitutions until a move fits, or drop it. `soft`: the day after a
+// lot of jumping.
 export function resolve(id, ctx) {
   for (let n = 0; n < 6 && id; n++) {
     const e = EX[id]
     if (!e) return null
-    if (ctx.quiet && e.jump) id = e.quiet || e.sub
+    if ((ctx.quiet && e.jump) || (ctx.soft && HOPS.includes(id))) id = e.quiet || e.sub
     else if (ctx.tight && e.wide) id = e.tight || e.sub
     else if (e.stress.some((s) => ctx.avoid.includes(s))) id = e.sub
     else if (ctx.skip?.includes(id)) id = e.sub
@@ -86,6 +93,9 @@ export const stepSeconds = (s) => (s.type === 'reps' ? s.amount * EX[s.ex].spr :
 // ---------- Ladder loads ----------
 // Each rung carries its own load: the share of its goal the athlete is asked for in a set.
 const START_LOAD = 0.65
+const TOP_LOAD = 1.3 // on the last rung there is no next move, so the reps go on growing, up to here
+const CARRY = 0.8 // share of recent clean sets that a new rung starts with, when that is more
+const RECENT = 42 // days
 const LOAD_STEP = 0.06
 const MIN_LOAD = 0.5
 const EASIER_LOAD = 0.8 // a rung the athlete has moved down to, or trains below their own
@@ -124,9 +134,9 @@ export function frozenUntil(profile, tr, date = today(), quiet) {
 //   camp   a Peak by so many camps      sets  rounds of the main workout      drill  like step, for the drill
 //   top    { move: amount } at most     floor { move: amount } at least
 //   land   burpees and jump squats at most      pairs  accessory pairs at most
-//   before  sets of the skill practice and drill at most, stretches aside }
+//   before  sets of the skill practice and drill at most, stretches aside      peak  this Peak and no easier one }
 // It belongs to that session alone and is over once that is done or the date has passed.
-const NO_NUDGE = { step: 0, rung: 0, first: [], camp: 0, sets: 0, drill: 0, top: {}, floor: {}, land: Infinity, pairs: Infinity, before: Infinity }
+const NO_NUDGE = { step: 0, rung: 0, first: [], camp: 0, sets: 0, drill: 0, top: {}, floor: {}, land: Infinity, pairs: Infinity, before: Infinity, peak: null }
 export function nudgeFor(profile, jid, index, date) {
   const n = profile.nudge
   return n?.jid === jid && n.idx === index && n.until >= date ? { ...NO_NUDGE, ...n } : NO_NUDGE
@@ -147,15 +157,45 @@ const PLAN_REST = 75 // the rest the plan counts with: more or less rest must no
 const CHANGE = 20 // seconds to change over inside a pair
 const LIGHT = 0.6 // share of the hard sets kept in a deload or a comeback session
 export const COMEBACK_DAYS = 10 // after a break this long, the first session back is a light one
+export const FRESH_DAYS = 14 // after a break this long, the day after the first session is free (week.js)
+// Coming back in steps: [days away, for each day back the share of the hard sets and of the reps].
+const BACK = [[28, [[LIGHT, 0.75], [0.7, 0.85], [0.8, 0.92]]], [FRESH_DAYS, [[LIGHT, 0.85], [0.8, 0.92]]], [COMEBACK_DAYS, [[LIGHT, 0.85]]]]
+
+// Which day back after a break this session is: { nth, sets, reps }, or null. `from`: the day of the very
+// next session, for one that comes later.
+function comingBack(profile, jid, index, date, from) {
+  const ahead = index - (profile.progress?.[jid] || 0)
+  if (ahead < 0) return null
+  const days = [...new Set((profile.history || []).slice(-30).map((h) => h.date).filter((d) => d && d <= date))].sort()
+  const next = ahead ? from : date
+  if (next && days.length) days.push(next)
+  let out = null
+  for (let k = days.length - 1; k > 0; k--) {
+    const steps = BACK.find(([least]) => dayDiff(days[k - 1], days[k]) >= least)?.[1]
+    const nth = days.length - 1 - k + ahead + (next ? 0 : 1)
+    const at = steps?.[nth]
+    if (at && (!out || at[1] < out.reps)) out = { nth, sets: at[0], reps: at[1] }
+  }
+  return out
+}
+const jumped = (profile, date) => (profile.history || []).slice(-8).reduce((a, h) => a + (h.date === date ? h.land || 0 : 0), 0)
+// The last two rated workouts were both very hard.
+const tired = (profile) => { const l = (profile.history || []).filter((h) => h.rpe).slice(-2); return l.length === 2 && l.every((h) => h.rpe >= 4 || h.tech === 3) }
 
 // The Peak a journey's "peak day" uses: right type, at or below the athlete's level, rotating by week.
-function pickPeak(type, profile, week) {
+// `beyond`: a move that is far above where this person's ladder stands now. Then an easier Peak is taken.
+function pickPeak(type, profile, week, beyond) {
   const lvl = LEVEL_N[profile.level] || 1
   let pool = PEAKS.filter((p) => p.type === type && p.lvl <= lvl)
   if (!pool.length) pool = PEAKS.filter((p) => p.type === 'full' && p.lvl <= lvl)
   const top = pool.filter((p) => p.lvl === Math.max(...pool.map((x) => x.lvl)))
   const pick = week % 3 === 2 && pool.length > top.length ? pool.filter((p) => !top.includes(p)) : top
-  return pick[week % pick.length]
+  const far = (p) => p.items.filter(([id]) => beyond(id)).length
+  if (!far(pick[week % pick.length])) return pick[week % pick.length]
+  const least = Math.min(...pool.map(far))
+  const easier = pool.filter((p) => far(p) === least)
+  const best = easier.filter((p) => p.lvl === (least ? Math.min : Math.max)(...easier.map((x) => x.lvl)))
+  return best[week % best.length]
 }
 
 // Put moves in an order where each pair works different muscles.
@@ -181,7 +221,8 @@ const warmPlan = (size, jacks) => size === 'short'
     : { min: 295, list: [['march', 60], ['arm_circles', 40], ['overhead_stretch', 30], [jacks ? 'jumping_jacks' : 'step_jacks', 40], ['knee_drive', 20], ['squat', 8], ['wall_pushup', 8], ['glute_bridge', 10]] }
 
 // Build a playable session. `tpl` is a journey or a Peak. opts.split picks the split of a standalone
-// Peak, opts.date the day it is for, opts.phase overrides the training phase (used by the gate).
+// Peak, opts.date the day it is for, opts.from the day of the very next session when this is a later one,
+// opts.phase overrides the training phase (used by the gate).
 //
 // Order of decisions: how many hard sets, under the caps; then what fits the time; then spare time
 // goes to rest and mobility. How strong someone is changes the reps, never the number of sets.
@@ -201,15 +242,20 @@ export function buildSession(tpl, index, profile, adapt = {}, opts = {}) {
   const fits = (id) => resolve(id, ctx) === id
   const nudge = isJourney ? nudgeFor(profile, tpl.id, index, date) : NO_NUDGE
 
-  const lastDate = profile.history?.[profile.history.length - 1]?.date
-  const back = isJourney && !!lastDate && index === (profile.progress?.[tpl.id] || 0) && dayDiff(lastDate, date) >= COMEBACK_DAYS
   const isBench = isJourney && (index === 0 || index === total - 1)
+  const back = isJourney && !isBench ? comingBack(profile, tpl.id, index, date, opts.from) : null
+  // The day after a lot of jumping has at most half of it.
+  ctx.soft = isJourney && !isBench && Math.max(jumped(profile, plusDays(date, -1)), jumped(profile, date)) > LANDING_CAP[lvlN] / 2
+  // Recipes are written for a level. On a ladder that has dropped below where the level starts, a move two
+  // or more rungs up is too much.
+  const sunk = (tr) => START_TIERS[profile.level || 'beginner'][tr] - tiers[tr]
+  const beyond = (id) => { const tr = TREE_OF[id]; return !!tr && sunk(tr) > 0 && TREES[tr].steps.indexOf(id) - tiers[tr] >= 2 }
   const entry = isJourney && !isBench ? tpl.pool[(index - 1) % tpl.pool.length] : null
   let peak = null
   let split = 'summit'
   if (!isJourney) { peak = tpl; split = SPLITS.includes(opts.split) ? opts.split : 'summit' }
   else if (isBench) peak = PMAP[tpl.benchmark]
-  else if (entry.peak) { peak = pickPeak(entry.peak, profile, week); split = back ? 'base' : SPLITS[clamp(SPLITS.indexOf(PHASE_SPLIT[phase.key]) + (phase.key === 'deload' ? 0 : Math.max(0, nudge.camp)), 0, 2)] }
+  else if (entry.peak) { peak = PMAP[nudge.peak] || pickPeak(entry.peak, profile, week, beyond); split = back ? 'base' : SPLITS[clamp(SPLITS.indexOf(PHASE_SPLIT[phase.key]) + (phase.key === 'deload' ? 0 : Math.max(0, nudge.camp)), 0, 2)] }
   let src = peak || entry
   if (ctx.time && entry?.peak) { src = { name: peak.name, format: 'strength', items: peak.items.map((it) => it[0]) }; peak = null }
   // Full session = the athlete's chosen length. The time picked under "Change" overrides it for the day.
@@ -218,15 +264,15 @@ export function buildSession(tpl, index, profile, adapt = {}, opts = {}) {
   const size = target >= 60 ? 2 : target >= 45 ? 1 : 0
   const express = ctx.time === 15 && !peak
   const format = peak ? 'fortime' : express ? 'amrap' : src.format
-  // Light days: the deload week, and the first session back after a long break.
-  const last = profile.history?.[profile.history.length - 1]?.date
-  const comeback = isJourney && !isBench && !!last && index === (profile.progress?.[tpl.id] || 0) && dayDiff(last, date) >= COMEBACK_DAYS
-  const light = isBench || !isJourney ? null : comeback ? 'comeback' : phase.key === 'deload' ? 'deload' : null
-  const ease = comeback ? 0.85 : 1
+  // Light days: the deload week, and the first sessions back after a long break.
+  const deload = isJourney && !isBench && phase.key === 'deload'
+  const light = back?.nth === 0 ? 'comeback' : deload ? 'deload' : back ? 'comeback' : null
+  const cut = Math.min(deload ? LIGHT : 1, back?.sets ?? 1)
+  const ease = back?.reps ?? 1
   const level = { 1: 0.7, 2: 1, 3: 1.25 }[lvlN]
   const factor = level * (phase ? phase.mult : 1) * (profile.volume || 1) * ease
   const setCap = SET_CAP[lvlN]
-  const landCap = LANDING_CAP[lvlN]
+  const landCap = LANDING_CAP[lvlN] * (ctx.soft ? 0.5 : 1)
 
   const ladder = Object.fromEntries(Object.keys(TREES).map((tr) => [tr, { st: standing(profile, tr, quiet), frozen: !!frozenUntil(profile, tr, date, quiet) }]))
   // Beginners get these moves only once they have reached them on a ladder.
@@ -235,7 +281,7 @@ export function buildSession(tpl, index, profile, adapt = {}, opts = {}) {
   // An item is an exercise id or a ladder slot: '@push-1' is one rung below the athlete's push rung.
   // Returns the move to do today, or null when nothing suitable is left.
   const locate = (raw) => {
-    const item = unearned(raw) ? EARN[raw].until : raw
+    const item = unearned(raw) ? EARN[raw].until : beyond(raw) ? `@${TREE_OF[raw]}+1` : raw
     const m = /^@(\w+)([+-]\d+)?$/.exec(item)
     let wanted = item
     let id = null
@@ -250,12 +296,13 @@ export function buildSession(tpl, index, profile, adapt = {}, opts = {}) {
     return id ? { id, wanted, slot: !!m } : null
   }
   const unique = (list) => list.map(locate).filter((m, k, all) => m && all.findIndex((x) => x?.id === m.id) === k)
+  const beyondOwn = (id) => TREES[TREE_OF[id]].steps.indexOf(id) > (ladder[TREE_OF[id]].st?.k ?? 0)
   const onRung = (id) => ladder[TREE_OF[id]]?.st?.ex === id
   // Amount for one set. The plan is made with `nominal` amounts so that the number of sets does
   // not depend on how strong the athlete is today.
   const usual = (m, nominal) => {
     if (onRung(m.id)) return ladderSet(m.id, nominal ? 1 : loadOf(profile, m.id) * ease)
-    if (m.slot && TREE_OF[m.id]) return ladderSet(m.id, EASIER_LOAD * ease)
+    if (m.slot && TREE_OF[m.id]) return ladderSet(m.id, (beyondOwn(m.id) ? START_LOAD : EASIER_LOAD) * ease)
     return amount(EX[m.id], nominal ? level * 1.2 : factor)
   }
   const bounded = (id, v) => Math.max(Math.min(v, nudge.top[id] ?? v), nudge.floor[id] ?? 0)
@@ -306,11 +353,11 @@ export function buildSession(tpl, index, profile, adapt = {}, opts = {}) {
     nominal += min * 60 + 30
     if (nudge !== NO_NUDGE) while (min > 6 && !express && !room(tally(main.map((m) => [m.id, 0, loops(min, setOf)])))) min--
     book(tally(main.map((m) => [m.id, 0, loops(min, setOf)])))
-    cap = Math.round(min * (light && !express ? LIGHT : 1)) * 60
+    cap = Math.round(min * (express ? 1 : cut)) * 60
   } else if (format === 'emom') {
     main = main.slice(0, 2)
     const min = ctx.time === 20 ? 10 : [10, 12, 16][size]
-    rounds = light ? Math.round((min * LIGHT) / 2) * 2 : min
+    rounds = Math.round((min * cut) / 2) * 2
     cap = rounds * 60
     book(tally(main.map((m) => [m.id, 0, Math.ceil(min / Math.max(1, main.length))])))
     nominal += min * 60 + 30
@@ -346,7 +393,7 @@ export function buildSession(tpl, index, profile, adapt = {}, opts = {}) {
     const ready = (tr) => (profile.mastery?.[tr]?.clean || 0) + loadOf(profile, ladder[tr].st.ex)
     const turn = (tr) => (names.indexOf(tr) - week + 60) % names.length
     const open = names.filter((tr) => { const { st, frozen } = ladder[tr]; return st?.next && !frozen && fits(st.next) && !(lvlN === 1 && (EX[st.next].jump || unearned(st.next))) })
-    if (day === 0 && week >= 1 && !light) for (const tree of open.sort((a, b) => ready(b) - ready(a) || turn(a) - turn(b))) {
+    if (day === 0 && week >= 1 && !light && (target >= 45 ? 4 : 3) <= nudge.before) for (const tree of open.sort((a, b) => ready(b) - ready(a) || turn(a) - turn(b))) {
       const ex = ladder[tree].st.next
       const e = EX[ex]
       const amt = rounded(e, e.type === 'time' ? e.base * 0.5 : e.base * 0.35)
@@ -359,17 +406,21 @@ export function buildSession(tpl, index, profile, adapt = {}, opts = {}) {
       break
     }
     if (!skill || target >= 45) {
-      // Level follows the athlete, rises in the second half of the journey, and steps down for short or light sessions.
-      const top = clamp(lvlN + (week >= tpl.weeks / 2 ? 1 : 0) - (skill ? 1 : 0), 1, target <= 30 ? 1 : 3)
+      // Level follows the athlete, rises in the second half of the journey, and steps down for short or
+      // light sessions, after two very hard workouts in a row and when a ladder has dropped by two rungs.
+      const low = tpl.ladders.some((tr) => sunk(tr) >= 2), worn = !light && tired(profile)
+      const top = clamp(lvlN + (worn ? -1 : week >= tpl.weeks / 2 ? 1 : 0) - (skill && !worn ? 1 : 0) - (low ? 1 : 0), 1, target <= 30 ? 1 : 3)
       const jumps = main.some((m) => LANDING.includes(m.id))
       // A light week opens with the mobility drill in place of skill practice.
       const order = tpl.drills.map((_, k) => tpl.drills[(index + k) % tpl.drills.length])
       if (light && day === 0) order.unshift('jal')
-      pick: for (const id of order) {
+      // First a drill without a move that is too far up; when every one has some, the easiest level.
+      pick: for (const kind of [true, false]) for (const id of order) {
         if (id === 'agni' && (peak || entry.peak || legDay || jumps)) continue // no jumping ladder on leg, Peak or burpee days
-        for (let lv = light ? Math.max(1, top - 1) : top; lv >= 1; lv--) {
+        for (let lv = !kind ? 1 : light ? Math.max(1, top - 1) : top; lv >= 1; lv--) {
           const def = DRILLS[id].levels[lv - 1]
-          if ((def.ladder || def.steps.map((x) => x[0])).some(unearned)) continue
+          const moves = def.ladder || def.steps.map((x) => x[0])
+          if (moves.some(unearned) || (kind && moves.some(beyond))) continue
           const list = []
           const add = (raw, amt, r, rounds_, rst) => { const m = fixedMove([raw, amt]); if (m) list.push({ m, round: r, rounds: rounds_, rest: rst }) }
           if (def.ladder) for (let r = 1; r <= def.top; r++) def.ladder.forEach((mv, q) => add(mv, r * def.mult[q], r, def.top, q === def.ladder.length - 1 ? def.rest : 0))
@@ -397,7 +448,7 @@ export function buildSession(tpl, index, profile, adapt = {}, opts = {}) {
     // The ladder trained longest ago goes first.
     const at = (tr) => profile.mastery?.[tr]?.at || ''
     const turn = tpl.ladders.map((_, k) => tpl.ladders[(k + index) % tpl.ladders.length]).sort((a, b) => nudge.first.includes(b) - nudge.first.includes(a) || at(a).localeCompare(at(b)))
-    const cands = unique([...turn.filter((tr) => ladder[tr].st && !ladder[tr].frozen && !(tr === 'legs' && legDay)).map((tr) => '@' + tr), 'calf_raise', 'bird_dog', 'glute_bridge', '@push-1', 'march', 'overhead_stretch'])
+    const cands = unique([...turn.filter((tr) => ladder[tr].st && !ladder[tr].frozen && !(tr === 'legs' && legDay)).map((tr) => '@' + tr), 'calf_raise', 'bird_dog', 'glute_bridge', '@push-1', 'march', 'shadow_boxing'])
     while (pairs.length < Math.min(PAIRS[lvlN][size], nudge.pairs)) {
       const left = target * 60 - nominal
       let block = null
@@ -418,14 +469,15 @@ export function buildSession(tpl, index, profile, adapt = {}, opts = {}) {
     if (format === 'strength' || format === 'intervals') rounds = Math.max(1, rounds + nudge.sets)
     else if (format === 'emom') { rounds = Math.max(4, rounds + 2 * nudge.sets); cap = rounds * 60 }
   }
-  // A light day keeps the moves and most of the reps, and removes about 40% of the hard sets.
+  // A light day keeps the moves and most of the reps, and removes about 40% of the hard sets (less on
+  // the later days of coming back).
   if (light && (format === 'strength' || format === 'intervals')) {
     const all = rounds * main.length + pairs.reduce((a, p) => a + p.n * 2, 0)
-    rounds = Math.max(2, Math.round(rounds * LIGHT))
-    let keep = Math.round(all * LIGHT) - rounds * main.length
+    rounds = Math.max(2, Math.round(rounds * cut))
+    let keep = Math.round(all * cut) - rounds * main.length
     for (const p of pairs) { p.n = clamp(Math.round(keep / 2), 0, Math.max(1, p.n - 1)); keep -= p.n * 2 }
   } else if (light) {
-    let keep = Math.round(pairs.reduce((a, p) => a + p.n, 0) * LIGHT)
+    let keep = Math.round(pairs.reduce((a, p) => a + p.n, 0) * cut)
     for (const p of pairs) { p.n = clamp(keep, 0, Math.max(1, p.n - 1)); keep -= p.n }
   }
   const blocks = pairs.filter((p) => p.n > 0)
@@ -438,7 +490,7 @@ export function buildSession(tpl, index, profile, adapt = {}, opts = {}) {
     let amt = extra.amount ?? m.fixed ?? setOf(m)
     // Once the day's landings are used up, the jump comes out of the move.
     if (LANDING.includes(id) && isJourney) {
-      if (jumps + amt > Math.min(landCap * (light ? 0.5 : 1), nudge.land) && !extra.timed) { id = resolve(id, { ...ctx, quiet: true }); if (!id) return null; amt = rounded(EX[id], amt * 0.8) }
+      if (jumps + amt > Math.min(landCap * (light && !ctx.soft ? 0.5 : 1), nudge.land) && !extra.timed) { id = resolve(id, { ...ctx, quiet: true }); if (!id) return null; amt = rounded(EX[id], amt * 0.8) }
       else jumps += amt
     }
     const st = { ex: id, type: EX[id].type, section, rest: 0, swapped: id !== m.wanted ? m.wanted : null, tree: onRung(id) ? TREE_OF[id] : null, ...extra, amount: amt }
@@ -505,13 +557,13 @@ export function buildSession(tpl, index, profile, adapt = {}, opts = {}) {
   }
   // Too long: rest gives first, then the cool-down, down to three stretches (two on a shortened day). If
   // it is still over, as reps have grown for weeks, the sets stay but those that are not on a ladder get
-  // a little shorter. A shortened day keeps its promise to the minute.
+  // a little shorter, and those on a last rung go back towards its goal. A shortened day keeps its promise to the minute.
   const fit = full || (isJourney && !!ctx.time)
   const slack = ctx.time ? 0 : -60
   while (fit && pairRest > 60 && between.length && spare() < slack) setRest(Math.max(60, pairRest - 5))
   while (fit && spare() < slack && cool.length > (ctx.time ? 2 : 3)) cool.splice(0, 1)
-  const flex = steps.filter((x) => x.section === 'core' && !x.tree && !x.timed && !x.loop && x.type !== 'emom').map((x) => [x, x.amount])
-  for (let r = 0.95; fit && flex.length && spare() < (ctx.time ? 0 : -180) && r > 0.49; r -= 0.05) for (const [x, amt] of flex) x.amount = bounded(x.ex, rounded(EX[x.ex], amt * r))
+  const flex = steps.filter((x) => x.section === 'core' && !(x.tree && x.amount <= goalOf(x.ex)) && !x.timed && !x.loop && x.type !== 'emom').map((x) => [x, x.amount])
+  for (let r = 0.95; fit && flex.length && spare() < (ctx.time ? 0 : -180) && r > 0.49; r -= 0.05) for (const [x, amt] of flex) x.amount = bounded(x.ex, Math.max(x.tree ? goalOf(x.ex) : 0, rounded(EX[x.ex], amt * r)))
   while (fit && ctx.time && format === 'amrap' && spare() < 0 && cap > 360) cap -= 60
   // Breathing always comes last.
   cool.sort((a, b) => (a === 'breathing') - (b === 'breathing'))
@@ -519,7 +571,10 @@ export function buildSession(tpl, index, profile, adapt = {}, opts = {}) {
   if (steps.length) steps[steps.length - 1].rest = 0
   for (const x of steps) delete x.hard
 
-  // Estimates
+  // Estimates. work: seconds of hard work, without stretches and pauses.
+  const loop = steps.filter((x) => x.loop)
+  const hard = (x) => !x.loop && !['warm', 'cool'].includes(x.section) && EX[x.ex].area !== 'mobility'
+  const work = Math.round(sum(steps.filter(hard).map((x) => (x.type === 'emom' ? (x.reps ? x.reps * EX[x.ex].spr : x.hold) : stepSeconds(x)))) + (loop.length ? cap * 0.85 : 0))
   const kg = profile.kg || 65
   const kc = (sec, met) => (sec / 60) * met * 3.5 * kg / 200
   const seconds = Math.round(lasts(steps))
@@ -530,7 +585,6 @@ export function buildSession(tpl, index, profile, adapt = {}, opts = {}) {
     kcal += kc(work, EX[st.ex].met)
   }
   if (format === 'amrap') {
-    const loop = steps.filter((x) => x.loop)
     kcal += kc(cap * 0.85, loop.reduce((a, x) => a + EX[x.ex].met, 0) / Math.max(1, loop.length))
   }
   // What the feedback needs: the ladders trained in the workout itself, and the most any set asked of each rung.
@@ -538,7 +592,7 @@ export function buildSession(tpl, index, profile, adapt = {}, opts = {}) {
   const plan = {}
   for (const x of steps) if (x.tree && x.type !== 'emom' && x.section !== 'warm' && x.section !== 'cool') plan[x.ex] = Math.max(plan[x.ex] || 0, x.amount)
   return {
-    title: peak ? peak.name : src.name, format, cap, rounds, rest: format === 'intervals' ? rest : pairRest, steps, skill, drill, accessory: blocks.length, target, landed: jumps, phase: phase?.key || null, light, quiet,
+    title: peak ? peak.name : src.name, format, cap, rounds, rest: format === 'intervals' ? rest : pairRest, steps, skill, drill, accessory: blocks.length, target, landed: jumps, phase: phase?.key || null, light, back: light === 'comeback' ? back.nth + 1 : 0, work, quiet,
     benchmark: isBench ? peak.id : null, peakId: peak ? peak.id : null, split: peak ? split : null,
     forTime: format === 'fortime', week: week + 1, day: day + 1, trees: [...new Set(core.map((x) => x.tree))], plan, seconds,
     rules: { quiet: ctx.quiet, tight: ctx.tight, avoid: ctx.avoid },
@@ -589,16 +643,18 @@ export function mainMoves(session) {
   return session.steps.filter((x) => !x.off && !['warm', 'cool'].includes(x.section) && !seen.has(x.ex) && seen.add(x.ex)).map((x) => ({ ex: x.ex, tree: x.tree || null, ...(x.section === 'core' && (x.block || 1) === 1 && { main: true }) }))
 }
 
-// Totals from the sets actually done: every rep, and the largest set of each main move.
+// Totals from the sets actually done: every rep, the largest set and the number of sets of each main move,
+// and the hard landings they come to (see impactOf).
 // sets: [{ ex, n, main, time }] where time marks a hold in seconds.
 export function tallySets(sets) {
-  const done = {}
-  let reps = 0
+  const done = {}, count = {}
+  let reps = 0, land = 0
   for (const s of sets) {
     if (!s.time) reps += s.n
-    if (s.main && !s.emom && s.n > 0) done[s.ex] = Math.max(done[s.ex] || 0, s.n)
+    if (s.main) land += impactOf(s.ex, s.n)
+    if (s.main && !s.emom && s.n > 0) { done[s.ex] = Math.max(done[s.ex] || 0, s.n); count[s.ex] = (count[s.ex] || 0) + 1 }
   }
-  return { reps, done }
+  return { reps, done, sets: count, land: Math.round(land) }
 }
 
 // Where each ladder stands for this person: the rung they train, its goal, best clean set, clean
@@ -615,6 +671,16 @@ export function ladderStatus(profile, journey = null, date = today()) {
       top: tier === t.steps.length - 1, blocked: !st, frozen: frozenUntil(profile, tr, date, quiet), trained: !journey?.ladders || journey.ladders.includes(tr),
     }]
   }))
+}
+
+// The most a move was done for, in one clean set, in the last weeks. Nothing from before it was marked.
+function recentClean(profile, ex, date) {
+  let best = 0
+  for (const h of (profile.history || []).slice(-40).reverse()) {
+    if (dayDiff(h.date, date) > RECENT || h.flags?.some((f) => f.ex === ex)) break
+    if (h.tech === 1 && h.rpe <= 3) best = Math.max(best, h.done?.[ex] || 0)
+  }
+  return best
 }
 
 // Post-workout calibration. Mutates the profile and returns what changed, for the recap.
@@ -723,7 +789,9 @@ export function applyFeedback(profile, session, rpe, tech, moves = [], done = {}
       m.hard = 0
       if (m.at && dayDiff(m.at, date) < REST_DAYS) { mastery[tr] = m; continue }
       m.at = date
-      loads[cur] = round2(Math.min(1, Math.max(was + LOAD_STEP * (rpe <= 2 ? 2 : 1), Math.min(did / st.goal, was + 0.2))))
+      // Past the goal only on the last rung, and only when it felt light.
+      const more = Math.max(was + LOAD_STEP * (rpe <= 2 ? 2 : 1), Math.min(did / st.goal, was + 0.2))
+      loads[cur] = round2(Math.max(was, Math.min(st.next || rpe > 2 ? 1 : TOP_LOAD, more)))
       if (did >= st.goal) {
         m.clean = Math.min(LADDER_CLEAN, (m.clean || 0) + 1)
         m.got = [...(m.got || []), now].slice(-m.clean) // when each was earned
@@ -742,7 +810,9 @@ export function applyFeedback(profile, session, rpe, tech, moves = [], done = {}
     tiers[tr] = st.nextK
     mastery[tr] = { clean: 0 }
     profile.moved[tr] = date
-    loads[st.next] = Math.min(loads[st.next] ?? START_LOAD, START_LOAD)
+    // Someone who already does this move well in other workouts does not go back to a beginner's set.
+    const up = standing(profile, tr, quiet)
+    loads[st.next] = round2(Math.max(Math.min(loads[st.next] ?? START_LOAD, START_LOAD), Math.min(up?.next ? 1 : TOP_LOAD, (CARRY * recentClean(profile, st.next, date)) / goalOf(st.next))))
     promoted.push({ tree: tr, ex: st.next })
     progress.splice(progress.findIndex((x) => x.tree === tr), 1)
     const a = amounts.findIndex((x) => x.ex === st.ex)

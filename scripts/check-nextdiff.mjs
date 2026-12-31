@@ -92,7 +92,7 @@ function setsByPattern(s) {
 }
 const CAP = { beginner: 8, inter: 10, advanced: 12 }
 
-const tally = { easier: 0, harder: 0, same: 0, test: 0, later: 0, full: 0, mixed: 0 }
+const tally = { easier: 0, harder: 0, same: 0, test: 0, later: 0, full: 0, mixed: 0, long: 0 }
 let rated = 0, lights = 0
 function rateDay(p, j, i, s, done, date, at, r) {
   const q = structuredClone(p)
@@ -131,6 +131,11 @@ function rateDay(p, j, i, s, done, date, at, r) {
     assert.ok(downs.length, `${here}: nothing got easier ${JSON.stringify(h.diff)}`)
     assert.equal(ups.length, 0, `${here}: something got harder ${JSON.stringify(ups)}`)
     eased(a, b, here)
+    // Less than planned can still be more than the workout just done: then the page says so.
+    const longer = b.work > h.work * 1.25
+    assert.equal(!!target.long, longer, `${here}: ${h.work} s of hard work, then ${b.work} s`)
+    if (longer) tally.long++
+    if (!flagged.length) assert.ok(b.light || b.minutes >= Math.min(a.minutes, b.target * 0.65), `${here}: cut from ${a.minutes} to ${b.minutes} min`)
     tally.easier++
   } else if (r.rpe <= 2 && r.tech === 1) {
     // Nothing to add: a whole Peak with no extra work, and only the closing test after it.
@@ -176,7 +181,7 @@ for (const j of JOURNEYS) for (const level of ['beginner', 'inter', 'advanced'])
       const s = build(j, i, p, date)
       const done = {}
       for (const x of work(s)) if (x.type !== 'emom') done[x.ex] = Math.max(done[x.ex] || 0, x.amount)
-      const h = { id: Date.parse(date), date, title: s.title, jid: j.id, idx: i, pid: s.forTime ? s.peakId : null, split: s.split, minutes: s.minutes, seconds: s.seconds, kcal: 1, points: 1, trees: s.trees, plan: s.plan, light: s.light, quiet: s.quiet, moves: mainMoves(s), done }
+      const h = { id: Date.parse(date), date, title: s.title, jid: j.id, idx: i, pid: s.forTime ? s.peakId : null, split: s.split, minutes: s.minutes, seconds: s.seconds, kcal: 1, points: 1, trees: s.trees, plan: s.plan, light: s.light, quiet: s.quiet, moves: mainMoves(s), done, work: s.work }
       p.history = [...p.history.slice(-3), h]
       p.progress[j.id] = i + 1
       seen++
@@ -278,6 +283,20 @@ test('a rating given days later is about the session that is next on that day', 
   for (const r of x.h.diff) assert.ok(stillTrue(r, s, x.h.diff), JSON.stringify(r))
   assert.ok(x.h.diff.some((r) => r.dir === 'down'))
 })
+test('easy on a day of coming back adds nothing, and the finish says why', () => {
+  for (const j of JOURNEYS) for (const level of ['beginner', 'inter', 'advanced']) for (const i of [3, 5, 8]) {
+    const date = '2026-02-20', next = '2026-02-22', p = prof(j, { level, progress: { [j.id]: i }, history: [{ id: 1, date: DATE, title: { en: 'x' }, minutes: 30 }] })
+    const s = build(j, i, p, date)
+    assert.deepEqual([s.light, s.back], ['comeback', 1])
+    const h = { id: 2, date, title: s.title, jid: j.id, idx: i, trees: s.trees, plan: s.plan, light: s.light, moves: mainMoves(s), done: s.plan, work: s.work }
+    p.history.push(h); p.progress[j.id] = i + 1
+    const was = build(j, i + 1, p, next)
+    rateWorkout(p, h, { rpe: 1, tech: 1, flagged: [] }, { today: date, now: 3 })
+    const b = build(j, i + 1, p, next)
+    assert.equal(h.next.wait, 'back')
+    assert.ok(!h.diff.some((r) => r.dir === 'up') && b.work <= was.work, `${j.id} ${level} ${i}: ${was.work} → ${b.work}`)
+  }
+})
 test('an unrated workout changes nothing and promises nothing', () => {
   const x = finished(JMAP.strength, 1)
   assert.equal(x.h.diff, undefined)
@@ -363,4 +382,4 @@ test('two phones rate two workouts: what is still shown is what the session hold
   }
 })
 
-if (!process.exitCode) console.log(`What changes next time: ${n} checks hold over ${rated} ratings. ${tally.easier} made the next workout easier, ${tally.harder} harder (${tally.later} of them one workout later, after a day that was full or light), ${tally.same} left it as it was and said so, ${tally.test} came before the closing test. ${lights} light days got no more sets.`)
+if (!process.exitCode) console.log(`What changes next time: ${n} checks hold over ${rated} ratings. ${tally.easier} made the next workout easier (${tally.long} said it still holds more work than the last), ${tally.harder} harder (${tally.later} of them one workout later, after a day that was full or light), ${tally.same} left it as it was and said so, ${tally.test} came before the closing test. ${lights} light days got no more sets.`)

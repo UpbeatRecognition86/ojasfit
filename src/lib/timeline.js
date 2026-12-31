@@ -29,6 +29,7 @@ const amountId = (s) => {
 const CHEER_GAP = 35000
 
 // script: the lines (src/data/coach-script.json). dur(ids): about how many ms they take to say.
+const NEARLY = ['cheer_5', 'cheer_10'] // "few more", "almost there": only in the last third of a set
 export function makeCoach({ script, dur, rnd = Math.random }) {
   const has = new Set(script.map((l) => l.id))
   const groups = {}
@@ -53,8 +54,9 @@ export function makeCoach({ script, dur, rnd = Math.random }) {
   let capMin = false
   let wasPaused = false
 
-  // '@group' stands for any line of that group: none comes again until all have been said.
-  const pick = (id) => {
+  // '@group' stands for any line of that group: none comes again until all have been said. `early`: the
+  // end of the set is still far away, so nothing that says it is near.
+  const pick = (id, early) => {
     if (id[0] !== '@') return has.has(id) ? id : null
     if (id === '@calm') { // only one that has not been said yet; otherwise the stretch passes in silence
       const old = (used['@rest_mid'] ||= [])
@@ -62,7 +64,7 @@ export function makeCoach({ script, dur, rnd = Math.random }) {
       if (x) old.push(x)
       return x
     }
-    const all = groups[id.slice(1)] || []
+    const all = (groups[id.slice(1)] || []).filter((x) => !early || !NEARLY.includes(x))
     let old = (used[id] ||= [])
     if (old.length >= all.length) old = used[id] = old.slice(-1)
     const free = all.filter((x) => !old.includes(x))
@@ -321,7 +323,8 @@ export function makeCoach({ script, dur, rnd = Math.random }) {
         x.left == null || c.last ? Infinity : x.left - (c.p === 3 && x.phase !== 'work' ? 300 : 3300))
       const line = c.say.find((ids) => lengthOf(ids) <= room) || (c.p === 3 ? c.say.at(-1) : null)
       if (!line) continue
-      const ids = line.map(pick).filter(Boolean)
+      const length = x.pace ? timeOfRep(x.pace, x.pace.n) : x.left == null ? Infinity : x.t + x.left
+      const ids = line.map((id) => pick(id, x.phase === 'work' && x.t < (length * 2) / 3)).filter(Boolean)
       if (!speak(ids, c.p)) continue
       if (company) cheered = x.now
       if (c.names) {

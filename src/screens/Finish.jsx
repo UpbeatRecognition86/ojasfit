@@ -7,7 +7,7 @@ import { JMAP, PMAP } from '../data/journeys.js'
 import { mainMoves, totalSessions } from '../lib/plan.js'
 import { rateWorkout, changesNow, campAdvice } from '../lib/nextdiff.js'
 import { shareRecap } from '../lib/share.js'
-import { recordKind, gainOf, weekRun, weekOf, compareLast, leadMove, beforeLast, onlySure, vague } from '../lib/result.js'
+import { recordKind, gainOf, weekRun, weekOf, compareLast, leadMove, beforeLast, SHARES, settle, vague } from '../lib/result.js'
 import { buzz, calm, demoCount } from '../lib/media.js'
 import { longDate } from '../lib/dates.js'
 import { move } from '../lib/move.js'
@@ -92,7 +92,10 @@ const OnBack = ({ back }) => { useBackLayer(back); return null }
 // a move was earned, its own page; then what changes.
 function useRating(hid, nav) {
   const { state, update } = useStore()
-  const p = activeProfile(state)
+  const [part, setPart] = useState(null) // how much of it was done, when that is asked (Sure)
+  const settled = (pp) => { const x = pp.history.find((y) => y.id === hid); if (x && part) settle(pp, x, SHARES[part]); return pp }
+  const real = activeProfile(state)
+  const p = useMemo(() => (part ? settled(structuredClone(real)) : real), [real, part]) // eslint-disable-line react-hooks/exhaustive-deps
   const h = p.history.find((x) => x.id === hid)
   const [step, setStep] = useState('effort')
   const [rpe, setRpe] = useState(0)
@@ -107,7 +110,7 @@ function useRating(hid, nav) {
   const save = () => {
     if (saved) return
     update((s) => {
-      const pp = activeProfile(s)
+      const pp = settled(activeProfile(s))
       const hh = pp.history.find((x) => x.id === hid)
       if (hh) rateWorkout(pp, hh, { rpe, tech, flagged: (hh.moves || []).filter((m) => marks[m.ex]).map((m) => ({ ex: m.ex, tree: m.tree, ...marks[m.ex] })) }, { today: dayStr() })
     })
@@ -118,7 +121,22 @@ function useRating(hid, nav) {
     : step === 'form' ? <Form {...{ h, rpe, tech, setTech, marks, setMarks, save, back }} />
     : step === 'level' ? <LevelUp h={h} onNext={recap} />
     : null
-  return { h, p, rpe, page, pick: (n) => move('deeper', () => { setRpe(n); setStep('form') }) }
+  // Leaving without a rating: the answer about how much stays.
+  const leave = (go) => { if (part) update((s) => { settled(activeProfile(s)) }); go() }
+  const doubt = !!real.history.find((x) => x.id === hid)?.doubt && !h?.rpe
+  return { h, p, rpe, page, leave, sure: doubt && !rpe && part !== 'all' && <Sure part={part} setPart={setPart} />, pick: (n) => move('deeper', () => { setRpe(n); setStep('form') }) }
+}
+
+// Nobody had touched the phone for long. One quiet question, on the finish and when it is rated later; rating
+// the workout without it leaves everything as it is. "Not all" takes off a little, and shows what else to say.
+function Sure({ part, setPart }) {
+  const { t } = useT()
+  if (!part) return <p className="cheer-sure in i1">{t('fin_all_q')}<button onClick={() => setPart('all')}>{t('fin_all_yes')}</button><button onClick={() => setPart('most')}>{t('fin_all_no')}</button></p>
+  return (
+    <div className="cheer-sure" role="radiogroup" aria-label={t('fin_how')}>
+      {Object.keys(SHARES).map((k) => <button key={k} role="radio" aria-checked={part === k} className={part === k ? 'on' : ''} onClick={() => setPart(k)}>{t('fin_some_' + k)}</button>)}
+    </div>
+  )
 }
 
 function Form({ h, rpe, tech, setTech, marks, setMarks, save, back }) {
@@ -218,38 +236,33 @@ function useShare() {
 }
 
 // ---------------------------------------------------------------- The finish
-export function Finish({ hid, doubt, nav }) {
+export function Finish({ hid, nav }) {
   const { state, update } = useStore()
   const { t, L } = useT()
-  const { h, p, page, rpe, pick } = useRating(hid, nav)
+  const { h, p, page, rpe, pick, sure, leave } = useRating(hid, nav)
   const { sound } = state.settings
-  const [sure, setSure] = useState(null)
   const [now, setNow] = useState(calm) // everything is there: it came in, or was tapped
   useEffect(() => { if (sound) buzz([80, 60, 160]) }, []) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (now) return; const id = setTimeout(() => setNow(true), 3400); return () => clearTimeout(id) }, [now])
   if (!h) return null
   if (page) return page
-  // Nobody had touched the phone for long. One quiet question, and rating the workout answers it too.
-  const asks = doubt && sure == null && !h.part && !h.rpe && !rpe
-  const notAll = () => { setSure(false); update((s) => { const pp = activeProfile(s), hh = pp.history.find((x) => x.id === hid); if (hh) onlySure(pp, hh, doubt) }) }
   const { n, show, unit, label, sub, kind } = headline(h, p, t, L)
   const { compare, prize, week, journey } = gains(p, h, t, L)
   return (
     <div className={`cheer ${now ? 'now' : ''}`} onClickCapture={(e) => { if (!now) { e.stopPropagation(); e.preventDefault(); setNow(true) } }}>
       {!rpe && <Confetti />}
       <div className="cheer-photo"><Demo ex={EX[leadOf(h)]} size={300} /></div>
-      <button className="cheer-x" aria-label={t('fin_later')} onClick={nav.home}><X size={22} aria-hidden="true" /></button>
+      <button className="cheer-x" aria-label={t('fin_later')} onClick={() => leave(nav.home)}><X size={22} aria-hidden="true" /></button>
       <div className="cheer-text">
         <h1>{t('shabashName', { name: p.name.split(' ')[0] })}</h1>
         {!vague(h) && <p className="cheer-big"><CountUp to={n} show={show} now={now} />{unit && <span>{unit}</span>}</p>}
         <p className="cheer-label in i1">{kind === 'best' && <Trophy size={22} color="var(--gold)" aria-hidden="true" />}{label}</p>
-        {asks ? <p className="cheer-sure in i1">{t('fin_all_q')}<button onClick={() => setSure(true)}>{t('fin_all_yes')}</button><button onClick={notAll}>{t('fin_all_no')}</button></p>
-          : h.part ? <p className="cheer-sub in i1">{t('fin_part')}</p>
-          : compare && <p className="cheer-compare in i1">{compare}</p>}
+        {sure || (h.part ? <p className="cheer-sub in i1">{t('fin_part')}</p>
+          : compare && <p className="cheer-compare in i1">{compare}</p>)}
         {sub && <p className="cheer-sub in i1">{sub}</p>}
         <div className="cheer-week in i2"><span className="dots" aria-hidden="true">{Array.from({ length: Math.max(week.goal, week.n) }, (_, k) => <i key={k} className={k < week.n - 1 ? 'on' : k === week.n - 1 ? 'on last' : ''}>{k < week.n && <Check size={13} strokeWidth={3.5} />}</i>)}</span>{t('fin_week', { n: week.n, g: week.goal })}</div>
         {journey && <div className="cheer-journey in i3"><span className="bar" aria-hidden="true"><i style={{ '--from': (journey.n - 1) / journey.g, '--to': journey.n / journey.g }} /></span><span>{t('fin_journey', { j: journey.name, n: journey.n, g: journey.g })}</span></div>}
-        {prize && !asks && <p className="cheer-prize in i3"><Medal size={20} aria-hidden="true" /> {prize}</p>}
+        {prize && !sure && <p className="cheer-prize in i3"><Medal size={20} aria-hidden="true" /> {prize}</p>}
       </div>
       <div className="cheer-ask in i4">
         {h.rpe ? <button className="btn lg" onClick={() => nav.swap('recap', { hid }, 'deeper')}>{t('continue')}</button> : <Effort value={rpe} onPick={pick} />}
@@ -261,14 +274,14 @@ export function Finish({ hid, doubt, nav }) {
 // The same questions later, from Home or from a finished workout.
 export function Calibrate({ hid, nav }) {
   const { t, L, lang } = useT()
-  const { h, page, rpe, pick } = useRating(hid, nav)
+  const { h, page, rpe, pick, sure, leave } = useRating(hid, nav)
   if (!h) return null
   if (page) return page
   return (
     <div className="cheer now">
       <div className="cheer-photo"><Demo ex={EX[leadOf(h)]} size={300} /></div>
-      <button className="cheer-x" aria-label={t('close')} onClick={nav.back}><X size={22} aria-hidden="true" /></button>
-      <div className="cheer-text"><p className="muted">{longDate(h.date, lang)}</p><h1>{titleOf(h, t, L)}</h1></div>
+      <button className="cheer-x" aria-label={t('close')} onClick={() => leave(nav.back)}><X size={22} aria-hidden="true" /></button>
+      <div className="cheer-text"><p className="muted">{longDate(h.date, lang)}</p><h1>{titleOf(h, t, L)}</h1>{sure}</div>
       <div className="cheer-ask">
         {h.rpe ? <button className="btn lg" onClick={() => nav.swap('recap', { hid }, 'deeper')}>{t('continue')}</button> : <Effort value={rpe} onPick={pick} />}
       </div>
@@ -370,19 +383,19 @@ function NextChanges({ fb, now, first }) {
 }
 
 // Why the very next workout does not carry the change: when nothing changes at all, and when a later one does.
-const WAITS = { test: [null, 'fin_afterTest'], full: ['fin_full', 'fin_moreLater'], light: ['fin_light', 'fin_moreAfter'], least: ['fin_least'] }
+const WAITS = { test: [null, 'fin_afterTest'], full: ['fin_full', 'fin_moreLater'], light: ['fin_light', 'fin_moreAfter'], least: ['fin_least'], back: ['fin_back'] }
 // The rating in the person's own words, and what came of it.
 function answerOf(h, now, t, L) {
   const low = (s) => s.charAt(0).toLowerCase() + s.slice(1)
   const said = t('fin_said', { x: [low(t('rpe_' + h.rpe)), ...(h.tech > 1 ? [low(t('tech_' + h.tech))] : []), ...(h.flags || []).map((f) => t(f.how === 'pain' ? 'fin_markPain' : 'fin_markHard', { x: L(EX[f.ex].name) }))].join(', ') })
   if (!now) return [t('fin_tPast'), said]
   const w = now.next.title ? L(now.next.title) : ''
-  const { say, next: { wait } } = now
+  const { say, next: { wait, long } } = now
   if (say === 'end') return [t('fin_tEnd'), said, t('fin_end')]
   if (say === 'test') return [t('fin_tTest'), said, t('fin_test')]
   if (say === 'old') return [t('fin_tPast'), said, t('fin_old')]
-  if (say === 'same') return [t('fin_tSame'), said, WAITS[wait]?.[0] ? t(WAITS[wait][0]) : t(h.tech > 1 ? 'fin_stayForm' : now.rows.length ? 'fin_even' : 'fin_stay', { w })]
-  return [t('nextTime'), said, t(WAITS[wait]?.[1] || (say === 'less' ? 'fin_less' : say === 'more' ? 'fin_harder' : 'fin_mix'), { w })]
+  if (say === 'same') return [t('fin_tSame'), said, WAITS[wait]?.[0] ? t(WAITS[wait][0], { w }) : t(h.tech > 1 ? 'fin_stayForm' : now.rows.length ? 'fin_even' : 'fin_stay', { w })]
+  return [t('nextTime'), said, t(WAITS[wait]?.[1] || (say === 'less' ? (long ? 'fin_lessLong' : 'fin_less') : say === 'more' ? 'fin_harder' : 'fin_mix'), { w })]
 }
 
 // What a rated workout changed: at the end of it, and on its day on Home (there with a smaller heading).

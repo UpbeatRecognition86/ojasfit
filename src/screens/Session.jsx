@@ -129,7 +129,7 @@ export default function Session({ tpl, index, split: split0, route, resume = nul
     ...more.map((b) => ['acc' + b, t('accessory'), rounds(by('core', b)), once(by('core', b))]),
     ['cool', t('cool'), '', by('cool')],
   ].filter(([, , , list]) => list.length)
-  const aim = session.light ? t('light_' + session.light) : session.benchmark ? t('benchNote') : t('aim_' + session.format, { n: main[0]?.rounds || 1, m: mins })
+  const aim = session.light ? t(`light_${session.light}${session.back > 1 ? 'More' : ''}`) : session.benchmark ? t('benchNote') : t('aim_' + session.format, { n: main[0]?.rounds || 1, m: mins })
   return (
     <div className="screen plain lit docked pre">
       <div className="topbar"><button className="iconbtn" onClick={onBack} aria-label={t('back')}><ArrowLeft size={20} /></button></div>

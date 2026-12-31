@@ -112,6 +112,7 @@ if (process.argv[2] === 'show') { // WHO=0, 1 or 2 picks the person
 
 // ---------- how it must sound ----------
 let lines = 0, off = 0
+let nearly = 0
 function check(tpl, n, profile, o) {
   const session = buildSession(tpl, n, profile, {}, o)
   const { log, steps } = play(session, o)
@@ -144,6 +145,8 @@ function check(tpl, n, profile, o) {
       firsts.add(s.ex)
     }
     // Nothing is said over the last three seconds, except what tells the athlete what to do next.
+    // "Almost there" and "few more" only when it is so: in the last third of the set.
+    if (p.phase === 'work' && p.end < Infinity) for (const e of said) if (e.ids.some((id) => ['cheer_5', 'cheer_10'].includes(id))) { nearly++; assert.ok(e.at - p.at >= ((p.end - p.at) * 2) / 3 - 1500, `${where}: ${e.ids} ${Math.round((p.end - e.at) / 1000)} s before the end`) }
     if (p.end < Infinity && (p.phase === 'rest' || steps[p.i].type === 'time')) for (const e of said) assert.ok(e.end <= p.end + 300, `${where}: ${e.ids} runs past the end`)
     // Quiet stretches are meant, not forgotten.
     if (o.level !== 'essential' && p.end < Infinity) {

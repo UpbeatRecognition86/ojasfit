@@ -37,8 +37,13 @@
 
 /* Rating */
 .effort h2 { font-size: 1.4rem; margin-bottom: 2px; }
-.cheer-sure { display: flex; align-items: center; gap: 6px; margin: -6px 0; font-size: 1.05rem; color: var(--soft); }
+.cheer-sure { display: flex; align-items: center; gap: 8px; margin: -6px 0; font-size: 1.05rem; color: var(--soft); }
 .cheer-sure button { min-width: 44px; min-height: 44px; padding: 0 10px; font-weight: 700; color: var(--ink); }
+.cheer-sure[role] { display: grid; grid-template-columns: 1fr 1fr; margin: 2px 0; }
+/* The question of how hard it was has to stay in sight on a small phone. */
+.cheer-sure[role] ~ .cheer-week, .cheer-sure[role] ~ .cheer-journey { display: none; }
+.cheer-sure[role] button { border-radius: var(--r-lg); background: var(--card-2); line-height: 1.25; }
+.cheer-sure[role] button.on { background: var(--ink); color: var(--bg); }
 .five { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
 .five button { min-height: 72px; border-radius: var(--r-lg); background: var(--card-2); font-size: 1.8rem; font-weight: 800; text-align: center; font-variant-numeric: tabular-nums; transition: transform 0.12s; }
 .five button:active { transform: scale(0.94); }
@@ -105,6 +110,9 @@
 /* One change alone has room to be seen. */
 .changelist.one .change-num s { font-size: 2.2rem; }
 .changelist.one .change-num b { font-size: 3.6rem; }
+/* The camps are words: they have to fit, or the page gets wider than the phone. */
+.changelist.one .split .change-num s { font-size: 1.2rem; }
+.changelist.one .split .change-num b { font-size: 1.8rem; }
 .changelist.one .change-pics .figbox { width: 104px; height: 104px; }
 .changelist.one .swap .change-pics .figbox { width: 72px; height: 72px; }
 @keyframes cut { from { opacity: 0; } to { opacity: 1; } }

@@ -7,7 +7,7 @@ import { DRILLS, pbKey } from '../data/journeys.js'
 import script from '../data/coach-script.json'
 import { tallySets, applyHolds } from '../lib/plan.js'
 import { makeCoach } from '../lib/timeline.js'
-import { DEAF, GOING, READY, WON, isFirst, isMoving, learnTempo, paceEnd, paceOf, pauseBetween, repsAt, restFrom, tapMeans, tempoOf, timeOfRep } from '../lib/pace.js'
+import { stepAfter, DEAF, GOING, READY, WON, isFirst, isMoving, learnTempo, paceEnd, paceOf, pauseBetween, repsAt, restFrom, tapMeans, tempoOf, timeOfRep } from '../lib/pace.js'
 import { LEVELS, say, cue, stopSpeaking, isSpeaking, canSpeak, lengthOf, loadPack, unlock, holdSound } from '../lib/sound.js'
 import { keepAwake, buzz, clipSrc, demoCount } from '../lib/media.js'
 import { alive, endedAlone, goesBy, nobody, whyAsk } from '../lib/presence.js'
@@ -192,7 +192,7 @@ export default function Player({ live, onExit, onFinish }) {
   const slow = useRef(!!from.slow) // was still going after the count in this workout
   const [held, setHeld] = useState(live.held?.length ? live.held : null) // what was just replaced, said once
   const who = state.profiles.find((p) => p.id === live.profileId)
-  const next = (n) => steps.findIndex((s, k) => k > n && !s.off)
+  const next = (n) => stepAfter(steps, n)
   // Brings the steps from `first` on in line with what is on hold now.
   const refit = (first, busy) => {
     if (!who) return
@@ -205,7 +205,7 @@ export default function Player({ live, onExit, onFinish }) {
   const step = steps[i]
   const ex = EX[step.ex]
   const timed = phase !== 'work' || step.type !== 'reps'
-  const upcoming = phase === 'ready' ? step : steps[next(i)] || (step.loop ? steps.find((s) => s.loop) : null)
+  const upcoming = phase === 'ready' ? step : steps[stepAfter(steps, i, capLeft > 0)] || null
   const now = useRef({}) // the same as the state, but at once; `placed`: the move had time to get into position before it began
   const pace = phase === 'work' && !more ? paceOf(step, { guided, first: isFirst(steps, i, pass), placed: !!now.current.placed, tempo: tempoOf(tempo.current, step.ex), slow: slow.current }) : null
   now.current = { ...now.current, i, phase, kind, pass, rounds, timed, pace, more, emomDone, paused, asking: asking || help, still, brief, run: !brief && !paused && !asking && !help && (!still || phase === 'rest'), loop: !!step.loop && phase === 'work', core: !!step.timed && phase === 'work' }
@@ -259,7 +259,7 @@ export default function Player({ live, onExit, onFinish }) {
   // `now` changes at once, so that a tick before the next drawing never sees half a change.
   const enter = (n, ph, kd, sec, o = {}) => {
     const s = steps[n]
-    Object.assign(now.current, { i: n, phase: ph, kind: kd, timed: ph !== 'work' || s.type !== 'reps', pace: null, more: false, stray: false, placed: false, slid: false, grace: 0, emomDone: false, paused: false, run: !now.current.asking && (!now.current.still || ph === 'rest'), loop: !!s.loop && ph === 'work', core: !!s.timed && ph === 'work', skipped: false, ...o })
+    Object.assign(now.current, { i: n, phase: ph, kind: kd, timed: ph !== 'work' || s.type !== 'reps', pace: null, more: false, stray: false, placed: false, slid: false, grace: 0, emomDone: false, paused: false, ended: null, run: !now.current.asking && (!now.current.still || ph === 'rest'), loop: !!s.loop && ph === 'work', core: !!s.timed && ph === 'work', skipped: false, ...o })
     Object.assign(T.current, { left: sec * 1000, total: sec * 1000, at: 0, last: Date.now() })
     setI(n); setPhase(ph); setKind(kd); setLeft(sec); setTotal(sec)
     setEmomDone(false); setPaused(false); setReps(0); setMoving(false); setMore(!!o.more); setCaption(null); setNote(null); setUndo(null); setMissed(false)
@@ -294,7 +294,7 @@ export default function Player({ live, onExit, onFinish }) {
     clearLive(live.profileId)
     const res = outcome(session, marks.current)
     perform(coach.current.finish({ enough: res.share >= ENOUGH, level, test: phase === 'work' && !!step.timed }))
-    const { reps: sum, done } = tallySets(sets.current.values())
+    const { reps: sum, done, sets: count, land } = tallySets(sets.current.values())
     // Nobody touched the phone for long: the finish asks, and this is what is sure without the answer.
     let doubt = null
     if (whyAsk(there.current, 'end')) {
@@ -302,7 +302,7 @@ export default function Player({ live, onExit, onFinish }) {
       const less = tallySets([...sets.current].filter(([key]) => !open.has(key)).map(([, x]) => x))
       doubt = { seconds: Math.round(Math.min(T.current.all, sure) / 1000), reps: less.reps, done: less.done, skipped: outcome(session, { ...marks.current, ...Object.fromEntries(unsure.map((x) => [x.key, false])) }).skipped }
     }
-    onFinish({ live: { ...live, session }, seconds: Math.round(T.current.all / 1000), coreSeconds: Math.round(T.current.core / 1000), rounds, reps: sum, done, ...res, away: !!from.away, tempo: tempo.current, doubt })
+    onFinish({ live: { ...live, session }, seconds: Math.round(T.current.all / 1000), coreSeconds: Math.round(T.current.core / 1000), rounds, reps: sum, done, sets: count, land, ...res, away: !!from.away, tempo: tempo.current, doubt })
   }
   // A finished set counts as done as prescribed; the rest screen lets the athlete correct the number.
   const setKey = markOf(step, i, pass)
@@ -351,7 +351,7 @@ export default function Player({ live, onExit, onFinish }) {
     if (then < 0) return finish()
     const gap = pauseBetween(steps, i, then, grace)
     if (!gap) return startWork(then)
-    enter(i, 'rest', gap.kind, gap.seconds, { skipped: !ok, grace: ok ? grace * 1000 : 0 })
+    enter(i, 'rest', gap.kind, gap.seconds, { skipped: !ok, grace: ok ? grace * 1000 : 0, ended: ok && grace ? { was: tempoOf(was), step, pace, ms: at } : null })
     if (step.type === 'reps' && !step.timed && !step.loop) {
       if (!ok) setMissed(true)
       else {
@@ -378,15 +378,19 @@ export default function Player({ live, onExit, onFinish }) {
     enter(u.i, 'work', null, 0, { more: true, stray: u.stray, placed: u.placed })
     T.current.at = u.at + waited
   }
-  // Slower than the count, and done only now: the rest starts here, and is all that was planned.
+  // Slower than the count, and done only now: the rest starts here, and is all that was planned. It says how
+  // fast this person is, too, unless it comes so soon that they only had to reach the phone (learnTempo).
   const doneNow = () => {
-    const sec = restFrom(steps, i, next(i))
+    const sec = restFrom(steps, i, next(i)), e = now.current.ended
     now.current.grace = 0
-    learned.current = null
+    now.current.ended = null
+    learned.current = e && { ...e, ms: e.ms + T.current.at, asked: false }
+    if (e) tempo.current[e.step.ex] = learnTempo(e.was, e.step, e.pace, learned.current.ms)
     setUndo(null)
     born.current = T.current.on
     if (placed) aim.current.dir = -1
     if (sec > left) longer(sec)
+    else { T.current.total = T.current.left; setTotal(left) } // enough is left: the bar starts again, so the tap is seen
   }
   const didIt = () => { marks.current[setKey] = true; logSet(); setMissed(false); setDid(step.amount); if (left < 6) longer(6) }
   const emomFinish = () => { learn(); now.current.emomDone = true; setEmomDone(true) }
@@ -584,8 +588,7 @@ export default function Player({ live, onExit, onFinish }) {
   useEffect(() => { if (!spring) return; const id = setTimeout(() => { setSpring(false); setPeek(0) }, 260); return () => clearTimeout(id) }, [spring])
   const beside = (dir) => {
     if (dir < 0) { const n = phase === 'rest' ? i : steps.findLastIndex((s, k) => k < i && !s.off); return n < 0 ? null : pageOf(steps[n]) }
-    let n = next(i)
-    if (phase === 'work' && step.loop && !steps[n]?.loop && capLeft > 0) n = steps.findIndex((s) => s.loop && !s.off)
+    const n = stepAfter(steps, i, phase === 'work' && capLeft > 0)
     if (n < 0) return null
     const gap = phase === 'work' && !step.loop && pauseBetween(steps, i, n)
     return gap && gap.kind !== 'change' && gap.seconds > NEAR + 6 ? restOf(steps[n], gap.kind === 'gate', secs(gap.seconds)) : pageOf(steps[n])

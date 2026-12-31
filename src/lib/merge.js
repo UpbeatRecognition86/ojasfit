@@ -64,9 +64,12 @@ function mergeEntry(a, b) {
   if (!a || !b || JSON.stringify(a) === JSON.stringify(b)) return a || b
   const x = text(a), y = text(b)
   if (x === y) return a
-  // A copy that was put right leads (onlySure in result.js), then the rated one, then the one with more detail.
-  const d = !!a.part - !!b.part || (a.rpe != null) - (b.rpe != null) || x.length - y.length || (x < y ? -1 : 1)
+  // A copy that was put right leads (settle in result.js), then the rated one, then the one with more detail.
+  // Both can say so when an earlier version of the app has filled one up again: the one with less is right.
+  const d = !!a.part - !!b.part || (a.part ? (b.seconds || 0) - (a.seconds || 0) : 0) || (a.rpe != null) - (b.rpe != null) || x.length - y.length || (x < y ? -1 : 1)
   const out = d < 0 ? { ...a, ...b } : { ...b, ...a }
+  if (out.part || out.rpe != null) delete out.doubt // answered on one of them
+  if (out.part) delete out.sets
   const later = a.rpe != null && b.rpe != null ? hurt(a) - hurt(b) || (a.ratedAt || 0) - (b.ratedAt || 0) : 0
   return later ? { ...omit(out, RATING), ...only(later > 0 ? a : b, RATING) } : out
 }
@@ -76,7 +79,9 @@ function mergeProfile(a, b) {
   let [c0, c1] = rank(a, b, (p) => p.coachAt ?? lastId(p), coachingOf)
   // Both rated the same last workout, and only the earlier answer says that something hurt: nothing goes up.
   const [r0, r1] = [c0, c1].map((p) => (p.history || []).filter((h) => h.rpe != null).sort((x, y) => x.id - y.id).at(-1))
-  if (r0 && r0.id === r1?.id && hurt(r0) && !hurt(r1)) [c0, c1] = [c1, c0]
+  // Its stamp then has to be the later one, for a phone with an earlier version that only looks at that.
+  const over = !!r0 && r0.id === r1?.id && hurt(r0) && !hurt(r1)
+  if (over) [c0, c1] = [c1, c0]
   const entries = new Map()
   for (const h of [...(a.history || []), ...(b.history || [])]) { const k = h.id ?? text(h); entries.set(k, mergeEntry(entries.get(k), h)) }
   const history = [...entries.values()].sort((x, y) => (x.date < y.date ? -1 : x.date > y.date ? 1 : x.id - y.id || 0))
@@ -92,7 +97,7 @@ function mergeProfile(a, b) {
     // Points no workout explains (from earlier versions) count once; the rest follow the workouts.
     points: Math.max((a.points || 0) - sum(a.history || []), (b.points || 0) - sum(b.history || [])) + sum(history),
     updatedAt: Math.max(...[a, b].map((p) => p.updatedAt ?? lastId(p))),
-    coachAt: Math.max(...[a, b].map((p) => p.coachAt ?? lastId(p))),
+    coachAt: Math.max(...[a, b].map((p) => p.coachAt ?? lastId(p))) + over,
   }
   // A one-off change for the next workout belongs to the coaching it came with.
   if (!c1.nudge) delete out.nudge

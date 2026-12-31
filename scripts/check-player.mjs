@@ -6,8 +6,9 @@ import { JMAP, PMAP, PEAKS, SPLITS, pbKey } from '../src/data/journeys.js'
 import { buildSession, applyHolds, clearHold } from '../src/lib/plan.js'
 import { setHold } from '../src/lib/holds.js'
 import { EX } from '../src/data/exercises.js'
+import { paceOf, timeOfRep, learnTempo, stepAfter } from '../src/lib/pace.js'
 import { saveLive, readLive, clearLive, keepLive, lastDay } from '../src/lib/live.js'
-import { ENOUGH, onlySure, markOf, outcome, recordKind, gainOf, removeTime, dropStruck, hasStruck, weekRun } from '../src/lib/result.js'
+import { ENOUGH, SHARES, settle, markOf, outcome, recordKind, gainOf, removeTime, dropStruck, hasStruck, weekRun } from '../src/lib/result.js'
 
 const who = { level: 'inter', days: 3, limits: [], volume: 1, rest: 75, length: 45, progress: {}, history: [] }
 const all = (s, ok) => Object.fromEntries(s.steps.map((x, i) => [markOf(x, i, 0), ok(x, i)]))
@@ -32,15 +33,43 @@ for (const pk of PEAKS) for (const split of SPLITS) {
   s.steps.forEach((x, i) => { if (x.timed) assert.equal(outcome(s, all(s, (y, k) => k !== i)).clean, false, `${pk.id} ${split} step ${i}`) })
 }
 
-// "Not all" at the finish: only what was sure counts, once, and never more than was saved.
+// "Not all" at the finish: the share someone names, never less than what is sure, and never more than was
+// saved. Someone who missed only a little keeps nearly all of it.
 {
-  const p = { points: 1000, volume: 1 }, h = { id: 1, seconds: 1800, minutes: 30, kcal: 210, points: 400, reps: 200, done: { squat: 12, plank: 30 }, skipped: 0 }
-  p.points += h.points
-  onlySure(p, h, { seconds: 600, reps: 60, done: { squat: 12 }, skipped: 9 })
-  assert.deepEqual([h.minutes, h.reps, h.skipped, h.part, h.done], [10, 60, 9, true, { squat: 12 }])
-  assert.ok(h.kcal === 70 && h.points < 400 && p.points === 1000 + h.points)
-  const was = structuredClone([p, h]); onlySure(p, h, { seconds: 1, reps: 0, done: {}, skipped: 20 })
-  assert.deepEqual([p, h], was, 'a second answer changes nothing')
+  const full = () => ({ id: 1, seconds: 1740, minutes: 29, kcal: 59, points: 310, reps: 158, work: 517, done: { squat: 12, plank: 30, crunch: 15, lunge: 12, bird_dog: 10 }, sets: { squat: 3 }, doubt: { seconds: 0, reps: 0, done: {}, skipped: 18 } })
+  const say = (share, o = {}) => { const h = { ...full(), ...o }, p = { points: 1000 + h.points }; settle(p, h, SHARES[share]); assert.equal(p.points, 1000 + h.points, share); assert.ok(!h.doubt || h.rpe, share); return h }
+  const { doubt, ...saved } = full()
+  assert.deepEqual(say('all'), saved, 'all of it: nothing changes')
+  const [most, half, start] = ['most', 'half', 'start'].map((x) => say(x))
+  assert.deepEqual([most.reps, most.minutes, half.reps, half.minutes, start.reps, start.minutes], [126, 23, 79, 15, 32, 6])
+  assert.ok(most.points > half.points && half.points > start.points && start.points > 0 && most.kcal > half.kcal && half.kcal > start.kcal)
+  assert.ok(most.work < 517 && half.work < most.work && start.work < half.work, 'and so does the hard work the next one is compared with')
+  assert.deepEqual([most, half, start].map((h) => Object.keys(h.done).length), [4, 3, 1])
+  for (const h of [most, half, start]) assert.ok(h.part && !h.sets && h.skipped < 18)
+  const late = say('start', { doubt: { seconds: 1200, reps: 100, done: { squat: 12, plank: 30, crunch: 15 }, skipped: 6 } })
+  assert.deepEqual([late.reps, late.minutes, Object.keys(late.done)], [100, 20, ['squat', 'plank', 'crunch']], 'what is sure always counts')
+  assert.deepEqual(say('half', { rpe: 3 }), { ...full(), rpe: 3 }, 'rated: it stays as it is')
+  const h = say('half'), was = structuredClone(h); settle({ points: 0 }, h, 0.2); assert.deepEqual(h, was, 'a second answer changes nothing')
+}
+// A tap long after the count says that this person is slower than it; one soon after only that they had to
+// reach the phone.
+{
+  const step = { ex: 'squat', type: 'reps', amount: 10, rest: 60, section: 'core' }, p = paceOf(step, { placed: true }), end = timeOfRep(p, p.n)
+  for (const late of [1200, 3000, 6000]) assert.equal(learnTempo(1, step, p, end + late), 1, `${late}`)
+  let x = 1; for (let k = 0; k < 4; k++) { const q = paceOf(step, { placed: true, tempo: x }), y = learnTempo(x, step, q, q.lead + 10 * EX.squat.spr * 1000 * 1.35 + 3000); assert.ok(y > x || x > 1.2, `${x} ${y}`); x = y }
+  assert.ok(x > 1.15 && x < 1.4, `someone at 1.35 times the count is learned after four sets: ${x}`)
+}
+// The move after the last one of an open-ended round is its first, as long as the clock runs.
+{
+  let loops = 0
+  for (const j of Object.values(JMAP)) for (let i = 0; i < 24; i++) {
+    const { steps } = buildSession(j, i, who), a = steps.findIndex((s) => s.loop), z = steps.findLastIndex((s) => s.loop)
+    steps.forEach((_, k) => { if (k !== z) assert.equal(stepAfter(steps, k, true), k + 1 < steps.length ? k + 1 : -1) })
+    if (z < 0) continue
+    loops++
+    assert.deepEqual([stepAfter(steps, z, true), stepAfter(steps, z)], [a, z + 1], `${j.id} ${i}`)
+  }
+  assert.ok(loops > 5)
 }
 
 // Peak times

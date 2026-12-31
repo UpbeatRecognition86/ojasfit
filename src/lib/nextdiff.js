@@ -123,21 +123,22 @@ export function changesNow(p, h, today) {
   if (next.say === 'test') return { say: 'test', rows: [], next }
   const day = plannedDays(p, today).find((d) => d.idx === next.idx)
   if (!day) return null
-  const session = buildSession(j, next.idx, p, {}, { date: day.date })
+  const session = buildSession(j, next.idx, p, {}, { date: day.date, from: day.from })
   const all = Array.isArray(h.diff) ? h.diff : []
   const rows = all.filter((r) => stillTrue(r, session, all))
   return { say: rows.length || !all.length ? next.say : 'old', rows, next, session, date: day.date }
 }
 
 // ---------- the days ahead ----------
-// The sessions still to come in the person's journey, [{ idx, date }], on the days that Home plans for them
+// The sessions still to come in the person's journey, [{ idx, date, from: the day of the first of them }], on the days that Home plans for them
 // (week.js): up to one week and two more.
 export function plannedDays(p, today) {
   const j = JMAP[p.journeyId]
   if (!j) return []
   const idx = Math.max(0, Math.floor(p.progress?.[j.id] || 0))
   const { days } = planWeek(p, today, { idx, left: totalSessions(j, p) - idx, back: 0, ahead: 20 })
-  return days.filter((d) => d.kind === 'session').slice(0, daysPerWeek(j, p) + 2).map(({ idx, date }) => ({ idx, date }))
+  const list = days.filter((d) => d.kind === 'session').slice(0, daysPerWeek(j, p) + 2)
+  return list.map(({ idx, date }) => ({ idx, date, from: list[0].date }))
 }
 
 // ---------- rating a workout ----------
@@ -148,7 +149,14 @@ const LESS = [{}, { keep: 1 }, { step: -1 }, { step: -2 }, { step: -3 }, { step:
 const LESS_PEAK = [{}, { keep: 1 }, { camp: -1 }, { camp: -2 }, { step: -1 }, { step: -1, drill: -1 }, { camp: -1, pairs: -1 }, { step: -2, drill: -2, pairs: -1 }]
 const MORE = [{}, { keep: 1 }, { step: 1 }, { step: 2 }, { rung: 1 }]
 const MORE_PEAK = [{}, { keep: 1 }, { camp: 1 }, { step: 1 }, { drill: 1 }, { rung: 1 }]
-const LIDS = ['top', 'land', 'pairs', 'before']
+// When the next workout is planned with clearly more hard work than the one that was too much (LONGER),
+// the extras go too: extra pairs, then the drill and the skill practice. It stays a full session, though:
+// at least LEAST of the length the person chose.
+const LONGER = 1.25
+const LEAST = 0.65
+const TRIM = [{ step: -1, pairs: -1, before: 6 }, { step: -1, pairs: -9, before: 6 }, { step: -1, pairs: -9, before: 2 }, { step: -2, sets: -1, pairs: -9, before: 2 }]
+const TRIM_PEAK = [{ camp: -1, pairs: -1, before: 6 }, { camp: -2, pairs: -9, before: 6 }, { camp: -2, pairs: -9, before: 2 }, { step: -1, pairs: -9, before: 2 }]
+const LIDS = ['peak', 'top', 'land', 'pairs', 'before']
 const MOST = 4 // ratings before the same session do not pile up without end
 const LAST = 21 // days a one-off change waits for its session
 
@@ -160,7 +168,8 @@ export function rateWorkout(p, h, { rpe, tech, flagged = [] }, { today, now = Da
   h.ratedAt = now
   h.flags = flagged.map(({ ex, how, part }) => ({ ex, how, ...(part ? { part } : {}) }))
   h.fb = applyFeedback(p, { trees: h.trees || [], plan: h.plan, light: h.light, quiet: h.quiet }, rpe, tech, flagged, h.done || {}, h.date, now)
-  Object.assign(h, answer(was, p, { rpe, tech, flagged }, today))
+  delete h.doubt // rated: nothing more is asked about it
+  Object.assign(h, answer(was, p, { rpe, tech, flagged }, today, h))
   // Shown for the last few workouts only; older ones need not carry it.
   for (const x of p.history.slice(0, -DIFFS)) if (x !== h) { delete x.diff; delete x.next }
 }
@@ -169,7 +178,9 @@ export function rateWorkout(p, h, { rpe, tech, flagged = [] }, { today, now = Da
 // next.say: 'less' | 'more' | 'mix' | 'same', 'test' (only the closing test is left), 'end' (no session left).
 // next.wait: why a later session answers and not the very next one: 'test', 'full' or 'light' (a light week is
 // light on purpose). 'least': nothing can be taken off the very next one, it is as light as it gets.
-function answer(was, p, { rpe, tech, flagged }, today) {
+// 'back': easy, on one of the first days after a long break: nothing is added on top of building up again.
+// next.long: less than planned, but still clearly more work than the workout that was rated.
+function answer(was, p, { rpe, tech, flagged }, today, h) {
   const j = JMAP[p.journeyId]
   const days = plannedDays(was, today)
   if (!days.length) return { diff: [], next: { say: 'end' } }
@@ -179,14 +190,16 @@ function answer(was, p, { rpe, tech, flagged }, today) {
   if (!open.length) return { diff: [], next: { say: 'test', jid: j.id, idx: days[0].idx } }
 
   const hard = rpe >= 4 || tech === 3
-  const goal = hard || flagged.length ? 'less' : rpe <= 2 && tech === 1 ? 'more' : null
+  const easy = !hard && !flagged.length && rpe <= 2 && tech === 1
+  const back = easy && h.light === 'comeback'
+  const goal = hard || flagged.length ? 'less' : easy && !back ? 'more' : null
   const calm = goal === 'less' || tech > 1 // nothing may go up
   const old = p.nudge && p.nudge.until >= today && p.nudge.jid === j.id && p.nudge.idx >= days[0].idx ? p.nudge : null
   if (old) p.nudge = old; else delete p.nudge
   const tests = days[0] !== open[0]
 
   const attempt = (d) => {
-    const before = buildSession(j, d.idx, was, {}, { date: d.date })
+    const before = buildSession(j, d.idx, was, {}, { date: d.date, from: d.from })
     const base = nudgeFor(p, j.id, d.idx, d.date)
     const were = Object.fromEntries([...movesOf(before).values()].filter((m) => m.core).map((m) => [m.id, m.amount]))
     const extra = [...new Set(before.steps.filter((x) => x.section === 'core' && x.block > 1 && x.tree).map((x) => x.tree))]
@@ -195,19 +208,27 @@ function answer(was, p, { rpe, tech, flagged }, today) {
       const sum = Object.fromEntries(['step', 'rung', 'camp', 'sets', 'drill'].map((k) => [k, Math.max(-MOST, Math.min(MOST, base[k] + (c[k] || 0)))]).filter(([, v]) => v))
       // What an earlier rating promised for this session stands, unless this one says the opposite.
       for (const k of goal === 'less' ? LIDS : goal === 'more' ? ['floor', 'first'] : ['floor', 'first', ...LIDS]) if (p.nudge?.idx === d.idx && p.nudge[k] != null) sum[k] = p.nudge[k]
-      if (c !== list[0]) Object.assign(sum, calm ? { top: were, land: before.landed, before: before.steps.filter((x) => x.section !== 'core' && isLoad(x)).length, pairs: Math.max(0, before.accessory + (c.pairs || 0)) } : { floor: were, first: extra, ...(c.only && { top: Object.fromEntries(Object.entries(were).filter(([id]) => id !== c.only)) }) })
+      if (c.peak) sum.peak = c.peak
+      if (c !== list[0]) Object.assign(sum, calm ? { top: were, land: before.landed, before: Math.min(c.before ?? Infinity, before.steps.filter((x) => x.section !== 'core' && isLoad(x)).length), pairs: Math.max(0, before.accessory + (c.pairs || 0)) } : { floor: were, first: extra, ...(c.only && { top: Object.fromEntries(Object.entries(were).filter(([id]) => id !== c.only)) }) })
       const nudge = Object.keys(sum).length ? { jid: j.id, idx: d.idx, until: plusDays(today, LAST), ...sum } : null
-      return { nudge, get rows() { return this.look().rows }, get fits() { return this.look().fits }, get grew() { return this.look().grew }, look() {
+      return { nudge, get rows() { return this.look().rows }, get fits() { return this.look().fits }, get grew() { return this.look().grew }, get long() { return this.look().long }, get whole() { return this.look().after.minutes >= this.look().after.target * LEAST }, look() {
         if (this.seen) return this.seen
-        const after = buildSession(j, d.idx, { ...p, nudge }, {}, { date: d.date })
-        return (this.seen = { rows: compare(before, after), fits: after.minutes <= Math.max(before.minutes, after.target + (after.target >= 60 ? 5 : 4)), grew: calm && grew(before, after) })
+        const after = buildSession(j, d.idx, { ...p, nudge }, {}, { date: d.date, from: d.from })
+        return (this.seen = { after, long: goal === 'less' && h.work > 0 && after.work > h.work * LONGER, rows: compare(before, after), fits: after.minutes <= Math.max(before.minutes, after.target + (after.target >= 60 ? 5 : 4)), grew: calm && grew(before, after) })
       } }
     }
-    const tried = list.map(plan)
+    // A rating can also bring an easier Peak. Where that one asks for more of a move than was planned, the
+    // Peak stays and gets easier in itself.
+    const same = calm && before.peakId ? [...list, {}].map((c) => ({ ...c, peak: before.peakId })) : []
+    const tried = [...list, ...same].map(plan)
+    const trims = goal === 'less' ? (before.peakId ? TRIM_PEAK : TRIM).map(plan) : []
     const down = (t, main) => t.rows.some((r) => r.dir === 'down' && (!main || r.main))
     const up = (t, main) => t.grew || t.rows.some((r) => r.dir === 'up' && (!main || r.main)) && (calm || t.fits)
+    const lower = (list) => list.find((t) => down(t, true) && !up(t)) || list.find((t) => down(t) && !up(t))
+    const shorter = () => { const all = [...tried, ...trims].filter((t) => t.whole); return lower(all.filter((t) => !t.long)) || all.findLast((t) => down(t) && !up(t)) }
+    const plainly = goal === 'less' && (lower(tried.filter((t) => t.whole)) || lower(tried))
     const best = goal === 'less'
-      ? tried.find((t) => down(t, true) && !up(t)) || tried.find((t) => down(t) && !up(t))
+      ? (plainly?.long && shorter()) || plainly
       : goal === 'more'
         ? tried.find((t) => up(t, true) && !down(t)) || tried.find((t) => up(t) && !down(t))
           // No time for a little more of everything: more of one move.
@@ -233,11 +254,13 @@ function answer(was, p, { rpe, tech, flagged }, today) {
   }
   if (goal === 'more' && !found.met) wait = why
   if (goal === 'less' && !found.met) wait = 'least'
+  if (back) wait = 'back'
+  const { after } = found.look()
   if (found.nudge) p.nudge = found.nudge
   else if (p.nudge?.idx === day.idx) delete p.nudge
   const diff = plain(found.rows)
   const ups = diff.some((r) => r.dir === 'up'), downs = diff.some((r) => r.dir === 'down')
-  return { diff, next: { say: ups && downs ? 'mix' : downs ? 'less' : ups ? 'more' : 'same', jid: j.id, idx: day.idx, title: found.before.title, ...(found.before.peakId && { peak: true }), ...(wait && { wait }) } }
+  return { diff, next: { say: ups && downs ? 'mix' : downs ? 'less' : ups ? 'more' : 'same', jid: j.id, idx: day.idx, title: after.title, ...(after.peakId && { peak: true }), ...(found.long && { long: true }), ...(wait && { wait }) } }
 }
 
 // After a hard Peak: the camp to take next time it is climbed. A suggestion, the choice stays theirs.

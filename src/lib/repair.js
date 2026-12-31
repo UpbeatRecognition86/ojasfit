@@ -2,7 +2,7 @@
 // a number belongs. Sound data comes through unchanged. Called by migrate(), so it covers this
 // phone's storage, the cloud copy and backup files alike.
 import { EX, TREES } from '../data/exercises.js'
-import { JMAP, SPLITS } from '../data/journeys.js'
+import { JMAP, PMAP, SPLITS } from '../data/journeys.js'
 
 const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v)
 const isNum = (v) => typeof v === 'number' && Number.isFinite(v)
@@ -25,6 +25,7 @@ const isNext = (n) => isObj(n) && ['less', 'more', 'mix', 'same', 'test', 'end']
 // The one-off change planned for one session (see nudgeFor in plan.js).
 const isNudge = (n) => isObj(n) && typeof n.jid === 'string' && !!JMAP[n.jid] && isNum(n.idx) && isDate(n.until)
   && ['step', 'rung', 'camp', 'sets', 'drill', 'land', 'pairs', 'before'].every((k) => n[k] === undefined || isNum(n[k]))
+  && (n.peak === undefined || !!PMAP[n.peak])
   && (n.first === undefined || (Array.isArray(n.first) && n.first.every((tr) => TREES[tr])))
   && ['top', 'floor'].every((k) => n[k] === undefined || (isObj(n[k]) && Object.entries(n[k]).every(([ex, v]) => EX[ex] && isNum(v))))
 
@@ -47,6 +48,10 @@ function repairEntry(h, near) {
   for (const k of ['promoted', 'regressed', 'amounts', 'progress', 'swapped']) if (h.fb?.[k] !== undefined) h.fb[k] = Array.isArray(h.fb[k]) ? known(h.fb[k]) : []
   fix(h, 'ratedAt', isNum)
   fix(h, 'part', (v) => v === true)
+  for (const k of ['land', 'work']) fix(h, k, (v) => isNum(v) && v >= 0)
+  if (h.sets !== undefined) h.sets = only(h.sets, (n, ex) => EX[ex] && isNum(n))
+  fix(h, 'doubt', (v) => isObj(v) && isNum(v.seconds) && isNum(v.reps) && isObj(v.done) && isNum(h.seconds) && isNum(h.reps))
+  if (h.doubt) h.doubt.done = only(h.doubt.done, (n, ex) => EX[ex] && isNum(n))
   if (h.diff !== undefined) { if (Array.isArray(h.diff)) h.diff = h.diff.filter(isRow); else delete h.diff }
   fix(h, 'next', isNext)
   return h

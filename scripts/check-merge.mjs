@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict'
 import { merge, stamp, erase, restore, content, pack, rescaleProgress } from '../src/lib/merge.js'
 import { moveGains, stepsClimbed, peakTimes } from '../src/lib/progress.js'
-import { onlySure, removeTime } from '../src/lib/result.js'
+import { settle, removeTime } from '../src/lib/result.js'
 import { rateWorkout } from '../src/lib/nextdiff.js'
 import { applyFeedback, clearHold, holds, buildSession, ladderStatus } from '../src/lib/plan.js'
 import { migrate } from '../src/lib/migrate.js'
@@ -324,6 +324,7 @@ test('when one phone says it hurt and another says the same workout was easy, no
     const h = p0(m).history.at(-1)
     assert.deepEqual([h.rpe, h.flags], [3, p0(hurt).history.at(-1).flags], 'the answer that names pain is the one kept')
     for (const k of ['volume', 'tiers', 'loads', 'nudge', 'mastery']) assert.deepEqual(p0(m)[k], p0(hurt)[k], `${k}: with the coaching that came with it`)
+    assert.ok(p0(m).coachAt > p0(easy).coachAt, 'later than the easy one, for a phone that only looks at the time')
     assert.notDeepEqual(p0(easy).loads, p0(hurt).loads)
   }
 })
@@ -332,10 +333,26 @@ test('a workout that was put right at the finish stays so, whatever the other co
   p.history = [{ id: T0, date: day(T0), title: { en: 'X' }, minutes: 30, seconds: 1800, reps: 200, kcal: 200, points: 320, done: { squat: 12, pushup: 8 } }]
   p.points = 320
   const q = structuredClone(s), h = q.profiles[0].history[0]
-  onlySure(q.profiles[0], h, { seconds: 600, reps: 60, done: { squat: 12 }, skipped: 9 })
-  assert.deepEqual([h.minutes, h.reps, h.points, h.kcal, h.skipped, q.profiles[0].points], [10, 60, 120, 67, 9, 120])
+  h.doubt = { seconds: 600, reps: 60, done: { squat: 12 }, skipped: 9 }
+  settle(q.profiles[0], h, 0.2)
+  assert.deepEqual([h.minutes, h.reps, h.points, h.kcal, h.skipped, q.profiles[0].points], [10, 60, 120, 67, 7, 120])
   const m = both(s, q).profiles[0]
   assert.deepEqual([m.history[0].minutes, m.history[0].reps, m.history[0].done, m.points], [10, 60, { squat: 12 }, 120])
+  // A phone with an earlier version fills the numbers up again and keeps the mark: the right ones win here.
+  const full = structuredClone(s)
+  Object.assign(full.profiles[0].history[0], { part: true, skipped: 7 })
+  assert.deepEqual([both(q, full).profiles[0].history[0].reps, both(q, full).profiles[0].points], [60, 120])
+})
+test('the open question about a workout ends with an answer or a rating, on whichever phone', () => {
+  const s = state([withWork(prof('a'), T0)]), h = s.profiles[0].history[0]
+  Object.assign(h, { reps: 100, doubt: { seconds: 60, reps: 5, done: {}, skipped: 9 } })
+  assert.ok(both(s, s).profiles[0].history[0].doubt, 'it is kept until then')
+  assert.deepEqual(migrate(structuredClone(s)).profiles[0].history[0].doubt, h.doubt, 'and saved')
+  const part = structuredClone(s); settle(part.profiles[0], part.profiles[0].history[0], 0.5)
+  const rated = structuredClone(s); Object.assign(rated.profiles[0].history[0], { rpe: 3, tech: 1, ratedAt: T0 + 9 }); delete rated.profiles[0].history[0].doubt
+  for (const x of [part, rated]) assert.equal(both(s, x).profiles[0].history[0].doubt, undefined)
+  const odd = structuredClone(s); odd.profiles[0].history[0].doubt = { seconds: 'x' }
+  assert.equal(migrate(odd).profiles[0].history[0].doubt, undefined, 'a damaged one is dropped')
 })
 test('pain again after "Bring back" is a new hold', () => {
   const a = rate(athlete(), T0, { pain: 'incline_pushup', part: 'wrists' })

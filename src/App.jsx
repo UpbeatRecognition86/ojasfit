@@ -115,7 +115,7 @@ export default function App() {
   if (acct.status === 'in' && !acct.account?.created) return <div className="app"><Details /></div>
   if (!alone && (!onboarded || !profile)) return <div className="app"><Onboarding name={acct.account?.name} onDone={() => { setOnboarded(true); swap('home') }} /></div>
 
-  const finish = ({ live, seconds, coreSeconds, reps, rounds, done, share, clean, skipped, away, tempo, doubt }) => {
+  const finish = ({ live, seconds, coreSeconds, reps, rounds, done, sets, land, share, clean, skipped, away, tempo, doubt }) => {
     const { route: from, session: ses, date } = live
     const tpl = from.jid ? JMAP[from.jid] : null
     const index = from.idx || 0
@@ -142,7 +142,8 @@ export default function App() {
       const pb = !!prev && time < prev
       if (first || pb) p.pbs[key] = time
       const points = minutes * 10 + (firstToday ? 20 + Math.min(st.streak, 7) * 5 : 0) + (first || pb ? 50 : 0)
-      const entry = { id: hid, date, title: ses.title, jid: from.jid || null, idx: from.jid ? index : null, pid, split: pid ? ses.split : null, format: ses.format, minutes, seconds, time, kcal, points, pb, reps, goal: p.days, trees: ses.trees, plan: ses.plan, light: ses.light, quiet: ses.quiet, moves: mainMoves(ses), done: done || {} }
+      const entry = { id: hid, date, title: ses.title, jid: from.jid || null, idx: from.jid ? index : null, pid, split: pid ? ses.split : null, format: ses.format, minutes, seconds, time, kcal, points, pb, reps, goal: p.days, trees: ses.trees, plan: ses.plan, light: ses.light, quiet: ses.quiet, moves: mainMoves(ses), done: done || {}, sets, land, work: Math.round(ses.work * share) }
+      if (doubt) entry.doubt = doubt // asked about at the finish, or when it is rated later
       if (first) entry.first = true
       if (pb) entry.prev = prev
       if (pid && !time) entry.noTime = clean ? 'break' : 'skip'
@@ -158,7 +159,7 @@ export default function App() {
         if (index + 1 >= totalSessions(tpl, p) && !p.completed.includes(tpl.id)) p.completed.push(tpl.id)
       }
     })
-    swap('finish', { hid, ...(doubt && { doubt }) }, 'rise')
+    swap('finish', { hid }, 'rise')
   }
 
   let body
@@ -169,7 +170,7 @@ export default function App() {
     case 'progress': body = <Progress />; break
     case 'profile': body = <Profile nav={nav} />; break
     case 'paywall': body = <Paywall nav={nav} />; break
-    case 'finish': body = <Finish hid={route.hid} doubt={route.doubt} nav={nav} />; break
+    case 'finish': body = <Finish hid={route.hid} nav={nav} />; break
     case 'short': body = <Short route={route} nav={nav} />; break
     case 'gone': body = <Gone name={route.who} nav={nav} />; break
     case 'calibrate': body = <Calibrate hid={route.hid} nav={nav} />; break
