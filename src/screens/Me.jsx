@@ -22,7 +22,7 @@ import { MovePhoto, MoveThumb } from '../components/Photo.jsx'
 
 import { LEVELS } from '../lib/sound.js'
 import { clock } from './Session.jsx'
-import { shortDate } from './Main.jsx'
+import { shortDate } from '../lib/dates.js'
 import { holds, clearHold } from '../lib/plan.js'
 
 function bmiInfo(kg, cm) {

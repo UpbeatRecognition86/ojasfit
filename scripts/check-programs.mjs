@@ -278,10 +278,13 @@ for (const j of JOURNEYS) for (const level of LEVELS) for (const length of [30, 
 
 // ---------- Honest words ----------
 {
-  const text = fs.readFileSync(new URL('../src/lib/i18n.js', import.meta.url), 'utf8')
+  const files = ['i18n.js', ...fs.readdirSync(new URL('../src/lib/i18n/', import.meta.url)).map((f) => `i18n/${f}`)]
+  const text = files.map((f) => fs.readFileSync(new URL(`../src/lib/${f}`, import.meta.url), 'utf8')).join('\n')
   const all = text + fs.readFileSync(new URL('../src/data/journeys.js', import.meta.url), 'utf8') + fs.readFileSync(new URL('../store/listing.md', import.meta.url), 'utf8')
   for (const bad of [/fix(es)? posture/i, /posture/i, /पोस्चर/, /find your level/i, /स्तर पता चले/, /अपना स्तर पहचानें/, /balanced (muscle|body)/i, /complete (muscle|body)/i]) { const m = all.match(bad); if (m) fail('no claim the training cannot back', m[0]) }
   if (!/noPull: \['[^']*pull/.test(text)) fail('the journey page says there is no pulling work', 'noPull missing')
+  const seen = new Set() // the words that change with accounts on are written again on purpose
+  for (const [, key] of text.replace(/^if \(ACCOUNTS_ON\)[^]*?^\}\)/m, '').matchAll(/^ {2}(\w+): \[/gm)) { if (seen.has(key)) fail('a string is written once, in one file', key); seen.add(key) }
   for (const [, key, rest] of text.matchAll(/^ {2}(\w+): \[(.*)\],?$/gm)) if (!/[\u0900-\u097F]/.test(rest) && !['fmt_amrap', 'fmt_emom'].includes(key)) fail('every string has Hindi', key)
 }
 

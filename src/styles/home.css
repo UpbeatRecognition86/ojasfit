@@ -1,0 +1,64 @@
+/* What the coach says */
+.coach { display: flex; gap: 10px; align-items: flex-start; }
+.coach-face { width: 36px; height: 36px; border-radius: 50%; background: var(--brand-soft); color: var(--brand); display: grid; place-items: center; flex: none; }
+.coach-bubble { background: var(--card); border: 1px solid var(--line); border-radius: 4px 14px 14px 14px; padding: 10px 14px 12px; flex: 1; font-size: 0.94rem; }
+
+/* Numbers of a trained day */
+.metrics { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 12px 0 6px; }
+.metric { background: rgba(8, 10, 24, 0.4); padding: 12px 8px; border-radius: 12px; }
+.metric b { display: block; font-size: 1.5rem; font-weight: 800; color: var(--brand); font-variant-numeric: tabular-nums; line-height: 1.15; }
+.metric span { font-size: 0.82rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.03em; font-weight: 700; }
+
+/* Day planner on the Coach tab */
+.daystrip { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; }
+.daychip { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 7px 0 6px; border-radius: 12px; border: 1px solid var(--line); background: var(--card); min-height: 58px; transition: background 0.15s, border-color 0.15s; }
+.daychip span { font-size: 0.82rem; font-weight: 700; color: var(--muted); white-space: nowrap; overflow: hidden; max-width: 100%; }
+.daychip b { font-size: 1rem; font-variant-numeric: tabular-nums; }
+.daychip i { width: 6px; height: 6px; border-radius: 50%; background: transparent; }
+.daychip.session i { background: var(--brand); }
+.daychip.done i { background: var(--ok); }
+.daychip.rest i { background: #353c66; }
+.daychip.on { border-color: var(--brand); background: var(--brand-soft); }
+.pager { display: flex; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scrollbar-width: none; margin: 0 calc(-1 * var(--gutter)); align-items: flex-start; overscroll-behavior-x: contain; }
+.pager::-webkit-scrollbar { display: none; }
+.page { flex: 0 0 100%; scroll-snap-align: center; scroll-snap-stop: always; padding: 0 var(--gutter); box-sizing: border-box; min-width: 0; }
+.move-strip { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
+.move-strip .figbox { aspect-ratio: 1; border-radius: 10px; overflow: hidden; background: var(--card-2); }
+.small-metrics { grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 0; }
+.small-metrics .metric { padding: 9px 4px; text-align: center; }
+.small-metrics .metric b { font-size: 1.05rem; }
+.small-metrics .metric span { font-size: 0.82rem; text-transform: none; letter-spacing: 0; font-weight: 600; line-height: 1.25; display: block; }
+.done-card { border-color: rgba(75, 227, 160, 0.35); }
+.rest-card { border-color: var(--line); }
+.done-card .changes li { font-size: 1rem; padding: 9px 0; }
+
+/* Coach tab */
+.screen.home { padding-top: 12px; gap: 12px; }
+.hello { font-size: 1.45rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.weekstrip { display: flex; flex-direction: column; gap: 8px; }
+.weekline { display: flex; align-items: center; gap: 8px; min-height: 24px; font-size: 0.98rem; }
+.weekline > b { font-weight: 650; }
+.pips { display: inline-flex; gap: 4px; }
+.pips i { width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--muted); }
+.pips i.on { background: var(--ok); border-color: var(--ok); }
+.weekrun { display: inline-flex; align-items: center; gap: 4px; font-weight: 700; color: var(--gold); white-space: nowrap; font-size: 0.92rem; }
+.weekstrip .daychip { border-color: transparent; background: none; min-height: 52px; padding: 5px 0 4px; }
+.weekstrip .daychip.on { background: var(--card-2); }
+.weekstrip .daychip span { font-size: 0.82rem; letter-spacing: 0; text-transform: none; }
+.workout-card { border-radius: 22px; overflow: hidden; background: var(--studio-low); }
+.workout-photo { position: relative; height: clamp(170px, calc(100dvh - 434px), min(100vw - 32px, 330px)); }
+.workout-photo .chip { position: absolute; left: 12px; top: 12px; z-index: 2; }
+.workout-photo .chip.solid { background: var(--card-2); color: var(--ink); font-size: 0.86rem; letter-spacing: 0; text-transform: none; padding: 4px 10px; }
+.workout-photo .chip.solid.gold { background: var(--gold); color: #1d1503; }
+.workout-body { padding: 10px 16px 16px; display: flex; flex-direction: column; gap: 10px; }
+.workout-body h2 { font-size: 1.6rem; line-height: 1.2; font-weight: 800; letter-spacing: -0.02em; }
+.workout-body .meta { font-size: 1.05rem; color: var(--soft); gap: 2px 18px; margin-top: -8px; }
+.workout-body .meta span { gap: 6px; }
+.workout-body .btn.lg { min-height: 60px; font-size: 1.15rem; }
+.small-metrics { grid-template-columns: repeat(3, 1fr); }
+.small-metrics .metric { background: none; padding: 2px 4px; }
+.small-metrics .metric b { font-size: 1.35rem; color: var(--ink); }
+.small-metrics .metric span { font-size: 0.86rem; letter-spacing: 0; text-transform: none; font-weight: 600; }
+
+/* Hindi: room for the vowel signs above and below, and no letter-spacing. */
+html[lang='hi'] :is(.workout-body h2, .hello) { line-height: 1.36; letter-spacing: 0; }

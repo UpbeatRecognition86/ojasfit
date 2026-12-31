@@ -1,0 +1,176 @@
+/* ================= The workout player =================
+   Read from two metres away: whole photo, one big number, the move's name. Night (the photo's own
+   backdrop) means work; the blue field means rest. */
+.player { position: fixed; inset: 0; background: var(--bg); z-index: 20; display: flex; justify-content: center; transition: background 0.35s; }
+.player.rest { background: #0d1326; }
+.vid { width: 100%; flex: 0 1 38%; min-height: 150px; background: #10142a; border: 1px solid var(--line); border-radius: 18px; display: grid; place-items: center; overflow: hidden; position: relative; }
+.pl-photo { background: var(--studio); }
+.repnum { font-size: 5rem; font-weight: 900; line-height: 0.95; letter-spacing: -0.04em; color: var(--brand); font-variant-numeric: tabular-nums; }
+.repnum small { font-size: 1.1rem; font-weight: 700; letter-spacing: 0; color: var(--muted); margin-left: 6px; }
+.dock { display: flex; justify-content: space-around; align-items: center; padding: 4px 0 6px; }
+.btn-circle { width: 54px; height: 54px; border-radius: 50%; background: var(--card-2); display: grid; place-items: center; color: var(--ink); transition: transform 0.12s; }
+.btn-circle:active { transform: scale(0.92); }
+.btn-circle.go { width: 76px; height: 76px; background: var(--brand); color: var(--brand-ink); box-shadow: 0 12px 28px -8px rgba(0, 0, 0, 0.7); }
+.did { display: grid; gap: 6px; justify-items: center; }
+.did .row { gap: 14px; }
+.did b { min-width: 5.5em; text-align: center; font-size: 1.15rem; font-variant-numeric: tabular-nums; }
+.did .iconbtn { width: 48px; height: 48px; }
+
+.player { background: linear-gradient(var(--studio-top) 50%, var(--studio-low) 50%); transition: none; }
+.player.rest { background: linear-gradient(var(--blue) 50%, var(--studio-low) 50%); }
+.pl { width: 100%; max-width: 480px; height: 100%; display: flex; flex-direction: column; background: linear-gradient(var(--studio-top) 50%, var(--studio-low) 50%); padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
+.pl-total { height: 4px; background: rgba(200, 210, 255, 0.16); flex: none; }
+.pl-total i { display: block; height: 100%; background: var(--blue); transition: width 0.4s; }
+.pl-hud { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; min-height: 52px; padding: 0 6px; flex: none; }
+.pl-hud > b { min-width: 0; font-size: 1.12rem; line-height: 1.3; font-weight: 750; text-align: center; }
+.pl-icon { width: 48px; height: 48px; display: grid; place-items: center; border-radius: 50%; flex: none; color: var(--ink); }
+.pl-icon.off { color: var(--muted); }
+.pl-clock { display: inline-flex; align-items: center; gap: 5px; font-size: 1.35rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+.pl-tell { flex: 1 0 calc(100% - 20px); margin: 0 10px 10px; background: var(--ink); color: var(--bg); padding: 9px 14px; border-radius: 14px 4px 14px 14px; font-size: 0.95rem; font-weight: 600; text-align: left; }
+.pl-photo { position: relative; flex: 100 1 0; min-height: 0; max-height: min(100vw, 480px); overflow: hidden; }
+.pl-bar { height: 14px; flex: none; background: rgba(200, 210, 255, 0.16); }
+.pl-bar i { display: block; height: 100%; background: var(--brand); transition: width 1s linear; }
+.pl-bar.none { visibility: hidden; height: 6px; }
+.pl-stage { flex: 1 0 auto; padding: 8px var(--gutter) 4px; display: flex; flex-wrap: wrap; align-content: center; justify-content: center; align-items: baseline; column-gap: 10px; text-align: center; }
+.pl-num { font-size: clamp(112px, 36vw, 160px); font-weight: 850; line-height: 0.86; letter-spacing: -0.04em; color: var(--brand); font-variant-numeric: tabular-nums; }
+.pl-unit { font-size: 1.35rem; font-weight: 700; color: var(--soft); }
+.pl-unit em { font-style: normal; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pl-name { font-size: 2.05rem; line-height: 1.12; font-weight: 800; letter-spacing: -0.02em; text-wrap: balance; }
+.pl-stage .pl-name { flex: 1 0 100%; margin-top: 8px; }
+.pl-cue { flex: 1 0 100%; grid-column: 1 / -1; min-height: 3em; margin-top: 4px; font-size: 1.12rem; line-height: 1.5; color: var(--soft); }
+html.big .pl-cue { font-size: 1rem; }
+.pl-cue strong { color: var(--ink); font-weight: 750; }
+.pl-cue .pl-flash { font-size: 1.7rem; line-height: 1.5; color: var(--gold); }
+.pl-stage.waiting .pl-num { color: var(--blue); }
+.pl-stage.paused .pl-num { color: var(--soft); }
+.player .dock { flex: none; gap: 10px; padding: 6px var(--gutter) 14px; justify-content: stretch; }
+.player .btn-circle { width: 64px; height: 64px; flex: none; }
+.player .btn-circle:disabled { opacity: 0.4; }
+.player .btn-circle.go { flex: 1; width: auto; height: 72px; border-radius: 22px; display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 1.4rem; font-weight: 800; box-shadow: none; }
+
+/* Rest: a blue field with a ring that empties, then the next move on its own photo. */
+.player.rest .pl, .player.ready .pl { background: var(--studio-low); }
+.rs-field { flex: none; padding-bottom: 14px; }
+.player.rest .rs-field { background: var(--blue); color: var(--bg); }
+.player.ready .rs-field { background: linear-gradient(#232b5c, var(--studio-top)); }
+.player.rest .pl-icon, .player.rest .pl-icon.off { color: var(--bg); }
+.player.rest .pl-total { background: rgba(11, 13, 26, 0.2); }
+.player.rest .pl-total i { background: var(--bg); }
+.rs-field .pl-hud > b { font-size: 1.35rem; font-weight: 800; }
+.rs-top { display: flex; align-items: center; justify-content: center; gap: 14px; padding: 0 var(--gutter); }
+.ring { position: relative; width: min(23vh, 38vw, 180px); aspect-ratio: 1; display: grid; place-items: center; flex: none; }
+.ring svg { position: absolute; inset: 0; transform: rotate(-90deg); }
+.ring circle { fill: none; stroke-width: 10; }
+.ring-bg { stroke: rgba(11, 13, 26, 0.16); }
+.ring-fg { stroke: var(--bg); transition: stroke-dashoffset 1s linear; }
+.player.ready .ring-bg { stroke: rgba(200, 210, 255, 0.16); }
+.player.ready .ring-fg { stroke: var(--blue); }
+.ring b { font-size: min(11.5vh, 20vw, 90px); line-height: 1; font-weight: 850; letter-spacing: -0.04em; font-variant-numeric: tabular-nums; }
+.did { display: flex; flex-direction: column; align-items: center; gap: 8px; min-width: 0; text-align: center; }
+.did > span { font-size: 1rem; font-weight: 600; line-height: 1.3; }
+.did .row { gap: 6px; }
+.did .row b { min-width: 3.1em; font-size: 1.28rem; font-weight: 800; line-height: 1.2; }
+.rs-round { width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; border: 2.5px solid var(--bg); flex: none; }
+.rs-next { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; background: linear-gradient(var(--studio-top) 50%, var(--studio-low) 50%); color: var(--ink); }
+.rs-info { flex: none; padding: 8px var(--gutter) 6px; text-align: center; }
+.rs-info > span { display: block; font-size: 1rem; font-weight: 650; color: var(--soft); }
+.rs-info .pl-name { font-size: 1.75rem; }
+.rs-amount { display: block; font-size: 1.5rem; line-height: 1.35; font-weight: 800; color: var(--brand); }
+.rs-dock { flex: none; display: flex; gap: 10px; padding: 8px var(--gutter) 14px; }
+.rs-dock button { flex: 1; min-height: 60px; padding: 6px 8px; border-radius: 18px; background: var(--card-2); color: var(--ink); font-size: 1.05rem; line-height: 1.25; font-weight: 750; text-align: center; display: flex; align-items: center; justify-content: center; gap: 8px; }
+.rs-dock .main { flex: 1.3; background: var(--blue); color: var(--bg); font-weight: 800; }
+.player.ready .rs-dock .main { background: var(--brand); color: var(--brand-ink); font-size: 1.3rem; min-height: 72px; }
+
+/* Short phones: the number and the name share a row, so the photo keeps its size. */
+@media (max-height: 740px) {
+  .pl-hud { min-height: 48px; }
+  .pl-stage { flex: none; display: grid; grid-template-columns: auto 1fr; justify-content: start; text-align: left; column-gap: 14px; align-items: end; grid-template-rows: auto 1fr; padding-top: 8px; }
+  .pl-num { grid-row: 1 / 3; font-size: 112px; align-self: center; }
+  .pl-unit { font-size: 1.12rem; line-height: 1.3; }
+  .pl-stage .pl-name { grid-column: 2; margin: 0; font-size: 1.8rem; align-self: start; min-height: 2.24em; } /* always two lines, so the photo is the same size for every move */
+  .pl-cue { margin-top: 6px; line-height: 1.42; min-height: 2.84em; }
+  .player .btn-circle { width: 60px; height: 60px; }
+  .player .btn-circle.go { height: 64px; }
+  .player .dock { padding-bottom: 10px; }
+  .rs-field { padding-bottom: 10px; }
+  .rs-info { padding: 2px var(--gutter) 0; }
+  .rs-info .pl-name { font-size: 1.55rem; }
+  .rs-dock { padding-bottom: 10px; }
+  .rs-dock button { min-height: 56px; }
+  .player.ready .rs-dock .main { min-height: 64px; }
+}
+
+/* Hindi: room for the vowel signs above and below, and no letter-spacing. */
+html[lang='hi'] :is(.pl-name, .pl-hud > b) { line-height: 1.36; letter-spacing: 0; }
+html[lang='hi'] .pl-cue { line-height: 1.5; min-height: 3em; }
+@media (max-height: 740px) { html[lang='hi'] .pl-stage .pl-name { min-height: 2.72em; } }
+
+.pop { display: inline-block; animation: pop 0.22s cubic-bezier(0.2, 0.7, 0.2, 1); }
+@keyframes pop { from { transform: scale(1.14); } }
+.pl-slide { position: absolute; inset: 0; animation: slide 0.38s cubic-bezier(0.2, 0.7, 0.2, 1); }
+@keyframes slide { from { transform: translateX(100%); } }
+
+/* A message lies over the photo during a set, so nothing moves. */
+.player.work .pl-hud { position: relative; }
+.player.work .pl-tell { position: absolute; top: 100%; left: 0; right: 0; z-index: 6; }
+
+/* Over the photo: how the set is paced, more time, and the seconds of a changeover. */
+.pl-pill { position: absolute; top: 2px; left: 10px; z-index: 4; min-height: 44px; max-width: 48%; padding: 6px 13px 6px 10px; display: inline-flex; align-items: center; gap: 7px; border-radius: 22px; background: rgba(43, 51, 101, 0.92); color: var(--ink); font-size: 0.92rem; line-height: 1.25; font-weight: 700; text-align: left; }
+.pl-pill svg { flex: none; }
+.pl-pill.right { left: auto; right: 10px; }
+.pl-soon { position: absolute; top: 6px; left: 14px; z-index: 4; width: 76px; height: 76px; display: grid; place-items: center; border-radius: 50%; background: var(--blue); color: var(--bg); font-size: 2.9rem; line-height: 1; font-weight: 850; font-variant-numeric: tabular-nums; animation: pop 0.22s; }
+.pl-bar i { transition-timing-function: linear; }
+.pl-bar.soon i { background: var(--blue); }
+.player .btn-circle.go.soon { background: var(--blue); color: var(--bg); }
+.player.change .pl-num { color: var(--soft); }
+.player .btn-circle b { font-size: 1.12rem; font-weight: 800; }
+.dock.four { gap: 8px; }
+.dock.four .btn-circle:not(.go) { width: 58px; height: 58px; }
+.dock.four .btn-circle.go { font-size: 1.25rem; gap: 7px; min-width: 0; }
+
+/* The last rep is counted: two large answers, and the set waits. */
+.dock.two .btn-circle.go { flex: 1 1 0; width: 0; font-size: 1.25rem; line-height: 1.2; gap: 8px; padding: 0 8px; }
+.dock.two .btn-circle.go svg { flex: none; }
+.dock.two .go.wait { background: var(--ink); color: var(--bg); font-size: 1.05rem; }
+.dock.two small { font-size: 1.05rem; font-weight: 800; opacity: 0.75; font-variant-numeric: tabular-nums; }
+
+/* Nobody has touched the phone for a long time: readable and tappable from the floor. */
+.pl-ask { position: absolute; inset: 0; z-index: 8; display: flex; flex-direction: column; justify-content: center; gap: 14px; padding: 24px 20px; max-width: 480px; margin: 0 auto; background: rgba(11, 13, 26, 0.96); text-align: center; }
+.pl-ask h1 { font-size: 2.6rem; line-height: 1.25; font-weight: 850; }
+.pl-ask p { font-size: 1.2rem; line-height: 1.5; color: var(--soft); margin-bottom: 10px; }
+.pl-ask .btn { min-height: 76px; font-size: 1.25rem; }
+
+/* A new round and the start of the clock take the photo for two seconds. */
+.pl-banner { position: absolute; inset: 0; z-index: 5; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; background: rgba(15, 18, 40, 0.86); color: var(--ink); text-align: center; pointer-events: none; animation: banner 2.2s both; }
+.pl-banner b { font-size: 3.1rem; line-height: 1.2; font-weight: 850; letter-spacing: -0.02em; }
+.pl-banner.last { background: var(--brand); color: var(--brand-ink); }
+.pl-banner.clock { background: var(--gold); color: var(--bg); }
+@keyframes banner { 0% { opacity: 0; transform: scale(1.06); } 9%, 84% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+
+.pl-stage .did { flex: 1 0 100%; grid-column: 1 / -1; }
+.did.slim { flex-direction: row; justify-content: center; gap: 10px; height: 3em; margin-top: 4px; font-size: 1.12rem; }
+.did.slim > span { min-width: 0; font-size: 1rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--soft); }
+.did.slim .row { flex: none; }
+.did.slim .row b { font-size: 1.12rem; min-width: 2.6em; }
+.did.slim .rs-round { border-color: var(--ink); width: 46px; height: 46px; }
+
+/* Before a clock that counts: gold, so it cannot be taken for a rest. */
+.player.rest.gate, .player.rest.gate .rs-field { background: var(--gold); }
+.player.rest.gate { background: linear-gradient(var(--gold) 50%, var(--studio-low) 50%); }
+.player.gate .rs-dock .main { background: var(--gold); }
+.rs-gate { display: flex; flex-direction: column; gap: 4px; min-width: 0; font-size: 1.05rem; line-height: 1.3; font-weight: 650; }
+.rs-gate > b { font-size: 1.6rem; font-weight: 850; }
+
+html[lang='hi'] .pl-banner b { letter-spacing: 0; line-height: 1.4; }
+@media (max-width: 374px) { .pl-pill { font-size: 0.86rem; } .dock.four .btn-circle.go svg { display: none; } }
+@media (max-height: 740px) { .dock.four .btn-circle:not(.go) { width: 56px; height: 56px; } .pl-soon { width: 64px; height: 64px; font-size: 2.4rem; } .did.slim { height: 2.84em; margin-top: 6px; } html[lang='hi'] .did.slim { height: 3em; } html.big .did.slim { font-size: 1rem; } }
+@media (prefers-reduced-motion: reduce) { .pl-banner { animation: none; } }
+
+/* ================= The page before a workout (Session.jsx) ================= */
+.summary { margin: 2px 0 6px; padding: 0; list-style: none; font-size: 0.88rem; color: var(--muted); display: flex; flex-direction: column; gap: 3px; }
+.summary li::before { content: '•'; color: var(--brand); margin-right: 8px; }
+.statline { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; background: var(--card); border: 1px solid var(--line); border-radius: var(--r-lg); padding: 12px 4px; }
+.statline div { text-align: center; border-right: 1px solid var(--line); }
+.statline div:last-child { border: 0; }
+.statline b { display: block; font-size: 1.35rem; font-weight: 800; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.statline span { font-size: 0.82rem; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }

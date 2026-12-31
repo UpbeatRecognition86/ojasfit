@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowLeft, Play, VolumeX, Repeat, SlidersHorizontal, Maximize2 } from 'lucide-react'
+import { ArrowLeft, Play, Repeat, SlidersHorizontal } from 'lucide-react'
 import { useStore, activeProfile, dayStr } from '../lib/store.jsx'
 import { useT } from '../lib/i18n.js'
 import { keepPhotos } from '../lib/offline.js'
@@ -9,12 +9,12 @@ import { stepTimes } from '../lib/pace.js'
 import { DRILLS, SPLITS, splitRounds, pbKey } from '../data/journeys.js'
 import { unlock, prime, loadPack } from '../lib/sound.js'
 import { removeTime } from '../lib/result.js'
+import { move } from '../lib/move.js'
 import Demo from '../components/Demo.jsx'
 import Sheet from '../components/Sheet.jsx'
+import { AdaptSheet, todayAdapt, adaptCount } from './Adapt.jsx'
 
 export const clock = (s) => { s = Math.max(0, Math.round(s)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` }
-export const todayAdapt = (p) => (p.adapt && p.adapt.date === dayStr() ? p.adapt : {})
-export const adaptCount = (a) => (a.quiet ? 1 : 0) + (a.tight ? 1 : 0) + (a.time ? 1 : 0) + (a.sore?.length ? 1 : 0)
 
 export function Amount({ step }) {
   const { t } = useT()
@@ -40,53 +40,13 @@ export function ExerciseSheet({ ex, onClose }) {
 
 // The player comes apart from the rest of the app, which opens faster without it. It is fetched while
 // Home is idle (see App.jsx), so that a connection lost by the time of Start does not matter.
-export const getPlayer = () => Promise.all([import('./Player.jsx'), loadPack()]).then(([m]) => m)
-const Player = lazy(() => getPlayer().catch(() => new Promise((r) => setTimeout(r, 1500)).then(getPlayer)))
+export const getPlayer = () => Promise.all([import('./Player.jsx'), loadPack()]).then(([m]) => (got = m))
+let got = null // once it is here the player comes up drawn, not as an empty field
+const LatePlayer = lazy(() => getPlayer().catch(() => new Promise((r) => setTimeout(r, 1500)).then(getPlayer)))
 // The coach's lines a session can need: everything but the names, cues and amounts of other sessions.
 export function linesFor(session) {
   const need = new Set(session.steps.flatMap((s) => { const n = s.reps || s.hold || s.amount; return ['ex_' + s.ex, 'cue_' + s.ex, 'reps_' + n, 'secs_' + n] }))
   return (id) => !/^(ex|cue|reps|secs)_/.test(id) || need.has(id)
-}
-
-const PARTS = ['knees', 'back', 'shoulders', 'wrists']
-
-// "Adapt session": today's real-world constraints. Saved for today only.
-export function AdaptSheet({ canShorten = true, onClose }) {
-  const { state, update } = useStore()
-  const { t } = useT()
-  const p = activeProfile(state)
-  const [a, setA] = useState(() => ({ quiet: false, tight: false, time: 0, sore: [], ...todayAdapt(p) }))
-  const set = (patch) => setA((x) => ({ ...x, ...patch }))
-  const apply = () => { update((s) => { activeProfile(s).adapt = { ...a, date: dayStr() } }); onClose() }
-  const Toggle = ({ k, icon, title, sub }) => (
-    <button className={`opt ${a[k] ? 'on' : ''}`} onClick={() => set({ [k]: !a[k] })} role="switch" aria-checked={a[k]}>
-      <span className="opt-icon">{icon}</span>
-      <span className="grow"><b>{title}</b><span className="muted small">{sub}</span></span>
-      <span className={`switch ${a[k] ? 'on' : ''}`} />
-    </button>
-  )
-  return (
-    <Sheet onClose={onClose}>
-      <div><h2>{t('adaptTitle')}</h2><p className="muted small">{t('adaptSub')}</p></div>
-      <Toggle k="quiet" icon={<VolumeX size={20} />} title={t('optQuiet')} sub={t('optQuietD')} />
-      <Toggle k="tight" icon={<Maximize2 size={20} />} title={t('optTight')} sub={t('optTightD')} />
-      {canShorten && (
-        <div className="stack" style={{ gap: 6 }}>
-          <h3 className="eyebrow">{t('optTime')}</h3>
-          <div className="seg">{[0, 20, 15].map((m) => <button key={m} className={a.time === m ? 'on' : ''} onClick={() => set({ time: m })}>{t('time_' + m)}</button>)}</div>
-        </div>
-      )}
-      <div className="stack" style={{ gap: 6 }}>
-        <h3 className="eyebrow">{t('optSore')}</h3>
-        <div className="pills">
-          {PARTS.map((part) => (
-            <button key={part} className={`pill ${a.sore.includes(part) ? 'on' : ''}`} onClick={() => set({ sore: a.sore.includes(part) ? a.sore.filter((x) => x !== part) : [...a.sore, part] })}>{t('part_' + part)}</button>
-          ))}
-        </div>
-      </div>
-      <button className="btn" onClick={apply}>{t('applyAdapt')}</button>
-    </Sheet>
-  )
 }
 
 // One-line description of the core block, e.g. "4 rounds: Burpees, Squats, Plank".
@@ -129,8 +89,8 @@ export function sessionSummary(session, t, L) {
   return out
 }
 
-// Preview of a session, then the guided player.
-export default function Session({ tpl, index, split: split0, route, resume = null, onPlay, onBack, onLeave, onFinish }) {
+// Preview of a session, then the guided player. With `start` the player opens at once.
+export default function Session({ tpl, index, split: split0, route, resume = null, start: now = false, onPlay, onBack, onLeave, onFinish }) {
   const { state, update } = useStore()
   const { t, L, lang } = useT()
   const last = useRef(null) // stays when the profile is removed on another phone during the workout
@@ -140,8 +100,11 @@ export default function Session({ tpl, index, split: split0, route, resume = nul
   const [adapting, setAdapting] = useState(false)
   const [split, setSplit] = useState(split0 || 'summit')
   const session = useMemo(() => buildSession(tpl, index, profile, adapt, { split }), [tpl, index, profile, adapt, split])
-  const [live, setLive] = useState(resume)
+  // The workout belongs to the day it starts on, and stays as it is now until it ends.
+  const fresh = () => ({ v: 1, profileId: profile.id, name: profile.name, date: dayStr(), route: { ...route, split }, session })
+  const [live, setLive] = useState(() => resume || (now ? fresh() : null))
   const plays = live?.session || session
+  const Player = useMemo(() => got?.default || LatePlayer, [!live]) // eslint-disable-line react-hooks/exhaustive-deps
   // This workout's photos, clips and lines go onto the phone now, in case the connection drops during it.
   useEffect(() => { getPlayer().catch(() => {}); keepPhotos(plays.steps.map((x) => x.ex), true) }, [plays])
   useEffect(() => { if (state.settings.coach !== 'off' || state.settings.sound) prime(lang, linesFor(plays)) }, [plays, lang, state.settings.coach, state.settings.sound])
@@ -149,8 +112,7 @@ export default function Session({ tpl, index, split: split0, route, resume = nul
   useEffect(() => { if (live) onPlay() }, [live]) // eslint-disable-line react-hooks/exhaustive-deps
 
   if (live) return <Suspense fallback={<div className="player ready" />}><Player live={live} onExit={onLeave} onFinish={onFinish} /></Suspense>
-  // The workout belongs to the day it starts on, and stays as it is now until it ends.
-  const start = () => { unlock(); setLive({ v: 1, profileId: profile.id, name: profile.name, date: dayStr(), route: { ...route, split }, session }) }
+  const start = () => { unlock(); move('rise', () => setLive((x) => x || fresh())) }
   const key = tpl.pool ? null : pbKey(tpl.id, split)
   const best = key && profile.pbs?.[key]
 

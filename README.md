@@ -61,7 +61,9 @@ Every push to `main` builds the app and publishes it to GitHub Pages (`.github/w
 | Exercises, substitutions, skill ladders | `src/data/exercises.js` |
 | Journeys, training phases, Peaks | `src/data/journeys.js` |
 | Coach engine: session builder, adaptation, feedback | `src/lib/plan.js` |
-| All UI text, both languages | `src/lib/i18n.js` |
+| All UI text, both languages | `src/lib/i18n.js` and `src/lib/i18n/` (player, home, finish) |
+| Styles: tokens and shared parts, then one file per area | `src/styles/base.css`, `player.css`, `home.css`, `finish.css`, `rest.css` |
+| Movement between pages | `src/lib/move.js`, timing in `src/styles/base.css` |
 | Stick-figure poses | `src/components/Figure.jsx` |
 
 ## The public pages
