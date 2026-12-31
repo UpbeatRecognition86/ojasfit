@@ -27,7 +27,7 @@
      photo and page read as one room: --studio-top above the photo, --studio-low below, --studio beside it. */
   --studio-top: rgb(27, 31, 66);
   --studio-low: rgb(15, 14, 30);
-  --studio: linear-gradient(to bottom, rgb(27,31,66) 0%, rgb(26,30,61) 20%, rgb(24,28,56) 40%, rgb(22,26,52) 60%, rgb(18,23,49) 80%, rgb(19,21,45) 87.6%, rgb(22,26,54) 89.7%, rgb(19,24,50) 91.8%, rgb(15,19,38) 97%, rgb(15,14,30) 100%);
+  --studio: linear-gradient(to bottom, rgb(27,31,66) 0%, rgb(27,31,66) 35%, rgb(27,31,65) 45%, rgb(25,28,60) 55%, rgb(22,24,51) 65%, rgb(18,19,40) 75%, rgb(16,15,33) 85%, rgb(15,14,30) 95%, rgb(15,14,30) 100%);
   --ring: rgba(255, 90, 110, 0.55);
   --r-sm: 8px;
   --r-md: 12px;

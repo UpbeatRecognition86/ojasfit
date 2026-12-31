@@ -3,8 +3,8 @@ Body joints -> joint angles are interpolated -> both cut-outs are bent to the sa
 FILM bridges the short middle stretch where the picture source changes from the start photo to the end photo."""
 import json,os,sys,subprocess,numpy as np,cv2,numba as nb
 from PIL import Image
-from matte import matte,plate,BG,FLOOR,S,HERE,D
-P=json.load(open(HERE+'/work/pose.json'))
+from matte import pd,matte,stage,wall,ROOM,FLOOR,S,HERE,OUTDIR,D
+P=json.load(open(HERE+'/pose.json'))
 LM={'sh':(11,12),'el':(13,14),'wr':(15,16),'ix':(19,20),'pk':(17,18),'hp':(23,24),'kn':(25,26),'an':(27,28),'to':(31,32),'he':(29,30),'ea':(7,8)}
 RAD=dict(clav=26,torso=58,neck=26,head=62,upper=25,fore=21,hand=20,thigh=40,shin=27,foot=24)
 
@@ -37,7 +37,7 @@ yy,xx=np.mgrid[0:S,0:S].astype(np.float32); PIX=np.stack([xx,yy],-1)
 
 def build(key,cfg,which):
     """cut the photo into layers: colour, alpha, bone weights"""
-    F,A,span=matte(key); J=joints(key,cfg,which); A=A.copy()
+    F,A=matte(key); J=joints(key,cfg,which); A=A.copy()
     for poly in cfg.get('erase',{}).get(which,[]):
         e=np.zeros((S,S),np.uint8); cv2.fillPoly(e,[np.array(poly,np.int32)],1); A[e>0]=0
     prop=cfg.get('static',{}).get(which)
@@ -46,6 +46,11 @@ def build(key,cfg,which):
         e=np.zeros((S,S),np.uint8)
         for q_ in prop: cv2.fillPoly(e,[np.array(q_,np.int32)],1)
         A[(e>0)&~(cv2.dilate(skin.astype(np.uint8),np.ones((3,3)))>0)]=0
+        for q_ in cfg['static'].get('bare'+which,[]):     # only bare skin here, right beside the chair: its dark edge must not travel with the leg
+            z=np.zeros((S,S),np.uint8); cv2.fillPoly(z,[np.array(q_,np.int32)],1)
+            sk=cv2.morphologyEx(skin.astype(np.uint8),cv2.MORPH_CLOSE,cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(15,15)))
+            core=cv2.erode(sk,np.ones((5,5)))>0; edge=np.clip(cv2.GaussianBlur(cv2.erode(sk,np.ones((3,3))).astype(np.float32),(0,0),1.5)*1.6-.3,0,1)
+            F=np.where(((z>0)&~core)[...,None],pd.near(F,core),F).astype(np.float32); A=np.where(z>0,np.minimum(A,edge),A).astype(np.float32)
     layers=cfg['layers']; rad={**RAD,**cfg.get('rad',{})}
     dist={}
     for l in layers:
@@ -95,6 +100,8 @@ def build(key,cfg,which):
     for nm,poly in cfg.get('claim',{}).get(which,{}).items():     # hand-drawn limb where the automatic cut fails
         ii=[l['name'] for l in layers].index(nm); e=np.zeros((S,S),np.uint8); cv2.fillPoly(e,[np.array(poly,np.int32)],1)
         own[own==ii]=body[0]; own[(e>0)&vis]=ii
+    for nm,poly in cfg.get('add',{}).get(which,{}).items():       # a part of a limb that the automatic cut gave to the body
+        e=np.zeros((S,S),np.uint8); cv2.fillPoly(e,[np.array(poly,np.int32)],1); own[(e>0)&vis]=[l['name'] for l in layers].index(nm)
     for nm,yv in cfg.get('limbcloth',{}).get(which,{}).items():   # cloth above this line is shirt, not leg
         ii=[l['name'] for l in layers].index(nm); own[(own==ii)&(yy<yv)&~(cv2.dilate(skin.astype(np.uint8),np.ones((5,5)))>0)]=body[0]
     own[~vis]=-1
@@ -107,6 +114,8 @@ def build(key,cfg,which):
             for r_ in aroot.values(): m|=r_
         if gone(l): m=np.zeros_like(m)
         if i in body and which in cfg.get('noskin',''): m&=~(skin&(headd>1.0))
+        for pt in cfg.get('limbcut',{}).get(which,{}).get(l['name'],[]):
+            e=np.zeros((S,S),np.uint8); cv2.fillPoly(e,[np.array(pt,np.int32)],1); m=m&(e==0)
         if i in body and cfg.get('bodycut',{}).get(which):
             e=np.zeros((S,S),np.uint8); cv2.fillPoly(e,[np.array(cfg['bodycut'][which],np.int32)],1); m&=e==0
         # thin dark slivers left over from a removed limb
@@ -135,6 +144,11 @@ def build(key,cfg,which):
             extra=arm&((hull&(not l.get('limb')))|cl)
             if l.get('fillroot') and (l['fillroot'] is True or which in l['fillroot']):
                 n,t=dist[(l['name'],l['bones'][0])]; extra|=arm&(n<.92)
+            pt=cfg.get('patch',{}).get(which,{}).get(l['name'])       # cloth that the photo shows only as part of a limb
+            if pt:
+                h=np.zeros((S,S),np.uint8); cv2.fillPoly(h,[np.array(pt,np.int32)],1); extra|=(h>0)&(A>.5)&~m
+            for pt in cfg.get('nofill',{}).get(which,[]):
+                h=np.zeros((S,S),np.uint8); cv2.fillPoly(h,[np.array(pt,np.int32)],1); extra&=h==0
             if extra.any():
                 src=cfg.get('fillsrc','cloth'); good=m&(~cv2.dilate(skin.astype(np.uint8),np.ones((9,9))).astype(bool))&(A>.98)
                 idx=cv2.distanceTransformWithLabels((~good).astype(np.uint8),cv2.DIST_L2,5,labelType=cv2.DIST_LABEL_PIXEL)[1]
@@ -178,7 +192,7 @@ def build(key,cfg,which):
             cz=cv2.GaussianBlur((~skin&(A>.5)).astype(np.float32),(0,0),3); ft=[k for k,b in enumerate(l['bones']) if kind(b)=='foot'][0]
             cz*=1-np.clip(W[...,ft]*3,0,1); W[...,legk[0]]*=1-.9*np.clip(cz*1.2-.1,0,1); W/=W.sum(-1,keepdims=True)+1e-6
         out.append(dict(F=F2,A=a,W=W,mk=mk))
-    return dict(layers=out,J=J,span=span,person=A)
+    return dict(layers=out,J=J,cover=A)
 
 def ang(v): return np.arctan2(v[1],v[0])
 def interp(cfg,JA,JB,t):
@@ -274,8 +288,41 @@ def warp(layer,bones,J0,J1,cfg,sgn_ref=None):
     r[mx<0]=0
     return np.clip(r,0,255)
 
+disc=lambda k:cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(k,k))
+def fabric(C):
+    """clothes are a neutral near-black with a little blue; skin, even in shade, is not"""
+    D=cv2.GaussianBlur(C,(0,0),1.2); lum=D@np.array([.3,.59,.11],np.float32)
+    return cv2.medianBlur(((D[...,0]-D[...,2]>-.04*lum)|(lum>75)).astype(np.uint8),7)==0
+def thick(m): return cv2.dilate(cv2.morphologyEx(m.astype(np.uint8),cv2.MORPH_OPEN,disc(11)),disc(9))>0
+def tidy(img,cov,head,slit=23,firm=False,fringe=False):
+    """On a light wall every flaw of the outline shows. Fills slits between pieces of clothing, takes away dark
+    slivers that are left beside a limb, and calms the edge of the clothes. img is colour times coverage."""
+    C=img/np.maximum(cov,.02)[...,None]; body=cov>.5
+    if not body.any(): return img,cov
+    cloth=body&fabric(C); skin=body&~cloth
+    far=(xx-head[0])**2+(yy-head[1])**2>95**2                                   # hair, beard and eyes stay as they are
+    share=cv2.GaussianBlur(cloth.astype(np.float32),(0,0),8)/np.maximum(cv2.GaussianBlur(body.astype(np.float32),(0,0),8),.02)
+    fill=(cv2.morphologyEx(body.astype(np.uint8),cv2.MORPH_CLOSE,disc(slit))>0)&~body&(share>.72)&far
+    op=thick(cloth|fill); by=cv2.dilate(op.astype(np.uint8),disc(9))>0; op|=firm    # firm: thick in its own layer, though an arm in front may leave only a strip of it
+    n,l,_,_=cv2.connectedComponentsWithStats((cloth&~op&far).astype(np.uint8)); edge=cv2.dilate((~(body|fill)).astype(np.uint8),np.ones((3,3)))>0
+    gone=np.isin(l,np.setdiff1d(np.unique(l[edge]),[0]))
+    ink=body&far&fringe&(share<.5)&((C@np.array([.3,.59,.11],np.float32)<36)&(C[...,0]-C[...,2]<1+.08*C[...,0])); ink&=~thick(ink|fill)&~op   # specks of cloth beside bare skin
+    n,l,st,_=cv2.connectedComponentsWithStats(ink.astype(np.uint8)); gone|=np.isin(l,[k for k in np.setdiff1d(np.unique(l[edge]),[0]) if st[k,4]<700])
+    L=C@np.array([.3,.59,.11],np.float32); b=(body&(L>60)).astype(np.float32); ref=cv2.GaussianBlur(b*L,(0,0),9)/np.maximum(cv2.GaussianBlur(b,(0,0),9),.02)   # a ragged dark rim on a bare arm
+    rim=body&far&fringe&~by&(share<.5)&(L<.5*ref)&(cv2.distanceTransform((body&~gone).astype(np.uint8),cv2.DIST_L2,5)<7); gone|=rim
+    n,l,st,_=cv2.connectedComponentsWithStats((body&~gone).astype(np.uint8)); gone|=np.isin(l,[k for k in range(1,n) if st[k,4]<160])
+    solid=(body|fill)&~gone; good=cloth&~gone&(cv2.erode(cloth.astype(np.uint8),disc(7))>0)
+    if good.any(): C=np.where(((fill|(~body))&(share>.5))[...,None],cv2.GaussianBlur(pd.near(C,good),(0,0),2),C)
+    hem=(cv2.dilate(skin.astype(np.uint8),disc(7))>0)&(cv2.dilate(cloth.astype(np.uint8),disc(7))>0)&far&body   # one clean line where a sleeve ends
+    C=np.where(hem[...,None],cv2.medianBlur(np.clip(C,0,255).astype(np.uint8),9).astype(np.float32),C)
+    thin=cv2.dilate((solid&~cv2.erode((~solid).astype(np.uint8),np.ones((3,3))).astype(bool)).astype(np.uint8),disc(5))==0      # faint lines away from the body
+    dust=~body&far&fringe&~by&(share<.5)&(L<.6*ref); a=np.where(fill,1,np.where(gone|thin|dust,0,cov)).astype(np.float32)
+    calm=np.clip((cv2.GaussianBlur(solid.astype(np.float32),(0,0),4)-.5)*3.6+.5,0,1); soft=np.minimum(a,np.clip(cv2.GaussianBlur((~gone).astype(np.float32),(0,0),1.2)*2-1,0,1))
+    w=np.clip((share-.5)*4,0,1)*np.clip(cv2.GaussianBlur(far.astype(np.float32),(0,0),6)*2-1,0,1); a=w*calm+(1-w)*soft
+    return C*a[...,None],a.astype(np.float32)
+
 def match(ka,kb,pa,pb,r=34,q=16):
-    (Fa,Aa,_),(Fb,Ab,_)=matte(ka),matte(kb); ga=(Fa.mean(2)*Aa).astype(np.float32); gb=(Fb.mean(2)*Ab).astype(np.float32)
+    (Fa,Aa),(Fb,Ab)=matte(ka),matte(kb); ga=(Fa.mean(2)*Aa).astype(np.float32); gb=(Fb.mean(2)*Ab).astype(np.float32)
     ga,gb=(cv2.copyMakeBorder(g,60,60,60,60,cv2.BORDER_CONSTANT) for g in(ga,gb))
     (xa,ya),(xb,yb)=(np.round(p+60).astype(int) for p in(pa,pb))
     t=ga[ya-r:ya+r,xa-r:xa+r]; w=gb[yb-r-q:yb+r+q,xb-r-q:xb+r+q]; c=cv2.matchTemplate(w,t,cv2.TM_CCOEFF_NORMED)
@@ -301,24 +348,22 @@ class Move:
         for k,v in cfg.get('setB',{}).items(): s.JB[k]=np.array(v,float)
         for j,j2 in cfg.get('pin',{}).items():
             v=s.JB[j2]-s.JB[j]; s.JB[j]=s.A['J'][j]+s.off; s.JB[j2]=s.JB[j]+v
-    def back(s,t):
-        img=plate(s.spans(t)); st=s.cfg.get('static')
-        if not st: return img
-        if not hasattr(s,'prop'):
-            ph=np.asarray(Image.open(f"{D}{s.name}-0.webp").convert('RGB')); chair=st.get('chair'); e=np.zeros((S,S),np.uint8)
-            for q_ in st.get('show') or st['A']: cv2.fillPoly(e,[np.array(q_,np.int32)],1)
-            hole=((s.A['person']>.02)&(cv2.dilate(e,np.ones((9,9)))>0)).astype(np.uint8); hole=cv2.dilate(hole,np.ones((7,7)))
-            ph=cv2.inpaint(ph,hole,5,cv2.INPAINT_TELEA).astype(np.float32); d=np.abs(ph-plate(s.spans(0))).max(2)
-            al=((cv2.GaussianBlur(d,(0,0),1)>5)&(e>0)&((ph[...,2]-ph[...,0]<11)|(not chair))).astype(np.uint8); al=cv2.morphologyEx(al,cv2.MORPH_CLOSE,np.ones((7,7))); al=cv2.morphologyEx(al,cv2.MORPH_OPEN,np.ones((3,3)))
-            s.prop=(ph,cv2.GaussianBlur(al.astype(np.float32),(0,0),.8)[...,None])
-        return img*(1-s.prop[1])+s.prop[0]*s.prop[1]
+    def back(s,A):
+        """the studio, with the wall or chair that belongs to the move, behind a body with outline A"""
+        st=s.cfg.get('static')
+        if st and not hasattr(s,'things'):
+            F,W=matte(s.cfg.get('src',(s.name+'-0',))[0]); s.things=[wall(s.name,W),None]
+            if s.things[0] is None:                          # the chair, with the part behind the body painted in
+                e=np.zeros((S,S),np.uint8)
+                for q_ in st.get('show') or st['A']: cv2.fillPoly(e,[np.array(q_,np.int32)],1)
+                own=cv2.dilate((s.A['cover']>.02).astype(np.uint8),np.ones((7,7))); al=np.where(e>0,W,0)
+                al8=cv2.inpaint((al*255).astype(np.uint8),own&cv2.dilate(e,np.ones((9,9))),5,cv2.INPAINT_TELEA); f8=cv2.inpaint(F.astype(np.uint8),own&cv2.dilate(e,np.ones((9,9))),5,cv2.INPAINT_TELEA)
+                al=np.where(e>0,al8/255.,0).astype(np.float32); s.things[1]=(f8.astype(np.float32),al)
+        return stage(A,*(s.things if st else (None,None)))
     def skel(s,t): return interp(s.cfg,{k:v+s.off for k,v in s.A['J'].items()},s.JB,t)
-    def spans(s,t):
-        if 'span' in s.cfg: return [(*s.cfg['span'],1)]
-        a,b=np.array(s.A['span'])+s.off[0],np.array(s.B['span'])+s.dx[0]; return [(a[0]*(1-t)+b[0]*t,a[1]*(1-t)+b[1]*t,1-.45*4*t*(1-t)*(s.cfg.get('hop',0)>0))]
     def side(s,t,which,J=None):
         """which: 'A', 'B', or a dict layer name -> photo"""
-        J=J or s.skel(t); img=s.back(t)
+        J=J or s.skel(t); img,cov=np.zeros((S,S,3),np.float32),np.zeros((S,S),np.float32); raw=s.cfg.get('raw'); firm=np.zeros((S,S),bool); fringe=firm.copy()
         for i,l in enumerate(s.cfg['layers']):
             use=l.get('from') or (which if isinstance(which,str) else which.get(l['name']) or which['*']); tx=None
             if isinstance(use,tuple): use,tx=use
@@ -329,5 +374,8 @@ class Move:
                 for (a,b),(c,d) in zip(bn,o): J0[a],J0[b]=q['J'][c],q['J'][d]
             r=warp(q['layers'][j],bn,J0,J,s.cfg)
             dim=l.get('dim',{}).get(tx or use,1)
-            img=img*(1-r[...,3:]/255)+r[...,:3]*dim
-        return np.clip(img,0,255)
+            k=r[...,3]/255; img=img*(1-k[...,None])+r[...,:3]*dim; cov=cov*(1-k)+k
+            if s.cfg.get('fringe') and l.get('limb')=='arm': fringe|=cv2.dilate((k>.3).astype(np.uint8),disc(11))>0      # the photo of this arm has a dark rim
+            if not raw: firm|=thick((k>.5)&fabric(r[...,:3]/np.maximum(k,.02)[...,None]))
+        if not raw: img,cov=tidy(img,cov,np.mean([J[q] for q in ('eaM','hd') if q in J],0),s.cfg.get('slit',23),firm,fringe)
+        s.cov=cov; return np.clip(s.back(cov)*(1-cov[...,None])+img,0,255)
