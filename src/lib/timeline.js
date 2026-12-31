@@ -8,6 +8,8 @@
 //   2  the plan of a part: form cue, half way, counting. Dropped when it cannot be said in time.
 //   1  company: a cheer, a thought for the middle of a rest.
 // Lines wait for each other, are dropped rather than said late, and keep clear of the last 3 seconds.
+// The last five seconds before the first move and of a hold in the main work are counted aloud.
+// A counted set ends with its last number. Nobody is asked whether they are done (see pace.js).
 // Only a tap of the athlete (done, skip, pause) cuts a line short.
 import { EX } from '../data/exercises.js'
 import { isFirst, stepTimes, timeOfRep } from './pace.js'
@@ -86,9 +88,11 @@ export function makeCoach({ script, dur, rnd = Math.random }) {
   }
 
   // ---------- the cues of each part ----------
+  // The last five seconds, spoken a moment after the number on screen has changed.
+  const five = () => [5, 4, 3, 2, 1].map((k) => ({ left: k * 1000 - 100, say: [[`num_${k}`]], p: 3, late: 500, last: true }))
   const ready = (x) => {
     const s = x.steps[x.i]
-    return [{ t: 200, say: [[x.resumed ? '@resume' : '@ready', ...nameOf(s)], ['ex_' + s.ex]], p: 3, late: 4000, names: true }]
+    return [{ t: 200, say: [[x.resumed ? '@resume' : '@ready', ...nameOf(s)], [x.resumed ? '@resume' : '@ready', 'ex_' + s.ex], nameOf(s), ['ex_' + s.ex]], p: 3, late: 1500, names: true }, ...five()]
   }
 
   const rest = (x) => {
@@ -101,9 +105,16 @@ export function makeCoach({ script, dur, rnd = Math.random }) {
       nice({ t: 300 }, ['test_intro'], 2),
       say({ left: 7500 }, ['@next_is', ...name], name),
     ]
-    if (x.kind === 'change') return [say({ t: 150 }, ['@next_is', ...name], name, ['ex_' + n.ex])]
+    if (x.kind === 'change') {
+      const out = [say({ t: 150 }, ['@next_is', ...name], name, ['ex_' + n.ex])]
+      // A new move after a counted set: there is time to hear how it is done while taking its place.
+      const from = 150 + lengthOf(['@next_is', ...name]) + 500
+      if (isFirst(x.steps, x.next, x.pass) && from + lengthOf(['cue_' + n.ex]) < T - 3600) { out.push(nice({ t: from }, ['cue_' + n.ex], 2)); tipped = `${x.next}-${x.pass}` }
+      return out
+    }
     const intro = n.section === 'cool' && s.section !== 'cool' ? 'sec_cool' : s.section === 'warm' && n.section !== 'warm' ? 'sec_main' : null
     if (over) return [{ t: 150, say: [[s.loop ? 'time_up' : 'test_stop']], p: 3, sound: 'stop' }, say({ left: Math.min(T - 4000, 13000) }, [intro || '@next_is', ...name], name)]
+    if (intro && T >= 26000) return [{ t: 300, say: [[intro]], p: 3, late: 3000 }, ...(T >= 38000 ? [nice({ t: T * 0.35 }, ['@rest_mid'])] : []), say({ left: 14000 }, ['@next_is', ...name], name)]
     if (intro) return [say({ t: 300 }, [intro, ...(intro === 'sec_main' ? ['@next_is'] : []), ...name], ['@next_is', ...name])]
     if (T < 26000) return [x.skipped ? say({ t: 300 }, ['skipped', ...name], name) : say({ t: 300 }, ['@rest_next', ...name], name)]
     const out = [nice({ t: 200 }, [x.skipped ? 'skipped' : '@rest_open'], 2)]
@@ -122,6 +133,8 @@ export function makeCoach({ script, dur, rnd = Math.random }) {
 
   const work = (x) => {
     const s = x.steps[x.i], out = []
+    // Back in a set that was not finished: nobody counts now, it ends with a tap.
+    if (x.again) return [{ t: x.t + 200, say: [[rnd() < 0.5 ? 'set_end_1' : 'set_end_3']], p: 2, late: 2500 }]
     const first = isFirst(x.steps, x.i, x.pass), calm = s.section === 'cool'
     const T = x.total
     const add = (at, line, p, o = {}) => out.push({ ...at, say: [line], p, full: p < 3, ...o })
@@ -139,6 +152,7 @@ export function makeCoach({ script, dur, rnd = Math.random }) {
     else if (x.steps[afterThis]?.section === 'cool' && isMain(s) && !s.loop) lead.push('last_move')
     const open = [...lead, ...name]
     let at = 300
+    if (x.began && !open.length) { add({ t: 0 }, ['@go'], 3, { late: 600 }); at = lengthOf(['@go']) + 400 }
     if (open.length) {
       add({ t: at }, open, 3, { late: 3000, names: name.length > 0, sound: opens ? 'clock' : undefined })
       at += lengthOf(open) + 500
@@ -146,7 +160,7 @@ export function makeCoach({ script, dur, rnd = Math.random }) {
     if (s.section === 'warm' && !x.prev) { add({ t: at }, ['sec_warm'], 2); at += lengthOf(['sec_warm']) + 500 }
     if (lastTimed && s.rounds > 1) add({ t: at }, ['test_push'], 3, { late: 4000 })
     else if (first && tipped !== x.step) { add({ t: at + (open.length ? 0 : 300) }, ['cue_' + s.ex], 2, { late: 2500 }); at += lengthOf(['cue_' + s.ex]) + 800 }
-    else if (!open.length && x.rested) add({ t: 200 }, ['@go'], 2, { late: 600 })
+    else if (!open.length && x.rested && !x.began) add({ t: 200 }, ['@go'], 2, { late: 600 })
     // ----- while it lasts -----
     if (s.type === 'time') {
       if (s.section === 'warm' && !x.prev && T >= 30000) add({ t: at + 2500 }, ['safe'], 2)
@@ -161,8 +175,7 @@ export function makeCoach({ script, dur, rnd = Math.random }) {
       else if (T >= 40000) add({ left: T / 2 }, ['@halfway'], 2, { show: { kind: 'half' }, sound: 'half' })
       else if (T >= 20000 && !first && isMain(s)) add({ t: T * 0.45 }, ['@cheer'], 1)
       if (isMain(s) && T >= 60000 && !EX[s.ex].sides) add({ t: T * 0.25 }, ['@cheer'], 1)
-      if (isMain(s) && T >= 45000) add({ left: 11000 }, ['@last_10'], 2, { late: 500 })
-      else if (isMain(s) && T >= 30000) add({ left: 6200 }, ['last_5'], 2, { late: 300, close: true })
+      if (isMain(s) && T >= 20000) out.push(...five())
       return out
     }
     if (s.type === 'emom') {
@@ -189,8 +202,6 @@ export function makeCoach({ script, dur, rnd = Math.random }) {
       if (k === p.n) {
         out.push({ rep: k, sound: 'set', show: { kind: 'set', n: p.n }, p: 2, ends: true })
         if (aloud) num(k)
-        // The set stays open for as long as it takes: a word to whoever is still at it.
-        add({ rep: k, after: 1500 }, ['@set_end'], 2, { late: 2500, full: false })
         continue
       }
       const tick = { rep: k, sound: 'rep', p: 0 }
@@ -211,7 +222,8 @@ export function makeCoach({ script, dur, rnd = Math.random }) {
   // x: { steps, i, pass, next, phase: 'ready'|'work'|'rest', kind, t, left, total, pace, reps, level,
   //      paused (true, or 'quiet' and 'asked' while a question is on screen), waiting, cap, busy, now, tapped, skipped, resumed, running }. Times in ms;
   //      `left` is null when nothing counts down; `cap` is what is left of an open-ended block; `busy`:
-  //      a line is playing; `running`: the timed test began before this part.
+  //      a line is playing; `running`: the timed test began before this part; `again`: back in a set that
+//      had been taken for finished.
   // Returns { stop, say: { ids, p }, sounds, buzz, show }.
   function tick(x) {
     const out = { stop: false, say: null, sounds: [], buzz: false, show: null }
@@ -245,12 +257,12 @@ export function makeCoach({ script, dur, rnd = Math.random }) {
       const was = seg
       const s = x.steps[x.i]
       if (busy && x.tapped) { out.stop = true; busy = false }
-      const y = { ...x, step, prev: x.steps.slice(0, x.i).findLast((z) => !z.off), rested: was?.phase === 'rest' && was.y.kind !== 'change', fresh: x.pass === 0 && !x.running }
+      const y = { ...x, step, prev: x.steps.slice(0, x.i).findLast((z) => !z.off), rested: was?.phase === 'rest' && was.y.kind !== 'change', began: was?.phase === 'ready', fresh: x.pass === 0 && !x.running }
       const cues = x.phase === 'ready' ? ready(y) : x.phase === 'rest' ? rest(y) : work(y)
       seg = { key, phase: x.phase, i: x.i, y, paced: !!x.pace, cues }
       count = 9
       const over = was?.phase === 'work' && x.phase === 'rest'
-      if (x.phase === 'work' && was) {
+      if (x.again) { /* the set goes on where it was */ } else if (x.phase === 'work' && was) {
         const turn = roundLine(y, x.i)
         const opens = cues.some((c) => c.sound === 'clock')
         if (!opens) out.sounds.push(turn && s.type !== 'emom' ? 'round' : 'go')
@@ -265,16 +277,18 @@ export function makeCoach({ script, dur, rnd = Math.random }) {
       seg.cues = [...seg.cues.filter((c) => c.rep == null), ...(x.pace ? work({ ...seg.y, pace: x.pace }).filter((c) => c.rep != null) : [])]
     }
 
-    // ----- countdown: soft ticks for the last three seconds of anything timed -----
-    const beat = (ms, last) => { const n = Math.ceil(ms / 1000); if (n < last && n <= 3 && n >= 1) { out.sounds.push((seg.phase === 'rest' && x.kind === 'gate' ? 'count' : 'tick') + (n === 1 ? '_1' : '')); out.buzz = true } return n }
-    if (x.left != null) count = beat(x.left, x.left > 3200 ? 9 : count)
+    // ----- countdown: soft ticks for the last three seconds of anything timed, five where they are spoken -----
+    const five = seg.cues.some((c) => c.last) || seg.five
+    seg.five = five
+    const beat = (ms, last) => { const n = Math.ceil(ms / 1000); if (n < last && n <= (five ? 5 : 3) && n >= 1) { out.sounds.push((seg.phase === 'rest' && x.kind === 'gate' ? 'count' : 'tick') + (n === 1 ? '_1' : '')); out.buzz = true } return n }
+    if (x.left != null) count = beat(x.left, x.left > 5200 ? 9 : count)
     if (x.cap != null && x.phase === 'work' && x.steps[x.i].loop) {
       if (!capMin && x.cap <= 60000) { capMin = true; if (x.cap > 50000) seg.cues.push({ t: x.t, say: [['min_left']], p: 3, late: 4000 }) }
       capCount = beat(x.cap, x.cap > 3200 ? 9 : capCount)
     }
 
     // ----- cues that are due -----
-    const ahead = (c) => (c.rep != null ? timeOfRep(x.pace, c.rep) + (c.after || 0) - x.t : c.t != null ? c.t - x.t : x.left - c.left)
+    const ahead = (c) => (c.rep != null ? timeOfRep(x.pace, c.rep) - x.t : c.t != null ? c.t - x.t : x.left - c.left)
     const next = []
     for (const c of seg.cues) {
       if (c.rep != null && x.waiting) continue
@@ -295,7 +309,7 @@ export function makeCoach({ script, dur, rnd = Math.random }) {
       // Room until the next line that matters as much, and until the countdown.
       const room = Math.min(...seg.cues.filter((o) => o !== c && o.say && !(o.full && !full) && o.p >= Math.max(2, c.p)).map(ahead).filter((ms) => ms > 0).concat(Infinity),
         x.cap != null && c.p < 3 ? x.cap - 3300 : Infinity,
-        x.left == null ? Infinity : x.left - (c.p === 3 && x.phase !== 'work' ? 300 : c.close ? 3000 : 3300))
+        x.left == null || c.last ? Infinity : x.left - (c.p === 3 && x.phase !== 'work' ? 300 : 3300))
       const line = c.say.find((ids) => lengthOf(ids) <= room) || (c.p === 3 ? c.say.at(-1) : null)
       if (!line) continue
       const ids = line.map(pick).filter(Boolean)

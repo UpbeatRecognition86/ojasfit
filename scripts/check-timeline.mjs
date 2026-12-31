@@ -6,7 +6,7 @@ import { JMAP, PMAP, PEAKS } from '../src/data/journeys.js'
 import { EX, EXERCISES } from '../src/data/exercises.js'
 import { buildSession } from '../src/lib/plan.js'
 import { makeCoach } from '../src/lib/timeline.js'
-import { READY, TEMPO, isFirst, learnTempo, paceEnd, paceOf, pauseBetween, repsAt, tempoOf, timeOfRep } from '../src/lib/pace.js'
+import { READY, TEMPO, WON, isFirst, learnTempo, paceEnd, paceOf, pauseBetween, repsAt, tempoOf, timeOfRep } from '../src/lib/pace.js'
 import { ALONE, AWAY, LONG, alive, endedAlone, goesBy, nobody, whyAsk } from '../src/lib/presence.js'
 
 const script = JSON.parse(readFileSync(new URL('../src/data/coach-script.json', import.meta.url)))
@@ -24,7 +24,7 @@ for (const e of EXERCISES) assert.ok(text['ex_' + e.id] && text['cue_' + e.id], 
   const squat = { ex: 'squat', type: 'reps', amount: 12 }
   const p = paceOf(squat, { first: false })
   assert.deepEqual([repsAt(p, 0), repsAt(p, p.lead), repsAt(p, timeOfRep(p, 1)), repsAt(p, timeOfRep(p, 12) - 1), repsAt(p, 1e9)], [0, 0, 1, 11, 12])
-  assert.ok(p.grace === 12000 && paceEnd(p) - timeOfRep(p, 12) === p.grace, 'nobody is cut off at the last rep')
+  assert.ok(p.grace === 12000 && WON <= 1500 && paceEnd(p) - timeOfRep(p, 12) === WON, 'the set ends with its last rep')
   for (const e of EXERCISES.filter((x) => x.type === 'reps')) for (const amount of [3, 8, 15, 30]) { const x = paceOf({ ex: e.id, type: 'reps', amount }); assert.ok(x.grace >= 10000 && x.grace >= 0.4 * amount * x.spr, `${e.id} ${amount}: someone 40% slower still finishes`) }
   assert.equal(paceOf(squat, { slow: true }).grace, 18000)
   assert.equal(paceOf({ ...squat, timed: true }), null, 'a timed Peak is done at your own pace')
@@ -32,8 +32,19 @@ for (const e of EXERCISES) assert.ok(text['ex_' + e.id] && text['cue_' + e.id], 
   assert.equal(paceOf(squat, { guided: false }), null)
   assert.equal(paceOf({ ex: 'plank', type: 'time', amount: 30 }), null)
   const q = paceOf({ ex: 'split_squat', type: 'reps', amount: 12 })
-  assert.equal(timeOfRep(q, 7) - timeOfRep(q, 6), q.spr + 2500, 'time to change legs')
+  assert.equal(timeOfRep(q, 7) - timeOfRep(q, 6), q.spr + 3500, 'time to change legs')
   for (let ms = 0; ms < paceEnd(q); ms += 100) { const k = repsAt(q, ms); assert.ok((k === 0 || timeOfRep(q, k) <= ms) && (k === 12 || timeOfRep(q, k + 1) > ms)) }
+  // The pause after a counted set starts at its last rep: all of the grace, then what it leaves of the
+  // planned rest (60 s of a full one, half of a short one). A tap gives the planned rest from the tap.
+  const set = (rest, o = {}) => ({ ex: 'squat', type: 'reps', amount: 12, section: 'core', rest, ...o }), next = (ex = 'pushup', o = {}) => ({ ex, type: EX[ex].type, amount: 20, section: 'core', rest: 0, ...o })
+  for (const grace of [10, 12, 15, 24]) for (const rest of [5, 8, 10, 20, 30, 45, 60, 75, 90]) {
+    const g = pauseBetween([set(rest), next()], 0, 1, grace), least = rest >= 60 ? 60 : rest > 10 ? Math.max(10, Math.ceil(rest / 2)) : 5
+    const all = grace + (rest <= 10 ? Math.min(rest, Math.max(least, rest - grace)) : Math.max(least, rest - grace))
+    assert.ok(Math.abs(WON / 1000 + g.seconds - all) <= 0.5, `${rest} s after ${grace}: ${g.seconds}`)
+    assert.ok(g.seconds >= grace, 'whoever is still going has all of the grace')
+    assert.equal(pauseBetween([set(rest), next()], 0, 1).seconds, rest, 'a tap gives the whole planned rest')
+  }
+  for (const ex of ['plank', 'hollow_hold']) { assert.equal(pauseBetween([set(5), next(ex)], 0, 1).seconds, 7, 'time to get down'); assert.equal(pauseBetween([set(5), next(ex, { timed: true })], 0, 1).kind, 'gate') }
 }
 
 // ---------- a whole workout, as the player runs it ----------
@@ -139,6 +150,18 @@ function check(tpl, n, profile, o) {
       assert.ok(gap <= (steps[p.i].section === 'cool' || !o.guided ? 45000 : steps[p.i].section === 'warm' && p.phase === 'work' ? 17000 : 34000), `${where} (${p.phase} ${p.kind || steps[p.i].ex}): ${gap / 1000}s without a word`)
     }
   })
+  // A set that was counted to its end is never doubted, and the pause begins within two seconds of the last rep.
+  assert.ok(!says.some((e) => e.ids.some((id) => id.startsWith('set_end'))), `${name}: asks whether the set is done`)
+  log.forEach((e, k) => { if (e.x?.kind !== 'set') return; const s = steps[log.slice(0, k).findLast((y) => y.what === 'screen').i]; const b = log.slice(k).find((y) => y.what === 'screen'); if (s.type === 'reps' && b) assert.ok(b.at - e.at <= 2000, `${name} at ${clock(e.at)}: ${b.at - e.at} ms until the pause`) })
+  // Five, four, three, two, one: before the first move, and at the end of every hold of 20 s or more in the main work.
+  if (o.level !== 'off') for (const p of [{ at: 0, end: parts[0].at, in: log.slice(0, log.findIndex((e) => e.what === 'screen')), i: -1 }, ...parts]) {
+    const s = steps[p.i]
+    if (p.i >= 0 && !(p.phase === 'work' && s.type === 'time' && s.amount >= 20 && !s.loop && !['warm', 'cool'].includes(s.section))) continue
+    const five = p.in.filter((e) => e.what === 'say' && /^num_/.test(e.ids[0]))
+    assert.deepEqual(five.map((e) => e.ids[0]), ['num_5', 'num_4', 'num_3', 'num_2', 'num_1'], `${name} at ${clock(p.at)}: the last five seconds`)
+    five.forEach((e, k) => assert.ok(Math.abs(p.end - e.at - (5 - k) * 1000) <= 300, `${name} at ${clock(p.at)}: ${e.ids} at ${p.end - e.at} ms before the end`))
+    assert.equal(p.in.filter((e) => e.what === 'sound' && /^tick/.test(e.x)).length, 5)
+  }
   // The promised length is the real one, for someone who never touches the phone.
   const real = parts.at(-1).at / 1000 + (steps[parts.at(-1).i].amount || 0)
   if (o.level === 'full' && o.guided !== false) { off = Math.max(off, Math.abs(real - session.seconds)); assert.ok(Math.abs(real - session.seconds) <= 60, `${name}: promised ${session.seconds} s, took ${real} s`) }
@@ -184,6 +207,14 @@ for (const pk of PEAKS) for (const lang of ['en', 'hi']) {
   assert.equal(out[0], 'stop'); assert.equal(out[1], 'skipped'); assert.equal(out.length, 2)
   // Rest skipped at once: the name nobody has heard yet comes with the start of the work.
   assert.ok(run(21000, 3000, () => ({ i: 2, next: -1, phase: 'work', left: null, total: 0, pace: null, tapped: true })).includes('ex_pushup'))
+  // "Still going": back in a set the count had ended. One kind word, no name, no start sound, no count.
+  const back = makeCoach({ script, dur: durOf('en'), rnd: () => 0.3 }), heard = [], sounds = []
+  const go = (from, ms, o) => { for (let t = 0; t <= ms; t += 100) { const r = back.tick({ ...base, now: from + t, t, ...o(t) }); if (r.say) heard.push(...r.say.ids); sounds.push(...r.sounds) } }
+  go(0, 3000, () => ({ phase: 'work', left: null, total: 0, pace }))
+  go(3100, 2000, (t) => ({ phase: 'rest', kind: 'rest', left: 60000 - t, total: 60000 }))
+  heard.length = sounds.length = 0
+  go(5200, 40000, (t) => ({ phase: 'work', left: null, total: 0, pace: null, again: true, t: t + 30000, tapped: t === 0 }))
+  assert.equal(heard.length, 1, heard.join()); assert.match(heard[0], /^set_end_[13]$/); assert.deepEqual(sounds, [])
 }
 
 // ---------- learning someone's pace ----------

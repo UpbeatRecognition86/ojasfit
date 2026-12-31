@@ -33,14 +33,30 @@ strength and conditioning practice.
 | 60 min | 39–65 min, and at least half of sessions 50 min or more |
 
 The length is the time it really takes a person who never touches the phone, within a minute: getting
-ready, changing over, and the time each counted set stays open (at least 40% of its length and 10
-seconds) are part of it, at that person's own learned pace. When reps have grown over weeks and a
+ready, changing over, and the time given to a slower person after each counted set are part of it, at
+that person's own learned pace. When reps have grown over weeks and a
 session would run more than 3 minutes over, the sets that are not on a ladder get shorter, to 55% at
 most; the number of sets stays **(judgement)**.
 
 Shortened days: 15-minute express runs 13–17 min; 20-minute runs at most 26 min.
 Deload and comeback sessions may be shorter than the range.
 Suggested length at onboarding: beginner 30, some experience 45, regular 60.
+
+## How a set ends
+
+1. A counted set ends with its last rep: a tick, a sound, the number in white for 1.2 seconds, then the
+   pause. Nobody has to touch the phone, and nobody is asked a question.
+2. The pause begins with the time a slower person may still need: at least 40% of the set and 10
+   seconds, or 60% and 15 seconds for someone who has been slower than the count before. It comes off the
+   planned rest, down to a minimum. All that time "Still going" is offered. It returns to the same set
+   without a count; that set ends with a tap, and the full planned rest follows.
+3. A tap on the picture also ends a set, except in its first 1.5 seconds and during a hold. A tap undone
+   with "Still going" teaches the app nothing about the person's pace.
+4. Changing legs takes 3.5 seconds. A timed move on the floor or against a wall gets at least 7 seconds
+   to get into position **(judgement)**.
+5. The last five seconds of a main hold are counted aloud.
+6. Warm-up and cool-down moves are only moves with a moving picture, so nobody has to work out from two
+   photos what is meant.
 
 ## Safety
 

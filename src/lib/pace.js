@@ -1,16 +1,18 @@
-// The time a workout really takes: the pace of a counted set, the wait after it, and the pauses
-// between steps. Used by the plan (its estimate), the player and the coach, so they always agree.
+// The time a workout really takes: the pace of a counted set, how it ends, and the pauses between
+// steps. Used by the plan (its estimate), the player and the coach, so they always agree.
 import { EX } from '../data/exercises.js'
 
 // ---------- the pace of a counted set ----------
-const HALVES = ['pistol_squat', 'split_squat'] // the other leg after half the reps
-const SWITCH = 2500 // ms to change legs
+export const HALVES = ['pistol_squat', 'split_squat'] // the other leg after half the reps
+export const SWITCH = 3500 // ms to change legs
+export const WON = 1200 // ms the last number stays on screen before the pause begins
 
 // The guided count of a step, or null when the athlete sets the pace: timed Peaks, open-ended rounds
 // and anything measured in seconds. `tempo`: this person's learned factor for the move, 1 = as in
-// exercises.js. `lead`: ms to get into position. `grace`: how long the set waits after the last counted
-// rep before it ends by itself: 40% of its length and at least 10 s; for someone who has been slower
-// than the count (`slow`) 60% and at least 15 s.
+// exercises.js. `lead`: ms to get into position. `grace`: the time someone slower than the count still
+// has for the last reps: 40% of the set's length and at least 10 s; for someone who has been slower
+// before (`slow`) 60% and at least 15 s. The set itself ends with its last counted rep, and this time
+// is added to the pause after it (see pauseBetween). "Still going" is offered for as long.
 export function paceOf(step, { guided = true, first = false, tempo = 1, slow = false } = {}) {
   const n = step.type === 'reps' ? step.amount : step.type === 'emom' ? step.reps : 0
   if (!guided || !n || step.timed || step.loop) return null
@@ -29,7 +31,7 @@ export function repsAt(p, ms) {
 // Whether a rep is under way: not while getting ready or changing legs. It goes on after the last
 // counted rep, for someone who has not finished yet.
 export const isMoving = (p, ms) => ms >= p.lead && !(p.half && ms >= timeOfRep(p, p.half) && ms < timeOfRep(p, p.half) + SWITCH)
-export const paceEnd = (p) => timeOfRep(p, p.n) + p.grace
+export const paceEnd = (p) => timeOfRep(p, p.n) + WON
 
 // ---------- learning someone's pace ----------
 export const TEMPO = [0.85, 1.8] // the bounds of the factor
@@ -56,24 +58,28 @@ export const tempoOf = (map, ex) => { const x = map?.[ex]; return x >= TEMPO[0] 
 // ---------- between two steps ----------
 export const READY = 8 // seconds from the tap to the first move: time to put the phone down
 export const CHANGE = 10 // seconds: up to here the player stays and the next move slides in
+// Timed moves on the floor or at a wall: getting there takes longer, and the clock does not wait.
+const DOWN = ['plank', 'hollow_hold', 'mountain_climbers', 'wall_sit', 'cat_cow', 'cobra', 'child_pose', 'downdog']
 const GATE = 15 // seconds before a clock that counts starts
 const SECTION = 12 // seconds between the warm-up and the main work, and after an open-ended block
 
 // The pause after step `i`, before step `n`: { kind: 'change' | 'rest' | 'gate', seconds }, or null for
-// going straight on. `waited`: seconds the last set stood open after its last counted rep without a
-// tap. Whoever kept to the count has been resting since then, so it comes off the rest, down to 60
-// seconds of a full rest and to half of a short one.
-export function pauseBetween(steps, i, n, waited = 0) {
+// going straight on. `grace`: seconds of grace when the count ended the set, 0 when a tap did. Whoever
+// kept to the count has been resting since the last rep, so the grace comes off the planned rest, down
+// to 60 seconds of a full rest and to half of a short one, and the pause is what is left of both. A tap,
+// or "Still going" and then a tap, gives all of the planned rest from that moment.
+export function pauseBetween(steps, i, n, grace = 0) {
   const a = steps[i], b = steps[n]
   if (!b) return null
   const clocked = (s) => !!(s.timed || s.loop)
-  if (clocked(b) && !clocked(a)) return { kind: 'gate', seconds: Math.max(GATE, a.rest) }
+  const open = grace && Math.round(grace - WON / 1000) // what is left of the grace when the pause begins
+  if (clocked(b) && !clocked(a)) return { kind: 'gate', seconds: open + Math.max(GATE, a.rest) }
   if (a.loop && !b.loop) return { kind: 'rest', seconds: SECTION }
-  if (a.rest <= 0) return null
-  if (a.section === 'warm' && b.section !== 'warm') return { kind: 'rest', seconds: Math.max(SECTION, a.rest) }
-  if (a.rest <= CHANGE) return { kind: 'change', seconds: Math.min(a.rest, Math.max(5, Math.round(a.rest - waited))) }
+  if (a.rest <= 0) return open ? { kind: 'change', seconds: open } : null
+  if (a.section === 'warm' && b.section !== 'warm') return { kind: 'rest', seconds: open + Math.max(SECTION, a.rest) }
+  if (a.rest <= CHANGE) return { kind: 'change', seconds: Math.max(DOWN.includes(b.ex) ? 7 : 0, open + Math.min(a.rest, Math.max(5, Math.round(a.rest - grace)))) }
   const least = a.rest >= 60 ? 60 : Math.max(10, Math.ceil(a.rest / 2))
-  return { kind: 'rest', seconds: Math.max(least, Math.round(a.rest - waited)) }
+  return { kind: 'rest', seconds: open + Math.max(least, Math.round(a.rest - grace)) }
 }
 
 // The first set of a move in this workout: it gets the form cue and more time to get ready.
