@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "node scripts/check-programs.mjs",
+    "test": "node scripts/check-programs.mjs && node scripts/check-merge.mjs && node scripts/check-repair.mjs && node scripts/check-player.mjs && node scripts/check-timeline.mjs && node scripts/check-landing.mjs",
     "emulators": "npx -y firebase-tools emulators:start --project demo-ojasfit --only auth,firestore",
     "dev:emu": "VITE_FIREBASE_EMULATOR=localhost vite"
   },

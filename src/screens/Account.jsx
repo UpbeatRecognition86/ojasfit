@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowLeft, Mail, Smartphone, Check } from 'lucide-react'
+import { ArrowLeft, Mail, Smartphone, Check, Eye, EyeOff } from 'lucide-react'
 import { useStore } from '../lib/store.jsx'
 import { useT, LANGS } from '../lib/i18n.js'
 import { useAccount } from '../lib/account.jsx'
 import * as cloud from '../lib/cloud.js'
 import { APP, SIGN_IN } from '../config.js'
+import { startForm, fromPage } from '../lib/start.js'
+import { Welcome } from '../components/Photo.jsx'
 
 const GoogleG = () => (
   <svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true">
@@ -23,8 +25,8 @@ function LangPills() {
   const { state, update } = useStore()
   const cur = state.lang || 'en'
   return (
-    <div className="seg" style={{ width: 'auto', alignSelf: 'flex-end' }} role="group" aria-label="Language · भाषा">
-      {LANGS.map((l) => <button key={l.code} className={cur === l.code ? 'on' : ''} style={{ padding: '6px 12px' }} onClick={() => update((s) => { s.lang = l.code })}>{l.label}</button>)}
+    <div className="seg langs" role="group" aria-label="Language · भाषा">
+      {LANGS.map((l) => <button key={l.code} className={cur === l.code ? 'on' : ''} aria-pressed={cur === l.code} lang={l.code} onClick={() => update((s) => { s.lang = l.code })}>{l.label}</button>)}
     </div>
   )
 }
@@ -45,9 +47,9 @@ function RetryButton({ onRetry }) {
 }
 
 export function SignIn() {
-  const { state, update } = useStore()
   const { t } = useT()
-  const [mode, setMode] = useState('pick') // pick | phone | code | email
+  const only = SIGN_IN.length === 1 ? SIGN_IN[0] : null // one method: no picker, straight to its form
+  const [mode, setMode] = useState(() => (only === 'email' && startForm() ? 'email' : 'pick')) // pick (the welcome screen) | phone | code | email
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
   const [info, setInfo] = useState('')
@@ -56,11 +58,11 @@ export function SignIn() {
   const [wait, setWait] = useState(0)
   const [email, setEmail] = useState('')
   const [pw, setPw] = useState('')
-  const [create, setCreate] = useState(true)
+  const [showPw, setShowPw] = useState(false)
+  const [create, setCreate] = useState(() => startForm() !== 'signin')
   const confirmRef = useRef(null)
   const sendBtn = useRef(null)
 
-  useEffect(() => { if (!state.lang) update((s) => { s.lang = 'en' }) }, [state.lang, update])
   useEffect(() => {
     if (wait <= 0) return
     const id = setTimeout(() => setWait(wait - 1), 1000)
@@ -85,30 +87,39 @@ export function SignIn() {
     run(async () => { await cloud.emailReset(email.trim()); setInfo(t('resetSent', { e: email.trim() })) })
   }
 
-  return (
-    <div className="screen plain">
-      <div className="topbar" style={{ justifyContent: 'space-between' }}>
-        {mode !== 'pick'
-          ? <button className="iconbtn" onClick={() => go(mode === 'code' ? 'phone' : 'pick')} aria-label={t('back')}><ArrowLeft size={20} /></button>
-          : <span />}
+  const openEmail = (fresh) => { setCreate(fresh); go('email') }
+  const privacy = <p className="muted small center">{t('agreePrivacy')} <a className="link taplink" href="./privacy.html" target="_blank" rel="noopener">{t('privacy')}</a></p>
+
+  if (mode === 'pick') return (
+    <Welcome title={t('heroLine')} sub={t('heroSub')} top={(
+      <div className="topbar between">
+        <span className="brandmark"><img src="./icon.svg" alt="" />{APP.name}</span>
         <LangPills />
       </div>
-
-      {mode === 'pick' && (
+    )}>
+      {only === 'email' ? (
         <>
-          <div className="stack center" style={{ marginTop: '6vh', gap: 12 }}>
-            <img src="./icon.svg" alt="" className="logo" style={{ margin: '0 auto' }} />
-            <h1>{t('welcomeTo', { app: APP.name })}</h1>
-            <p className="muted">{t('signInSub')}</p>
-          </div>
-          <div className="spacer" />
-          <div className="stack">
-            {SIGN_IN.includes('google') && <button className="btn plain-case google" disabled={busy} onClick={() => run(cloud.signInGoogle)}><GoogleG /> {t('withGoogle')}</button>}
-            {SIGN_IN.includes('phone') && <button className="btn ghost plain-case" disabled={busy} onClick={() => go('phone')}><Smartphone size={20} /> {t('withPhone')}</button>}
-            {SIGN_IN.includes('email') && <button className={`btn plain-case ${SIGN_IN[0] === 'email' ? '' : 'ghost'}`} disabled={busy} onClick={() => go('email')}><Mail size={20} /> {t('withEmail')}</button>}
-          </div>
+          <button className="btn lg" onClick={() => openEmail(true)}>{t('createAccount')}</button>
+          <button className="btn ghost" onClick={() => openEmail(false)}>{t('haveAccountShort')}</button>
+        </>
+      ) : (
+        <>
+          {SIGN_IN.includes('google') && <button className="btn plain-case google" disabled={busy} onClick={() => run(cloud.signInGoogle)}><GoogleG /> {t('withGoogle')}</button>}
+          {SIGN_IN.includes('phone') && <button className={`btn plain-case ${only ? '' : 'ghost'}`} disabled={busy} onClick={() => go('phone')}><Smartphone size={20} /> {t('withPhone')}</button>}
+          {SIGN_IN.includes('email') && <button className={`btn plain-case ${SIGN_IN[0] === 'email' ? '' : 'ghost'}`} disabled={busy} onClick={() => openEmail(true)}><Mail size={20} /> {t('withEmail')}</button>}
         </>
       )}
+      {err && <p className="note warn" role="alert">{err}</p>}
+      {privacy}
+    </Welcome>
+  )
+
+  return (
+    <div className="screen plain">
+      <div className="topbar between">
+        <button className="iconbtn" onClick={() => (mode === 'email' && fromPage() ? history.back() : go(mode === 'code' ? 'phone' : 'pick'))} aria-label={t('back')}><ArrowLeft size={20} /></button>
+        <LangPills />
+      </div>
 
       {mode === 'phone' && (
         <>
@@ -129,7 +140,7 @@ export function SignIn() {
         <>
           <div><h1>{t('codeTitle')}</h1><p className="muted">{t('codeSub', { n: '+91 ' + mobile.slice(0, 5) + ' ' + mobile.slice(5) })}</p></div>
           <input className="input otp" inputMode="numeric" autoComplete="one-time-code" maxLength={6} placeholder="••••••" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))} autoFocus aria-label={t('codeTitle')} />
-          <button className="link small" style={{ alignSelf: 'flex-start', padding: '8px 0' }} disabled={wait > 0 || busy} onClick={() => go('phone')}>
+          <button className="link small taplink" style={{ alignSelf: 'flex-start' }} disabled={wait > 0 || busy} onClick={() => go('phone')}>
             {wait > 0 ? t('resendIn', { n: wait }) : t('resend')}
           </button>
           <div className="spacer" />
@@ -138,24 +149,29 @@ export function SignIn() {
       )}
 
       {mode === 'email' && (
-        <>
-          <div><h1>{create ? t('emailCreate') : t('emailSignIn')}</h1></div>
+        <form className="stack" style={{ gap: 14 }} onSubmit={(e) => { e.preventDefault(); if (!busy && validEmail(email) && pw.length >= 6) emailGo() }}>
+          <div><h1>{create ? t('emailCreate') : t('emailWelcomeBack')}</h1><p className="muted">{create ? t('emailCreateSub') : t('emailSignInSub')}</p></div>
           <label className="field">{t('email')}<input className="input" type="email" inputMode="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} autoFocus /></label>
-          <label className="field">{t('password')}<input className="input" type="password" autoComplete={create ? 'new-password' : 'current-password'} value={pw} onChange={(e) => setPw(e.target.value)} />
-            {create && <span className="muted small">{t('pwRule')}</span>}
-          </label>
-          <div className="row" style={{ justifyContent: 'space-between' }}>
-            <button className="link small" style={{ padding: '8px 0' }} onClick={() => { setCreate(!create); setErr('') }}>{create ? t('haveAccount') : t('newHere')}</button>
-            {!create && <button className="link small" style={{ padding: '8px 0' }} onClick={reset}>{t('forgotPw')}</button>}
+          <div className="field">
+            <label htmlFor="pw">{t('password')}</label>
+            <span className="input row pwfield">
+              <input id="pw" type={showPw ? 'text' : 'password'} autoComplete={create ? 'new-password' : 'current-password'} autoCapitalize="none" autoCorrect="off" spellCheck="false" aria-describedby={create ? 'pwrule' : undefined} value={pw} onChange={(e) => setPw(e.target.value)} />
+              <button type="button" className="pweye" onClick={() => setShowPw(!showPw)} aria-label={showPw ? t('hidePw') : t('showPw')}>{showPw ? <EyeOff size={20} /> : <Eye size={20} />}</button>
+            </span>
+            {create && <span id="pwrule" className="muted small">{t('pwRule')}</span>}
           </div>
-          <div className="spacer" />
-          <button className="btn" disabled={busy || !validEmail(email) || pw.length < 6} onClick={emailGo}>{create ? t('createAccount') : t('signIn')}</button>
-        </>
+          <button type="submit" className="btn lg" disabled={busy || !validEmail(email) || pw.length < 6}>{create ? t('createAccount') : t('signIn')}</button>
+          <div className="row between wrap" style={{ columnGap: 16, rowGap: 0 }}>
+            <button type="button" className="link small taplink" onClick={() => { setCreate(!create); setErr('') }}>{create ? t('haveAccount') : t('newHere')}</button>
+            {!create && <button type="button" className="link small taplink" onClick={reset}>{t('forgotPw')}</button>}
+          </div>
+        </form>
       )}
 
       {err && <p className="note warn" role="alert">{err}</p>}
       {info && <p className="note ok" role="status">{info}</p>}
-      <p className="muted small center">{t('agreePrivacy')} <a className="link" href="./privacy.html" target="_blank" rel="noopener">{t('privacy')}</a></p>
+      {mode === 'email' && <div className="spacer" />}
+      {privacy}
     </div>
   )
 }

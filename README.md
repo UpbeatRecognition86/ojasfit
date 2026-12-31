@@ -33,9 +33,15 @@ adaptation, progression limits. The publishing workflow runs it before every bui
 
 ## Adding real content
 
-- **Exercise videos:** put a looping clip at `public/video/<exercise id>.mp4` and add the id to
-  `public/video/manifest.json`. The player and exercise sheets use it instead of the figure.
-- **Coach voice:** see `VOICE-SCRIPT.md` and `scripts/split-voice.mjs`.
+- **Movement clips:** `node scripts/add-media.mjs clips <folder>`: square, silent loops named
+  `<exercise id>.mp4` (H.264) that begin on the photo `<id>-0.webp`. Moves without one keep their photos.
+- **Coach voice:** `node scripts/add-media.mjs voice <folder>` with `hi/<line id>.mp3` and `en/<line id>.mp3`.
+  The lines are in `src/data/coach-script.json` (listed in `VOICE-SCRIPT.md`); a line without a clip is
+  said by the phone. For one long recording see `scripts/split-voice.mjs`.
+- **Sound cues:** `node scripts/add-media.mjs sfx <folder>`.
+
+What the coach says and when is decided in `src/lib/timeline.js`. To read a whole workout as it sounds:
+`node scripts/check-timeline.mjs show strength 1 hi`.
 
 ## Run
 
@@ -57,6 +63,18 @@ Every push to `main` builds the app and publishes it to GitHub Pages (`.github/w
 | Coach engine: session builder, adaptation, feedback | `src/lib/plan.js` |
 | All UI text, both languages | `src/lib/i18n.js` |
 | Stick-figure poses | `src/components/Figure.jsx` |
+
+## The public pages
+
+`index.html` (English) and `hi/index.html` (Hindi) are what a new visitor and a search engine see. The
+words are plain HTML; their styles and scripts are in `landing/` and are written into the page by
+`vite.config.js`. `landing/gate.js` runs first and opens the app instead for anyone who already uses
+it: signed in or with progress on the phone, an installed copy, the Play app, or no connection.
+
+After changing them:
+- `npm test` checks every number and rule on both pages against the app.
+- New Hindi words need the page's small font made again: `python3 scripts/landing-font.py`.
+- After a change to the rating screen, take the pictures again: `node scripts/landing-shots.cjs`.
 
 ## Before charging real money
 

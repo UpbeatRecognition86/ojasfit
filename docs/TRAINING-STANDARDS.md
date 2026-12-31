@@ -32,6 +32,12 @@ strength and conditioning practice.
 | 45 min | 32–49 min |
 | 60 min | 39–65 min, and at least half of sessions 50 min or more |
 
+The length is the time it really takes a person who never touches the phone, within a minute: getting
+ready, changing over, and the time each counted set stays open (at least 40% of its length and 10
+seconds) are part of it, at that person's own learned pace. When reps have grown over weeks and a
+session would run more than 3 minutes over, the sets that are not on a ladder get shorter, to 55% at
+most; the number of sets stays **(judgement)**.
+
 Shortened days: 15-minute express runs 13–17 min; 20-minute runs at most 26 min.
 Deload and comeback sessions may be shorter than the range.
 Suggested length at onboarding: beginner 30, some experience 45, regular 60.
@@ -72,7 +78,8 @@ Suggested length at onboarding: beginner 30, some experience 45, regular 60.
 8. Moves that alternate sides always get an even number.
 9. Each journey has a deload week before its final week: about 40% fewer hard sets, similar reps,
    shorter sessions, and no ladder moves up.
-10. The first session after 10 or more days away is lighter: the same cut in sets, and 15% fewer reps.
+10. The first session after 10 or more days away is lighter: the same cut in sets, and 15% fewer reps. A Peak on that day
+    uses its shortest split. Any light day has at most half the usual burpees and jump squats **(judgement)**.
 
 ## Honest words
 
@@ -84,3 +91,8 @@ without equipment there is no pulling work.
 1. A Peak's recipe never changes, except to leave out a sore, painful or unsuitable move. Splits (Base Camp, Ridge, Summit) only change the number
    of rounds, and each split keeps its own personal best.
 2. Only the Peak itself is timed, not the warm-up, drill, accessory work or cool-down.
+
+## Counting pace
+
+The coach's count learns each person's pace per move. It may slow down to 1.8 times the standard count,
+but speeds up by at most 15%, so that hurrying one day never teaches a rushed rep **(judgement)**.

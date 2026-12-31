@@ -3,23 +3,21 @@ import { createRoot } from 'react-dom/client'
 import App from './App.jsx'
 import { StoreProvider } from './lib/store.jsx'
 import { AccountProvider } from './lib/account.jsx'
-import '@fontsource-variable/anek-devanagari/wght.css'
+import Oops from './components/Oops.jsx'
+import './fonts.css'
 import './styles.css'
-import { loadVoicePack, loadVideoPack } from './lib/media.js'
-
-loadVoicePack()
-loadVideoPack()
+import { startOffline } from './lib/offline.js'
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>
-    <StoreProvider>
-      <AccountProvider>
-        <App />
-      </AccountProvider>
-    </StoreProvider>
+    <Oops>
+      <StoreProvider>
+        <AccountProvider>
+          <App />
+        </AccountProvider>
+      </StoreProvider>
+    </Oops>
   </StrictMode>
 )
 
-if (import.meta.env.PROD && 'serviceWorker' in navigator) {
-  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}))
-}
+startOffline()

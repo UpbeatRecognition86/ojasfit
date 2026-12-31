@@ -1,6 +1,9 @@
 import { useRef, useState } from 'react'
-import { ArrowLeft, Check, Crown, Plus, Trash2, Share2, Download, Upload, Pencil, LogOut } from 'lucide-react'
+import { ArrowLeft, Check, Crown, Plus, Trash2, Share2, Download, Upload, Pencil, LogOut, ChevronDown, Trophy } from 'lucide-react'
 import { useAccount } from '../lib/account.jsx'
+import * as cloud from '../lib/cloud.js'
+import { rescaleProgress } from '../lib/merge.js'
+import { isBackup } from '../lib/repair.js'
 import { useStore, activeProfile, stats, isPlus, maxProfiles, dayStr, addDays, weekStart, badges, rank, FREE_LAUNCH } from '../lib/store.jsx'
 import { useT, LANGS } from '../lib/i18n.js'
 import { JMAP, PMAP } from '../data/journeys.js'
@@ -10,12 +13,17 @@ import { LIMITS } from './Onboarding.jsx'
 import Glyph from '../components/Glyph.jsx'
 import Sheet from '../components/Sheet.jsx'
 import { weeklyMinutes } from '../lib/coach.js'
-import { PEAKS, SPLITS, LENGTHS, pbKey } from '../data/journeys.js'
+import { LENGTHS } from '../data/journeys.js'
+import { EX, TREES } from '../data/exercises.js'
+import { ladderStatus } from '../lib/plan.js'
+import { moveGains, peakTimes, stepsClimbed, weeklyGoal } from '../lib/progress.js'
+import { demoCount } from '../lib/media.js'
+import { MovePhoto, MoveThumb } from '../components/Photo.jsx'
 
+import { LEVELS } from '../lib/sound.js'
 import { clock } from './Session.jsx'
 import { shortDate } from './Main.jsx'
 import { holds, clearHold } from '../lib/plan.js'
-import { EX } from '../data/exercises.js'
 
 function bmiInfo(kg, cm) {
   if (!kg || !cm) return null
@@ -37,21 +45,84 @@ function WeightChart({ points }) {
   )
 }
 
+const asDate = (str) => { const [y, m, d] = str.split('-').map(Number); return new Date(y, m - 1, d) }
+const useFmt = () => {
+  const { t, lang } = useT()
+  return {
+    day: (str) => new Intl.DateTimeFormat(lang === 'hi' ? 'hi-IN' : 'en-IN', { day: 'numeric', month: 'short' }).format(asDate(str)),
+    unit: (ex, n) => t(EX[ex].type === 'time' ? 'goalSec' : 'goalReps', { n }),
+  }
+}
+
+// The one thing to see first: the biggest real improvement, or what will create one.
+function ProgressHero({ gains, peaks, clean }) {
+  const { t, L } = useT()
+  const { day, unit } = useFmt()
+  const m = gains.better[0]
+  const pk = peaks.again.find((x) => x.faster > 0)
+  let photo, eyebrow, big, unitText, name, note
+  if (m) {
+    photo = m.ex; eyebrow = t('pgSince', { d: day(m.since) }); big = `+${m.to - m.from}`
+    unitText = t(EX[m.ex].type === 'time' ? 'pgMoreSec' : 'pgMoreReps'); name = L(EX[m.ex].name)
+    note = `${m.from} → ${unit(m.ex, m.to)}`
+  } else if (pk) {
+    photo = PMAP[pk.pid].items[0][0]; eyebrow = t('pgSince', { d: day(pk.first.date) }); big = `−${clock(pk.faster)}`
+    unitText = t('pgFasterOn'); name = `${L(PMAP[pk.pid].name)} · ${t('split_' + pk.split)}`
+    note = `${clock(pk.first.time)} → ${clock(pk.last.time)}`
+  } else if (clean) {
+    const b = gains.level[0]
+    photo = b.ex; eyebrow = b.times > 1 ? t('pgLevel') : t('pgStart'); big = b.to
+    unitText = t(EX[b.ex].type === 'time' ? 'pgSecOne' : 'pgRepsOne'); name = L(EX[b.ex].name)
+    note = b.times > 1 ? t('pgLevelNote') : t('pgStartNote')
+  } else {
+    return (
+      <div className="pg-hero"><div className="pg-hero-text"><h2>{t('pgNoClean')}</h2><p className="small">{t('pgNoCleanNote')}</p></div><MovePhoto id="plank" /></div>
+    )
+  }
+  return (
+    <div className={`pg-hero ${m || pk ? 'won' : ''}`}>
+      <div className="pg-hero-text">
+        <span className="chip">{eyebrow}</span>
+        <span><b className="pg-big">{big}</b><span className="pg-unit">{unitText}</span></span>
+        <h2>{name}</h2>
+        <p className={m || pk ? 'num-font' : 'small'}>{note}</p>
+      </div>
+      <MovePhoto id={photo} frame={demoCount(photo) > 1 ? 1 : 0} />
+    </div>
+  )
+}
+
+function Fold({ title, side, children }) {
+  return (
+    <details className="card fold">
+      <summary><h2 className="h3 grow">{title}</h2>{side && <span className="muted small">{side}</span>}<ChevronDown size={20} /></summary>
+      <div className="stack">{children}</div>
+    </details>
+  )
+}
+
 export function Progress() {
   const { state, update } = useStore()
   const { t, L } = useT()
+  const { day, unit } = useFmt()
   const p = activeProfile(state)
   const st = stats(p)
   const today = dayStr()
   const [kg, setKg] = useState('')
+  const [all, setAll] = useState(false)
   const start = addDays(weekStart(), -77)
   const cells = Array.from({ length: 84 }, (_, n) => addDays(start, n))
   const latest = p.weights.length ? p.weights[p.weights.length - 1].kg : p.kg
   const bmi = bmiInfo(latest, p.cm)
   const r = rank(p.points)
+  const gains = moveGains(p)
+  const peaks = peakTimes(p)
+  const climbed = stepsClimbed(p)
+  const ladders = ladderStatus(p, JMAP[p.journeyId])
   const wk = weeklyMinutes(p, 8)
-  const wkMax = Math.max(30, ...wk.map((w) => w.minutes))
-  const bests = PEAKS.flatMap((x) => SPLITS.map((sp) => ({ ...x, sp, time: (p.pbs || {})[pbKey(x.id, sp)] }))).filter((x) => x.time)
+  const goal = weeklyGoal(p)
+  const wkMax = Math.max(goal * 1.15, ...wk.map((w) => w.minutes))
+  const got = badges(p)
   const logWeight = () => {
     const v = Number(kg)
     if (!(v >= 10 && v <= 300)) return
@@ -63,80 +134,138 @@ export function Progress() {
     })
     setKg('')
   }
+
+  const weight = (
+    <Fold title={t('weight')} side={latest ? `${latest} kg` : null}>
+      <WeightChart points={p.weights} />
+      {p.weights.length < 2 && <p className="muted small">{t('noWeight')}</p>}
+      <div className="row">
+        <input className="input grow" inputMode="decimal" placeholder={t('kg')} aria-label={t('kg')} value={kg} onChange={(e) => setKg(e.target.value.replace(/[^\d.]/g, '').slice(0, 5))} />
+        <button className="btn sm" style={{ minHeight: 52 }} onClick={logWeight}>{t('logWeight')}</button>
+      </div>
+      {bmi && (
+        <div className="note">
+          <b>{t('bmi')} {bmi.v}</b> · {t('bmi_' + bmi.key)}
+          <div className="muted small">{t('bmiNote')}</div>
+        </div>
+      )}
+    </Fold>
+  )
+
+  if (!p.history.length) return (
+    <div className="screen">
+      <h1>{t('tab_progress')}</h1>
+      <div className="pg-empty">
+        <MovePhoto id="jumping_jacks" frame={1} />
+        <p>{t('pgEmpty')}</p>
+      </div>
+      {weight}
+    </div>
+  )
+
+  const shown = all ? gains.better : gains.better.slice(0, 4)
+  const once = peaks.once.slice(0, peaks.again.length ? 2 : 3)
   return (
     <div className="screen">
       <div className="row between"><h1>{t('tab_progress')}</h1><span className="chip">{L(r)} · {p.points}</span></div>
-      <div className="tiles">
-        <div className="tile"><b>{st.workouts}</b><span className="muted small">{t('workouts')}</span></div>
-        <div className="tile"><b>{st.minutes}</b><span className="muted small">{t('minutes')}</span></div>
-        <div className="tile"><b>{st.kcal}</b><span className="muted small">{t('calories')}</span></div>
-        <div className="tile"><b>{st.best}</b><span className="muted small">{t('bestStreak')}</span></div>
-      </div>
 
-      <div className="card stack">
-        <div className="row between"><h2 className="h3">{t('weeklyMin')}</h2>{wk[7].minutes > wk[6].minutes && wk[6].minutes > 0 && <span className="chip ok">+{wk[7].minutes - wk[6].minutes} {t('min')}</span>}</div>
-        <div className="bars">
-          {wk.map((w, n) => (
-            <div key={w.start} className={`${n === 7 ? 'now' : ''} ${w.minutes ? 'has' : ''}`}>
-              <span>{w.minutes || ''}</span>
-              <i style={{ height: `${(w.minutes / wkMax) * 78}%` }} />
-              <span>{w.start.slice(8)}/{w.start.slice(5, 7)}</span>
+      <ProgressHero gains={gains} peaks={peaks} clean={gains.better.length + gains.level.length > 0} />
+
+      {gains.better.length > 0 && (
+        <section className="card stack">
+          <div><h2>{t(gains.better.length === 1 ? 'pgMoves1' : 'pgMoves', { n: gains.better.length })}</h2><p className="muted small">{t('pgMovesSub')}</p></div>
+          {shown.map((m) => (
+            <div className="gain" key={m.ex}>
+              <MoveThumb id={m.ex} size={56} />
+              <div className="grow">
+                <div className="row between"><b>{L(EX[m.ex].name)}</b><span className="num-font gain-n">{m.from} → <b>{unit(m.ex, m.to)}</b></span></div>
+                <div className="gain-bar" aria-hidden="true"><i style={{ width: `${(m.from / m.to) * 100}%` }} /></div>
+              </div>
             </div>
           ))}
-        </div>
-      </div>
-
-      {bests.length > 0 && (
-        <div className="card">
-          <h2 className="h3">{t('yourBests')}</h2>
-          <div className="list">
-            {bests.map((x) => <div className="li" key={x.id + x.sp}><span className="grow"><b>{L(x.name)}</b> <span className="chip plain">{t('split_' + x.sp)}</span></span><b className="num-font">{clock(x.time)}</b></div>)}
-          </div>
-        </div>
+          {gains.better.length > 4 && <button className="btn ghost plain-case" onClick={() => setAll(!all)} aria-expanded={all}>{all ? t('pgLess') : t('pgAll', { n: gains.better.length })}</button>}
+          {gains.level.length > 0 && <p className="muted small">{t('pgRest', { n: gains.level.length })}</p>}
+        </section>
       )}
 
-      <div className="card stack">
-        <h2 className="h3">{t('last12')}</h2>
-        <div className="heat">{cells.map((d) => <i key={d} className={`${st.days.has(d) ? 'on' : ''} ${d > today ? 'future' : ''}`} />)}</div>
-      </div>
-
-      <div className="card stack">
-        <div className="row between"><h2 className="h3">{t('weight')}</h2>{latest && <b>{latest} kg</b>}</div>
-        <WeightChart points={p.weights} />
-        {p.weights.length < 2 && <p className="muted small">{t('noWeight')}</p>}
-        <div className="row">
-          <input className="input grow" inputMode="decimal" placeholder={t('kg')} value={kg} onChange={(e) => setKg(e.target.value.replace(/[^\d.]/g, '').slice(0, 5))} />
-          <button className="btn sm" style={{ minHeight: 52 }} onClick={logWeight}>{t('logWeight')}</button>
-        </div>
-        {bmi && (
-          <div className="note">
-            <b>{t('bmi')} {bmi.v}</b> · {t('bmi_' + bmi.key)}
-            <div className="muted small">{t('bmiNote')}</div>
+      <section className="card stack">
+        <div><h2>{t('pgPeaks')}</h2><p className="muted small">{t('pgPeaksSub')}</p></div>
+        {peaks.again.map((x) => (
+          <div className="peak-row" key={x.pid + x.split}>
+            <div className="row between"><b>{L(PMAP[x.pid].name)} · {t('split_' + x.split)}</b>
+              <span className={`chip ${x.faster > 0 ? 'ok' : 'plain'}`}>{x.faster > 0 ? t('pgFaster', { x: clock(x.faster) }) : x.faster < 0 ? t('pgSlower', { x: clock(-x.faster) }) : t('pgSame')}</span></div>
+            <div className="peak-times num-font">
+              <span><b>{clock(x.first.time)}</b><span className="muted small">{t('pgFirst')} · {day(x.first.date)}</span></span>
+              <span className="muted">→</span>
+              <span><b>{clock(x.last.time)}</b><span className="muted small">{t('pgLatest')} · {day(x.last.date)}</span></span>
+            </div>
           </div>
-        )}
-      </div>
+        ))}
+        {once.map((x) => (
+          <div className="peak-row" key={x.pid + x.split}>
+            <div className="row between"><b>{L(PMAP[x.pid].name)} · {t('split_' + x.split)}</b><b className="num-font">{clock(x.last.time)}</b></div>
+          </div>
+        ))}
+        {once.length > 0 ? <p className="muted small">{t('pgOnce')}</p> : !peaks.again.length && <p className="muted small">{t('pgNoPeak')}</p>}
+      </section>
 
-      <div className="card stack">
-        <h2 className="h3">{t('badges')}</h2>
-        <div className="badges">{badges(p).map((b) => <div key={b.id} className={`badge ${b.got ? 'got' : ''}`}><span><Glyph id={b.icon} size={24} /></span>{L(b)}</div>)}</div>
-      </div>
+      <section className="card stack">
+        <div><h2>{t('weeklyMin')}</h2><p className="muted small">{t('pgWeek', { n: wk[7].minutes, g: goal })}</p></div>
+        <div className="wkbars" role="img" aria-label={t('pgWeek', { n: wk[7].minutes, g: goal })}>
+          <span className="wkgoal" style={{ bottom: `${(goal / wkMax) * 100}%` }}><span>{t('pgGoal', { n: goal })}</span></span>
+          {wk.map((w, n) => <div key={w.start} className={`${n === 7 ? 'now' : ''} ${w.minutes >= goal ? 'hit' : ''}`}><i style={{ height: `${(w.minutes / wkMax) * 100}%` }}>{w.minutes > 0 && <span className="num-font">{w.minutes}</span>}</i></div>)}
+        </div>
+        <div className="row between muted small"><span>{day(wk[0].start)}</span><span>{t('thisWeek')}</span></div>
+      </section>
 
-      <div className="card">
-        <h2 className="h3">{t('history')}</h2>
-        {p.history.length === 0 && <p className="muted small" style={{ marginTop: 8 }}>{t('noHistory')}</p>}
+      <section className="card stack">
+        <div><h2>{t('skills')}</h2><p className="muted small">{t('pgLaddersSub')}</p></div>
+        {Object.entries(TREES).filter(([id]) => !ladders[id].blocked).map(([id, tr]) => {
+          const l = ladders[id]
+          return (
+            <div className="gain" key={id}>
+              <MoveThumb id={l.ex} size={56} />
+              <div className="grow">
+                <div className="row between"><span className="small muted">{L(tr.name)}</span>{climbed[id] > 0 ? <span className="chip ok">{t(climbed[id] === 1 ? 'pgUp1' : 'pgUp', { n: climbed[id] })}</span> : <span className="small muted">{t('pgStep', { n: l.tier + 1, t: tr.steps.length })}</span>}</div>
+                <b>{L(EX[l.ex].name)}</b>
+                <div className="ladder">{tr.steps.map((s, k) => <i key={s} className={k <= l.tier ? 'on' : ''} />)}</div>
+              </div>
+            </div>
+          )
+        })}
+      </section>
+
+      <Fold title={t('history')} side={t(st.workouts === 1 ? 'pgTotals1' : 'pgTotals', { n: st.workouts, m: st.minutes })}>
+        <h3 className="eyebrow">{t('last12')}</h3>
+        <div className="heat">{cells.map((d) => <i key={d} className={`${st.days.has(d) ? 'on' : ''} ${d > today ? 'future' : ''}`} />)}</div>
         <div className="list">
           {p.history.slice(-10).reverse().map((h) => {
             const src = JMAP[h.jid] || PMAP[h.pid]
             return (
               <div className="li" key={h.id}>
                 <span className="jbadge sm" style={src?.color ? { background: src.color + '1c', color: src.color } : null}><Glyph id={src?.icon || 'activity'} size={20} /></span>
-                <span className="grow"><b>{L(h.title)}</b><span className="muted small" style={{ display: 'block' }}>{h.date} · {h.pid ? clock(h.time ?? h.seconds) : `${h.minutes} ${t('min')}`} · {h.kcal} {t('kcal')}{h.pb ? ' · 🏆' : ''}</span></span>
-                <span className="chip gold">+{h.points}</span>
+                <span className="grow"><b>{L(h.title)}</b><span className="muted small" style={{ display: 'block' }}>{day(h.date)} · {h.pid ? clock(h.time ?? h.seconds) : `${h.minutes} ${t('min')}`} · {h.kcal} {t('kcal')}</span></span>
+                {h.pb && <Trophy size={18} color="var(--gold)" aria-label={t('newPb')} />}
               </div>
             )
           })}
         </div>
-      </div>
+      </Fold>
+      {weight}
+      <Fold title={t('badges')} side={t('pgBadges', { n: got.filter((b) => b.got).length, t: got.length })}>
+        <div className="badges">{got.map((b) => <div key={b.id} className={`badge ${b.got ? 'got' : ''}`}><span><Glyph id={b.icon} size={24} /></span>{L(b)}</div>)}</div>
+      </Fold>
+    </div>
+  )
+}
+
+// One of a few, with a line on what the chosen one does.
+function Choice({ name, list, value, text, note, onPick }) {
+  return (
+    <div className="li choice" role="group" aria-label={name}>
+      <span>{name}</span>
+      <div className="seg">{list.map((k) => <button key={k} className={value === k ? 'on' : ''} aria-pressed={value === k} onClick={() => onPick(k)}>{text(k)}</button>)}</div>
+      <span className="muted small">{note}</span>
     </div>
   )
 }
@@ -158,6 +287,7 @@ function EditSheet({ onClose }) {
   const save = () => {
     update((s) => {
       const pp = activeProfile(s)
+      pp.progress = rescaleProgress(pp.progress, pp.days || 3, d.days || 3) // same place in the journey
       Object.assign(pp, { name: d.name.trim() || pp.name, level: d.level, days: d.days, limits: d.limits, quiet: d.quiet, length: d.length, kg: Number(d.kg) || null, cm: Number(d.cm) || null })
     })
     onClose()
@@ -213,23 +343,56 @@ function HoldsCard() {
   )
 }
 
+// Deleting needs proof that it is really you, in the way you signed in.
+function DeleteSheet({ onClose }) {
+  const { t } = useT()
+  const { user, account, deleteAccount } = useAccount()
+  const [value, setValue] = useState('') // password or SMS code
+  const [sent, setSent] = useState(null)
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+  const btn = useRef(null)
+  const via = user.via === 'phone' || user.via === 'password' ? user.via : 'google'
+  const code = via === 'phone' && !sent
+  const go = async () => {
+    setBusy(true); setErr('')
+    try {
+      if (code) setSent(await cloud.sendPhoneCode(user.phone || account.phone, btn.current, true))
+      else return await deleteAccount(via === 'password' ? { password: value } : via === 'phone' ? { confirm: sent, code: value } : undefined)
+    } catch (e) {
+      const k = cloud.errorKey(e)
+      if (k) setErr(t(via === 'password' && k === 'authErrLogin' ? 'delPwWrong' : k))
+    }
+    setBusy(false)
+  }
+  return (
+    <Sheet onClose={busy ? undefined : onClose}>
+      <h2>{t('deleteAccount')}</h2>
+      <p>{t('delWhat')}</p>
+      {via === 'password' && <label className="field">{t('delPw')}<input className="input" type="password" autoComplete="current-password" value={value} onChange={(e) => setValue(e.target.value)} autoFocus /></label>}
+      {via === 'phone' && sent && <label className="field">{t('codeTitle')}<input className="input otp" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={value} onChange={(e) => setValue(e.target.value.replace(/\D/g, '').slice(0, 6))} autoFocus /></label>}
+      {via === 'google' && <p className="muted small">{t('delGoogle')}</p>}
+      {err && <p className="note warn" role="alert">{err}</p>}
+      <button ref={btn} className="btn" style={{ background: 'var(--danger)', color: '#fff' }} disabled={busy || (via === 'password' && !value) || (via === 'phone' && !!sent && value.length !== 6)} onClick={go}>{busy ? t('delBusy') : code ? t('sendCode') : t('delNow')}</button>
+      <button className="btn ghost" disabled={busy} onClick={onClose}>{t('cancel')}</button>
+    </Sheet>
+  )
+}
+
 function AccountCard() {
   const { t } = useT()
   const acct = useAccount()
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
+  const [deleting, setDeleting] = useState(false)
   if (acct.status !== 'in') return null
   const a = acct.account || {}
   const out = async () => {
     if (!confirm(t('signOutAsk'))) return
-    setBusy(true)
-    try { await acct.signOut() } catch { setErr(t('authErrNetwork')); setBusy(false) }
-  }
-  const del = async () => {
-    if (!confirm(t('deleteAsk'))) return
     setBusy(true); setErr('')
-    try { await acct.deleteAccount() } catch { setErr(t('authErrNetwork')); setBusy(false) }
+    try { await acct.signOut() } catch { setErr(t('signOutWait')); setBusy(false) }
   }
+  const saved = { saved: 'syncSaved', failed: 'syncFailed' }[acct.backup] || (navigator.onLine === false ? 'syncOffline' : 'syncWaiting')
   return (
     <div className="card stack">
       <h2 className="h3">{t('account')}</h2>
@@ -237,18 +400,21 @@ function AccountCard() {
         <div className="li"><span className="grow"><b>{a.name}</b>
           <span className="muted small" style={{ display: 'block' }}>{[a.phone && a.phone.replace(/^\+91(\d{5})(\d{5})$/, '+91 $1 $2'), a.email].filter(Boolean).join(' · ')}</span></span>
         </div>
-        <Toggle label={t('updatesTitle')} on={!!a.updates} onChange={(v) => acct.setAccount({ ...a, updates: v }).catch(() => setErr(t('authErrNetwork')))} />
+        <Toggle label={t('updatesTitle')} on={!!a.updates} onChange={(v) => acct.setAccount({ ...a, updates: v })} />
       </div>
-      <p className="muted small">{t('syncNote')}</p>
+      <p className="muted small" role="status">
+        {t(saved)}{acct.backup === 'failed' && <> <button className="link small" style={{ padding: '10px 4px' }} onClick={() => { setErr(''); acct.saveNow() }}>{t('tryAgain')}</button></>}
+      </p>
       {err && <p className="note warn" role="alert">{err}</p>}
-      <button className="btn ghost" disabled={busy} onClick={out}><LogOut size={18} /> {t('signOut')}</button>
-      <button className="link small" style={{ alignSelf: 'center', padding: 10, color: 'var(--danger)' }} disabled={busy} onClick={del}>{t('deleteAccount')}</button>
+      <button className="btn ghost" disabled={busy} onClick={out}><LogOut size={18} /> {busy ? t('syncWaiting') : t('signOut')}</button>
+      <button className="link small taplink" style={{ alignSelf: 'center', color: 'var(--danger)' }} disabled={busy} onClick={() => setDeleting(true)}>{t('deleteAccount')}</button>
+      {deleting && <DeleteSheet onClose={() => setDeleting(false)} />}
     </div>
   )
 }
 
 export function Profile({ nav }) {
-  const { state, update, replace } = useStore()
+  const { state, update, eraseAll, restoreBackup } = useStore()
   const { t, L } = useT()
   const p = activeProfile(state)
   const plus = isPlus(state)
@@ -280,8 +446,8 @@ export function Profile({ nav }) {
     if (!f) return
     try {
       const data = JSON.parse(await f.text())
-      if (!Array.isArray(data.profiles) || !data.profiles.length || !data.profiles.every((x) => x.id && Array.isArray(x.history))) throw new Error('bad')
-      replace({ ...data, owner: state.owner })
+      if (!isBackup(data)) throw new Error('not a backup')
+      restoreBackup(data) // added to what is here, so newer workouts stay
       setMsg('')
     } catch { setMsg(t('importBad')) }
   }
@@ -332,7 +498,8 @@ export function Profile({ nav }) {
             <span className="grow">{t('language')}</span>
             <div className="pills">{LANGS.map((l) => <button key={l.code} className={`pill ${state.lang === l.code ? 'on' : ''}`} onClick={() => update((s) => { s.lang = l.code })}>{l.label}</button>)}</div>
           </div>
-          <Toggle label={t('voice')} on={state.settings.voice} onChange={setting('voice')} />
+          <Choice name={t('voice')} list={LEVELS} value={state.settings.coach} text={(k) => t('coach_' + k)} note={t('coachD_' + state.settings.coach)} onPick={(k) => update((s) => { s.settings.coach = k; s.settings.voice = k !== 'off' })} />
+          <Choice name={t('paceTitle')} list={['guided', 'own']} value={state.settings.pace} text={(k) => t(k === 'own' ? 'paceOwn' : 'paceGuided')} note={t('paceD_' + state.settings.pace)} onPick={setting('pace')} />
           <Toggle label={t('sound')} on={state.settings.sound} onChange={setting('sound')} />
           <Toggle label={t('bigText')} on={state.settings.bigText} onChange={setting('bigText')} />
         </div>
@@ -345,11 +512,11 @@ export function Profile({ nav }) {
         <button className="btn ghost" onClick={() => file.current.click()}><Upload size={18} /> {t('import')}</button>
         <input ref={file} type="file" accept="application/json,.json" hidden onChange={importData} />
         {msg && <p className="note warn">{msg}</p>}
-        <button className="link small" style={{ alignSelf: 'center', padding: 10 }} onClick={() => { if (confirm(t('resetAsk'))) replace({ lang: state.lang, owner: state.owner }) }}>{t('reset')}</button>
+        <button className="link small taplink" style={{ alignSelf: 'center' }} onClick={() => { if (confirm(t('resetAsk'))) eraseAll() }}>{t('reset')}</button>
       </div>
 
       <p className="muted small center">{t('disclaimer')}</p>
-      <a className="link small center" href="./privacy.html" target="_blank" rel="noopener" style={{ padding: 8 }}>{t('privacy')}</a>
+      <a className="link small taplink" href="./privacy.html" target="_blank" rel="noopener" style={{ alignSelf: 'center' }}>{t('privacy')}</a>
       {editing && <EditSheet onClose={() => setEditing(false)} />}
     </div>
   )
