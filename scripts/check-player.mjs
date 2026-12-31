@@ -8,7 +8,7 @@ import { setHold } from '../src/lib/holds.js'
 import { EX } from '../src/data/exercises.js'
 import { paceOf, timeOfRep, learnTempo, stepAfter } from '../src/lib/pace.js'
 import { saveLive, readLive, clearLive, keepLive, lastDay } from '../src/lib/live.js'
-import { ENOUGH, SHARES, settle, markOf, outcome, recordKind, gainOf, removeTime, dropStruck, hasStruck, weekRun } from '../src/lib/result.js'
+import { ENOUGH, SHARES, settle, markOf, outcome, recordKind, gainOf, removeTime, settleAnswered, dropStruck, hasStruck, weekRun } from '../src/lib/result.js'
 
 const who = { level: 'inter', days: 3, limits: [], volume: 1, rest: 75, length: 45, progress: {}, history: [] }
 const all = (s, ok) => Object.fromEntries(s.steps.map((x, i) => [markOf(x, i, 0), ok(x, i)]))
@@ -50,6 +50,11 @@ for (const pk of PEAKS) for (const split of SPLITS) {
   assert.deepEqual([late.reps, late.minutes, Object.keys(late.done)], [100, 20, ['squat', 'plank', 'crunch']], 'what is sure always counts')
   assert.deepEqual(say('half', { rpe: 3 }), { ...full(), rpe: 3 }, 'rated: it stays as it is')
   const h = say('half'), was = structuredClone(h); settle({ points: 0 }, h, 0.2); assert.deepEqual(h, was, 'a second answer changes nothing')
+  // The app was closed before the page was left: the answer kept with the workout counts at the next start.
+  const open = (share) => { const x = full(); if (share) x.doubt.share = share; return { profiles: [{ points: 1310, history: [x] }] } }
+  assert.deepEqual(settleAnswered(open('half')).profiles[0].history[0], say('half'))
+  assert.deepEqual(settleAnswered(open('all')).profiles[0].history[0], saved)
+  assert.deepEqual(settleAnswered(open()), open(), 'without an answer it is asked again')
 }
 // A tap long after the count says that this person is slower than it; one soon after only that they had to
 // reach the phone.

@@ -51,7 +51,7 @@ function repairEntry(h, near) {
   for (const k of ['land', 'work']) fix(h, k, (v) => isNum(v) && v >= 0)
   if (h.sets !== undefined) h.sets = only(h.sets, (n, ex) => EX[ex] && isNum(n))
   fix(h, 'doubt', (v) => isObj(v) && isNum(v.seconds) && isNum(v.reps) && isObj(v.done) && isNum(h.seconds) && isNum(h.reps))
-  if (h.doubt) h.doubt.done = only(h.doubt.done, (n, ex) => EX[ex] && isNum(n))
+  if (h.doubt) { h.doubt.done = only(h.doubt.done, (n, ex) => EX[ex] && isNum(n)); fix(h.doubt, 'share', (v) => ['all', 'most', 'half', 'start'].includes(v)) }
   if (h.diff !== undefined) { if (Array.isArray(h.diff)) h.diff = h.diff.filter(isRow); else delete h.diff }
   fix(h, 'next', isNext)
   return h

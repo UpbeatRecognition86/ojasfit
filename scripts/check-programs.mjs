@@ -313,6 +313,8 @@ for (const jid of ['shred', 'express', 'strength']) for (const level of LEVELS) 
     if (!y || y.date !== addDays(date, -1) || impact(y.s) <= LANDING_CAP[level] / 2) return
     pairs++
     if (!s.benchmark && impact(s) > LANDING_CAP[level] / 2) fail('the day after hard jumping has at most half of it', `${jid} ${level} L${length} d${days} r${r} ${date}: ${Math.round(impact(y.s))} then ${Math.round(impact(s))}`)
+    // Only the jumps come out: the workout itself keeps its length, unless the last rating asked for less.
+    if (!s.benchmark && !s.light && s.minutes < RANGE[length][0]) fail('the day after hard jumping is still a full workout', `${jid} ${level} L${length} d${days} r${r} ${date} = ${s.minutes} min`)
   })
 }
 if (pairs < 20) fail('the check on two days of jumping sees such days', `${pairs}`)

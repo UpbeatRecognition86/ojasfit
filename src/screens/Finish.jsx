@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ArrowLeft, ArrowRight, Check, ChevronRight, Flame, Medal, Mountain, Repeat, Share2, TrendingDown, TrendingUp, Trophy, X } from 'lucide-react'
 import { useStore, activeProfile, badges, rank, dayStr } from '../lib/store.jsx'
 import { useT } from '../lib/i18n.js'
@@ -92,7 +92,16 @@ const OnBack = ({ back }) => { useBackLayer(back); return null }
 // a move was earned, its own page; then what changes.
 function useRating(hid, nav) {
   const { state, update } = useStore()
-  const [part, setPart] = useState(null) // how much of it was done, when that is asked (Sure)
+  const [part, setShare] = useState(null) // how much of it was done, when that is asked (Sure)
+  const said = useRef(null)
+  // Kept on the workout at once, in case the app is closed here; taken into its numbers when it is rated
+  // or the page is left, whichever way that happens.
+  const setPart = (share) => {
+    said.current = share
+    setShare(share)
+    update((s) => { const x = activeProfile(s).history.find((y) => y.id === hid); if (x?.doubt) x.doubt.share = share })
+  }
+  useLayoutEffect(() => () => { const share = said.current; if (share) update((s) => { const pp = activeProfile(s), x = pp?.history.find((y) => y.id === hid); if (x) settle(pp, x, SHARES[share]) }) }, []) // eslint-disable-line react-hooks/exhaustive-deps
   const settled = (pp) => { const x = pp.history.find((y) => y.id === hid); if (x && part) settle(pp, x, SHARES[part]); return pp }
   const real = activeProfile(state)
   const p = useMemo(() => (part ? settled(structuredClone(real)) : real), [real, part]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -121,10 +130,8 @@ function useRating(hid, nav) {
     : step === 'form' ? <Form {...{ h, rpe, tech, setTech, marks, setMarks, save, back }} />
     : step === 'level' ? <LevelUp h={h} onNext={recap} />
     : null
-  // Leaving without a rating: the answer about how much stays.
-  const leave = (go) => { if (part) update((s) => { settled(activeProfile(s)) }); go() }
   const doubt = !!real.history.find((x) => x.id === hid)?.doubt && !h?.rpe
-  return { h, p, rpe, page, leave, sure: doubt && !rpe && part !== 'all' && <Sure part={part} setPart={setPart} />, pick: (n) => move('deeper', () => { setRpe(n); setStep('form') }) }
+  return { h, p, rpe, page, sure: doubt && part !== 'all' && <Sure part={part} setPart={setPart} />, pick: (n) => move('deeper', () => { setRpe(n); setStep('form') }) }
 }
 
 // Nobody had touched the phone for long. One quiet question, on the finish and when it is rated later; rating
@@ -239,7 +246,7 @@ function useShare() {
 export function Finish({ hid, nav }) {
   const { state, update } = useStore()
   const { t, L } = useT()
-  const { h, p, page, rpe, pick, sure, leave } = useRating(hid, nav)
+  const { h, p, page, rpe, pick, sure } = useRating(hid, nav)
   const { sound } = state.settings
   const [now, setNow] = useState(calm) // everything is there: it came in, or was tapped
   useEffect(() => { if (sound) buzz([80, 60, 160]) }, []) // eslint-disable-line react-hooks/exhaustive-deps
@@ -252,7 +259,7 @@ export function Finish({ hid, nav }) {
     <div className={`cheer ${now ? 'now' : ''}`} onClickCapture={(e) => { if (!now) { e.stopPropagation(); e.preventDefault(); setNow(true) } }}>
       {!rpe && <Confetti />}
       <div className="cheer-photo"><Demo ex={EX[leadOf(h)]} size={300} /></div>
-      <button className="cheer-x" aria-label={t('fin_later')} onClick={() => leave(nav.home)}><X size={22} aria-hidden="true" /></button>
+      <button className="cheer-x" aria-label={t('fin_later')} onClick={nav.home}><X size={22} aria-hidden="true" /></button>
       <div className="cheer-text">
         <h1>{t('shabashName', { name: p.name.split(' ')[0] })}</h1>
         {!vague(h) && <p className="cheer-big"><CountUp to={n} show={show} now={now} />{unit && <span>{unit}</span>}</p>}
@@ -274,13 +281,13 @@ export function Finish({ hid, nav }) {
 // The same questions later, from Home or from a finished workout.
 export function Calibrate({ hid, nav }) {
   const { t, L, lang } = useT()
-  const { h, page, rpe, pick, sure, leave } = useRating(hid, nav)
+  const { h, page, rpe, pick, sure } = useRating(hid, nav)
   if (!h) return null
   if (page) return page
   return (
     <div className="cheer now">
       <div className="cheer-photo"><Demo ex={EX[leadOf(h)]} size={300} /></div>
-      <button className="cheer-x" aria-label={t('close')} onClick={() => leave(nav.back)}><X size={22} aria-hidden="true" /></button>
+      <button className="cheer-x" aria-label={t('close')} onClick={nav.back}><X size={22} aria-hidden="true" /></button>
       <div className="cheer-text"><p className="muted">{longDate(h.date, lang)}</p><h1>{titleOf(h, t, L)}</h1>{sure}</div>
       <div className="cheer-ask">
         {h.rpe ? <button className="btn lg" onClick={() => nav.swap('recap', { hid }, 'deeper')}>{t('continue')}</button> : <Effort value={rpe} onPick={pick} />}

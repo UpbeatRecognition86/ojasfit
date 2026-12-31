@@ -199,6 +199,7 @@ function truths(p, [, lines, s], at) {
       assert.equal(vars.b, now[of][id], `${at}: ${key} ${id} is not what the workout has`)
       if (way !== 'now') assert.ok(was[of][id] === vars.a && (way === 'up') === (vars.b > vars.a) && vars.a !== vars.b, `${at}: ${key} ${JSON.stringify(vars)}, last time ${was[of][id]}`)
     } else if (key === 'say_new') assert.ok(p.history.every((h) => h.done?.[vars.x.ex] == null && !h.moves.some((m) => m.ex === vars.x.ex)), `${at}: ${vars.x.ex} is not new`)
+    else if (key === 'say_peakSame') assert.equal(p.history.findLast((h) => h.pid === s.peakId)?.split, s.split, `${at}: the climb was another one`)
     else if (key === 'say_rung') assert.ok(!isNew(p, vars.x.ex), `${at}: ${vars.x.ex} is new`)
     else continue
     told[key] = (told[key] || 0) + 1
@@ -341,6 +342,7 @@ test('what the coach says of the last answer is so for every kind of athlete', (
   }
   // Two workouts in a row never ask for the very same, so the coach has no words that say so.
   assert.ok(!Object.values(WORDS).some(([en]) => /same numbers/i.test(en)))
+  assert.ok(told.say_peakSame, 'and the same climb is seen')
   for (const k of ['say_new', 'say_rung', 'say_reps_up', 'say_reps_down', 'say_reps_now']) assert.ok(told[k] > 10, `${k} was said ${told[k]} times`)
 })
 test('every word is there in both languages, with the same places to fill', () => {

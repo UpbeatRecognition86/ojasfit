@@ -167,7 +167,10 @@ export function coachSay(c) {
   if (session.light === 'comeback') return [{ key: 'say_backDay', vars: { n: session.back } }, { key: 'say_lighter' }]
   if (session.light === 'deload') return [{ key: 'say_deload' }, { key: 'say_lighter' }]
   const today1 = { key: lead.length > 1 ? 'say_today' : 'say_today1', vars: pair }
-  if (last.rpe && isFor(last, at) && last.next.say === 'same') return [causeOf(last), session.peakId && !last.light && !last.diff?.length ? { key: 'say_peakSame' } : today1]
+  // The same climb only for someone whose last time on this Peak was at the same camp.
+  const climb = session.peakId && p.history.findLast((h) => h.pid === session.peakId)
+  const climbed = climb && (climb.split || 'summit') === (session.split || 'summit') && !last.light && !last.diff?.length
+  if (last.rpe && isFor(last, at) && last.next.say === 'same') return [causeOf(last), climbed ? { key: 'say_peakSame' } : today1]
   if (week.away >= (week.goal >= 5 ? 3 : week.goal >= 3 ? 4 : 5)) return [{ key: 'say_goodToSee', vars: { name } }, about]
   const run = weekRun(p, today)
   if (run >= 2 && week.done + week.todo >= week.goal) return [{ key: week.todo === 1 ? 'say_keep1' : 'say_keep', vars: { n: run, m: week.todo } }]

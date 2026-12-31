@@ -38,7 +38,8 @@ export const SHARES = { all: 1, most: 0.8, half: 0.5, start: 0.2 }
 // Puts that answer into the workout. h.doubt: { seconds, reps, done, skipped }, what is sure without an
 // answer; it always counts, and the share is taken of the whole. The day itself still counts. `part` says
 // that this was put right, so that a copy on another phone does not undo it (see mergeEntry).
-export function settle(p, h, share = 1) {
+// h.doubt.share keeps the answer while the page is still open, where it can be changed.
+export function settle(p, h, share = SHARES[h.doubt?.share] ?? 1) {
   const sure = h.doubt
   if (!sure || h.rpe != null) return
   delete h.doubt
@@ -56,6 +57,12 @@ export function settle(p, h, share = 1) {
   if (h.work) h.work = Math.round(h.work * (seconds / Math.max(1, full)))
   delete h.sets // how many sets of each is not known
   p.points = Math.max(0, (p.points || 0) + h.points - was)
+}
+
+// The app was closed on that page: the answer that was given counts.
+export function settleAnswered(state) {
+  for (const p of state.profiles) for (const h of p.history) if (h.doubt?.share) settle(p, h)
+  return state
 }
 
 // ---------- Peak times ----------

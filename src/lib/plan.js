@@ -314,7 +314,8 @@ export function buildSession(tpl, index, profile, adapt = {}, opts = {}) {
   const sets = { squat: 0, hinge: 0, push: 0, core: 0 }
   let landed = 0
   const tally = (list) => { const c = { sets: { squat: 0, hinge: 0, push: 0, core: 0 }, land: 0 }; for (const [id, amt, n] of list) { if (PATTERN[id]) c.sets[PATTERN[id]] += n; if (LANDING.includes(id)) c.land += amt * n } return c }
-  const room = (c) => landed + c.land <= landCap && Object.keys(sets).every((k) => sets[k] + c.sets[k] <= setCap)
+  // A block without a landing is never refused because of the landings: the jumps come out of the moves later.
+  const room = (c) => (!c.land || landed + c.land <= landCap) && Object.keys(sets).every((k) => sets[k] + c.sets[k] <= setCap)
   const book = (c) => { landed += c.land; for (const k in sets) sets[k] += c.sets[k] }
 
   // ---------- 1. Main workout ----------
@@ -449,11 +450,13 @@ export function buildSession(tpl, index, profile, adapt = {}, opts = {}) {
     const at = (tr) => profile.mastery?.[tr]?.at || ''
     const turn = tpl.ladders.map((_, k) => tpl.ladders[(k + index) % tpl.ladders.length]).sort((a, b) => nudge.first.includes(b) - nudge.first.includes(a) || at(a).localeCompare(at(b)))
     const cands = unique([...turn.filter((tr) => ladder[tr].st && !ladder[tr].frozen && !(tr === 'legs' && legDay)).map((tr) => '@' + tr), 'calf_raise', 'bird_dog', 'glute_bridge', '@push-1', 'march', 'shadow_boxing'])
+    // When nothing may get harder, no higher rung takes the place of the move that was planned.
+    const above = (id) => TREE_OF[id] && nudge.top[id] == null && Object.keys(nudge.top).some((x) => TREE_OF[x] === TREE_OF[id] && TREES[TREE_OF[id]].steps.indexOf(x) < TREES[TREE_OF[id]].steps.indexOf(id))
     while (pairs.length < Math.min(PAIRS[lvlN][size], nudge.pairs)) {
       const left = target * 60 - nominal
       let block = null
       for (let n = 3; n >= 2 && !block; n--) {
-        const ok = (m, also) => !used.has(m.id) && room(tally([...(also ? [[also.id, setOf(also, true), n]] : []), [m.id, setOf(m, true), n]]))
+        const ok = (m, also) => !used.has(m.id) && !above(m.id) && room(tally([...(also ? [[also.id, setOf(also, true), n]] : []), [m.id, setOf(m, true), n]]))
         const a = cands.find((m) => ok(m))
         const b = a && cands.find((m) => m !== a && !compete(a, m) && ok(m, a))
         if (b && blockSec([a, b], n, true) <= left) block = { moves: [a, b], n }
