@@ -120,8 +120,8 @@ export default function App() {
     const tpl = from.jid ? JMAP[from.jid] : null
     const index = from.idx || 0
     // Always saved to the person who started it, whoever is open now.
-    if (!state.profiles.some((x) => x.id === live.profileId)) { swap('gone', { who: live.name }); return }
-    if (share < ENOUGH) { swap('short', { jid: from.jid, pid: from.pid, idx: index, split: from.split }); return }
+    if (!state.profiles.some((x) => x.id === live.profileId)) { swap('gone', { who: live.name }, 'rise'); return }
+    if (share < ENOUGH) { swap('short', { jid: from.jid, pid: from.pid, idx: index, split: from.split }, 'rise'); return }
     const minutes = Math.max(1, Math.round(seconds / 60))
     const kcal = Math.round(ses.kcalPerSec * seconds)
     const hid = Date.now()
@@ -158,7 +158,7 @@ export default function App() {
         if (index + 1 >= totalSessions(tpl, p) && !p.completed.includes(tpl.id)) p.completed.push(tpl.id)
       }
     })
-    swap('finish', { hid })
+    swap('finish', { hid }, 'rise')
   }
 
   let body

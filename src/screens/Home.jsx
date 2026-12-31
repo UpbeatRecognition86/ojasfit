@@ -7,22 +7,19 @@ import { JOURNEYS, JMAP, DRILLS, phaseOf } from '../data/journeys.js'
 import { EX } from '../data/exercises.js'
 import { buildSession, totalSessions, daysPerWeek, contextFor, resolve } from '../lib/plan.js'
 import { planWeek, plusDays } from '../lib/week.js'
-import { coachSay, changesAfter } from '../lib/coach.js'
+import { coachSay, changesIn } from '../lib/coach.js'
 import { stepTimes } from '../lib/pace.js'
 import { weekRun } from '../lib/result.js'
 import { readLive, clearLive, reopen } from '../lib/live.js'
 import { asDate, weekday, shortDate, longDate, dowOf } from '../lib/dates.js'
 import { calm, clipSrc, demoCount } from '../lib/media.js'
-import { keepPhotos } from '../lib/offline.js'
-import { prime } from '../lib/sound.js'
-import { Demo, ExerciseSheet, clock, getPlayer, linesFor } from './Session.jsx'
+import { Demo, ExerciseSheet, clock, prepare } from './Session.jsx'
 import { AdaptSheet, todayAdapt, adaptCount, shortName } from './Adapt.jsx'
-import { titleOf } from './Finish.jsx'
+import { Outcome, leadOf, titleOf } from './Finish.jsx'
 import { PhaseBar } from './Journeys.jsx'
 
 // The move that stands for a workout: the first one of its main block.
 const leadMove = (ses) => (ses.steps.find((x) => x.section === 'core' && (x.block || 1) === 1) || ses.steps[0]).ex
-const leadOf = (h) => { const list = (h.moves || []).filter((m) => demoCount(m.ex) > 0); return (list.find((m) => h.trees?.includes(m.tree)) || list[0])?.ex || 'squat' }
 const photoOf = (id) => `./demo/${id}-${demoCount(id) > 1 ? 1 : 0}.webp`
 const idle = (fn) => (window.requestIdleCallback || setTimeout)(fn)
 
@@ -142,7 +139,7 @@ function blocksOf(ses, t, L) {
   const part = (key, name, test) => {
     const steps = ses.steps.filter((s) => !s.off && test(s))
     if (!steps.length) return null
-    const sec = ses.steps.reduce((a, s, i) => a + (steps.includes(s) ? times[i] : 0), 0) 
+    const sec = ses.steps.reduce((a, s, i) => a + (steps.includes(s) ? times[i] : 0), 0)
     return { key, name, moves: movesOf(steps), min: Math.max(1, Math.round((key === 'core' && ses.cap ? ses.cap : sec) / 60)), rounds: steps[0].rounds || 1 }
   }
   const drill = ses.drill && DRILLS[ses.drill.id]
@@ -233,31 +230,6 @@ function Facts({ ses }) {
   )
 }
 
-// The changes after a workout, as rows: picture, name, old number and new number.
-function Changes({ list }) {
-  const { t, L } = useT()
-  const name = (id) => L(EX[id].name)
-  return (
-    <ul className="difflist">
-      {list.map((c, k) => {
-        const pic = c.to_id || c.id
-        const num = ['reps', 'hold', 'rounds', 'rest'].includes(c.kind)
-        const alone = c.kind === 'rounds' || c.kind === 'rest'
-        return (
-          <li key={k}>
-            {pic && !alone ? <span className="diffpic"><Demo ex={EX[pic]} size={56} animate={false} thumb /></span> : null}
-            <span className="grow">
-              <b>{alone ? t('row_' + c.kind) : name(pic)}</b>
-              {!alone && <span className="muted">{c.kind === 'swap' ? (c.won ? t('row_won') : t('row_swap', { x: name(c.id) })) : t('row_' + c.kind)}</span>}
-            </span>
-            {num && <span className="diffnum"><s>{c.from}</s> <b className={(c.kind === 'rest' ? c.to < c.from : c.to > c.from) ? 'up' : ''}>{c.to}</b></span>}
-          </li>
-        )
-      })}
-    </ul>
-  )
-}
-
 // Easy stretches for a day of rest, chosen after what was trained last.
 const STRETCH = {
   legs: ['forward_fold', 'child_pose', 'downdog', 'cat_cow', 'side_bend', 'breathing'],
@@ -313,23 +285,21 @@ function Page({ nav, today, p }) {
     p, today, day, week, session: ses, adapt: isToday ? adapt : null, usual: isToday && plannedToday ? sessionOf(plannedToday.idx, today) : null,
     live: carryOn ? live.session.steps[live.pos.i].ex : null, nextTitle: coming?.title, benchAgain: j.weeks,
   })
-  const word = (v) => (v?.ex ? shortName(L(EX[v.ex].name)) : v?.title ? L(v.title) : v?.day ? weekday(v.day, lang) : v)
+  const word = (v) => (v?.ex ? shortName(L(EX[v.ex].name)) : v?.title ? L(v.title) : v?.camp ? t('split_' + v.camp) : v?.day ? weekday(v.day, lang) : v)
   const sentences = say.map(({ key, vars }) => t(key, vars && Object.fromEntries(Object.entries(vars).map(([k, v]) => [k, word(v)]))))
 
   // What today's workout needs goes onto the phone while the page is read: Start then starts at once.
   const next = carryOn ? live.session : forToday
-  const speaks = state.settings.coach !== 'off' || state.settings.sound
+  const heard = state.settings.coach !== 'off' || state.settings.sound
   useEffect(() => {
     if (!next) return
     const id = setTimeout(() => idle(() => {
-      getPlayer().catch(() => {})
-      keepPhotos(next.steps.map((s) => s.ex), true)
+      prepare(next, { lang, heard })
       const first = next.steps[live?.pos.i || 0]?.ex
       if (first) { new Image().src = `./demo/${first}-0.webp`; clipSrc(first) }
-      if (speaks) prime(lang, linesFor(next))
     }), 700)
     return () => clearTimeout(id)
-  }, [next, lang, speaks]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [next, lang, heard]) // eslint-disable-line react-hooks/exhaustive-deps
   // The large pictures of the days ahead, so that changing the day shows them at once.
   useEffect(() => {
     if (navigator.connection?.saveData) return
@@ -367,8 +337,8 @@ function Page({ nav, today, p }) {
   }
 
   const marks = {}
-  if (isToday && ses && !carryOn) for (const c of changesAfter(last, ses)) {
-    if ((c.kind === 'reps' || c.kind === 'hold') && !marks[c.id]) marks[c.id] = { text: c.to > c.from ? `+${c.to - c.from}` : `−${c.from - c.to}`, up: c.to > c.from }
+  if (day.kind === 'session' && ses && !carryOn) for (const c of changesIn(last, ses, { jid: j.id, idx: day.idx })) {
+    if (c.kind === 'reps' || c.kind === 'hold') marks[c.id] = { text: c.to > c.from ? `+${c.to - c.from}` : `−${c.from - c.to}`, up: c.to > c.from }
     if (c.kind === 'swap' && c.won) marks[c.to_id] = { text: t('tileNew'), up: true }
   }
   const nameOf = (s) => `${L(s.title)}${s.peakId && !s.benchmark ? ` · ${t('split_' + s.split)}` : ''}`
@@ -419,7 +389,7 @@ function Page({ nav, today, p }) {
             ? <div className="dayhead"><h1>{t('freeDay')}</h1><p className="facts">{longDate(day.date, lang)}</p></div>
             : <Rest p={p} day={day} today={today} last={last} onOpen={setOpen} />)}
           {!ses && day.kind === 'end' && <div className="dayhead"><h1>{t(isToday ? 'journeyDone' : 'journeyEnds')}</h1><p className="facts">{isToday ? t('journeyDoneSub') : L(j.name)}</p></div>}
-          {day.kind === 'done' && <Trained p={p} day={day} today={today} week={week} coming={coming} forToday={forToday} nav={nav} onOpen={setOpen} />}
+          {day.kind === 'done' && <Trained day={day} today={today} nav={nav} onOpen={setOpen} />}
         </div>
         <button className="card tap homejourney" onClick={() => nav.go('journey', { jid: j.id })}>
           <div className="row between"><b>{L(j.name)}</b><ChevronRight size={18} className="muted" /></div>
@@ -474,16 +444,9 @@ function Rest({ p, day, today, last, onOpen }) {
   )
 }
 
-function Trained({ p, day, today, week, coming, forToday, nav, onOpen }) {
+function Trained({ day, today, nav, onOpen }) {
   const { t, L, lang } = useT()
-  const last = p.history[p.history.length - 1]
   return [...day.entries].reverse().map((h, k) => {
-    // The workout after this one: only what it really contains is shown. Older ones show what was noted.
-    const latest = h.id === last.id
-    const after = forToday || coming
-    const list = changesAfter(h, latest ? after : null).slice(0, 4)
-    const on = latest ? (forToday ? today : week.next?.date) : null
-    const same = latest && h.rpe && Array.isArray(h.diff) && !h.diff.length
     const moves = (h.moves || []).filter((m) => EX[m.ex]).map((m) => ({ ex: m.ex, sec: EX[m.ex].type === 'time', lo: h.done?.[m.ex] ?? null, hi: h.done?.[m.ex] ?? null }))
     return (
       <section className="trained" key={h.id}>
@@ -496,13 +459,8 @@ function Trained({ p, day, today, week, coming, forToday, nav, onOpen }) {
           <div><dd>{h.loops != null ? h.loops : h.reps || 0}</dd><dt>{h.loops != null ? t('roundsLbl') : t('totalReps')}</dt></div>
           <div><dd>~{h.kcal}</dd><dt>{t('calories')}</dt></div>
         </dl>
-        {(list.length > 0 || same) && (
-          <div className="after">
-            <h2>{!latest ? t('changesWere') : on && on !== today ? t('changesOn', { d: weekday(on, lang) }) : t('changesNext')}</h2>
-            {list.length > 0 ? <Changes list={list} /> : <p className="muted">{t('sameNext')}</p>}
-          </div>
-        )}
-        {moves.length > 0 && <div className="after"><h2>{t('whatYouDid')}</h2><Tiles moves={moves} onOpen={onOpen} /></div>}
+        {h.rpe > 0 && <div className="daypart"><Outcome h={h} head="h2" first={3} /></div>}
+        {moves.length > 0 && <div className="daypart"><h2>{t('whatYouDid')}</h2><Tiles moves={moves} onOpen={onOpen} /></div>}
         {k > 0 && <button className="btn ghost" onClick={() => nav.go(h.rpe || day.date !== today ? 'recap' : 'calibrate', { hid: h.id })}>{t(h.rpe || day.date !== today ? 'seeRecap' : 'rateNow')}</button>}
       </section>
     )

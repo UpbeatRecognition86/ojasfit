@@ -61,16 +61,16 @@ export function AdaptSheet({ canShorten = true, build, onClose }) {
   )
   return (
     <Sheet onClose={onClose}>
-      <h2 className="ask">{t('adaptTitle')}</h2>
+      <h2 className="adapt-q">{t('adaptTitle')}</h2>
       {toggle('quiet', <VolumeX size={20} />, t('askQuiet'), t('askQuietD'))}
       {toggle('tight', <Maximize2 size={20} />, t('askTight'), t('askTightD'))}
       {canShorten && (
-        <div className="stack ask-part">
+        <div className="stack adapt-part">
           <h3>{t('askTime')}</h3>
           <div className="seg">{[0, 20, 15].map((m) => <button key={m} aria-pressed={a.time === m} className={a.time === m ? 'on' : ''} onClick={() => set({ time: m })}>{t('time_' + m)}</button>)}</div>
         </div>
       )}
-      <div className="stack ask-part">
+      <div className="stack adapt-part">
         <h3>{t('askSore')}</h3>
         <div className="pills">
           {PARTS.map((part) => (
@@ -79,8 +79,8 @@ export function AdaptSheet({ canShorten = true, build, onClose }) {
         </div>
         {a.sore.length > 0 && <p className="muted small">{t('soreNote')}</p>}
       </div>
-      <div className="ask-end">
-        {line && <p className="ask-line" role="status">{line}</p>}
+      <div className="adapt-end">
+        {line && <p className="adapt-line" role="status">{line}</p>}
         <button className="btn" onClick={apply}>{t(!n && was ? 'useFull' : 'useThis')}</button>
       </div>
     </Sheet>

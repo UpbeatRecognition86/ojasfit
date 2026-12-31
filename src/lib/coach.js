@@ -3,6 +3,7 @@
 // Pure functions, checked by scripts/check-week.mjs.
 import { EX, TREES, TREE_OF } from '../data/exercises.js'
 import { recordKind, gainOf, weekRun } from './result.js'
+import { stillTrue } from './nextdiff.js'
 import { mondayOf, plusDays } from './week.js'
 
 const mainBlock = (session) => session.steps.filter((s) => s.section === 'core' && (s.block || 1) === 1 && !s.off)
@@ -10,44 +11,43 @@ const mainIds = (session) => [...new Set(mainBlock(session).map((s) => s.ex))]
 const has = (session, id) => session.steps.some((s) => s.ex === id && !s.off)
 
 // ---------- What the last rating changed ----------
-// A workout saved with its `diff` (see nextdiff.js) or, before that existed, with only `fb`.
-function recorded(h) {
+// A workout rated before the app wrote down what a rating changed (`diff`, see nextdiff.js) has only `fb`.
+function fromFb(fb) {
+  const rows = [
+    ...(fb?.promoted || []).map((x) => { const { steps } = TREES[x.tree] || TREES[TREE_OF[x.ex]]; return { kind: 'swap', id: steps[steps.indexOf(x.ex) - 1], to_id: x.ex, dir: 'up' } }),
+    ...(fb?.swapped || []).map((x) => (x.to ? { kind: 'swap', id: x.ex, to_id: x.to, dir: 'down' } : { kind: 'out', id: x.ex, dir: 'down' })),
+    ...(fb?.amounts || []).map((x) => ({ kind: EX[x.ex]?.type === 'time' ? 'hold' : 'reps', id: x.ex, from: x.from, to: x.to, dir: x.to > x.from ? 'up' : 'down' })),
+  ]
+  return rows.filter((r) => EX[r.id] && (r.kind !== 'swap' || EX[r.to_id]))
+}
+// Is it so in this session? What is not is left unsaid: the plan may have been rebuilt since.
+function holds(r, session) {
+  const main = session.steps.filter((s) => s.section === 'core' && !s.off)
+  if (r.kind === 'swap') return main.some((s) => s.ex === r.to_id) && !has(session, r.id)
+  if (r.kind === 'out') return !has(session, r.id)
+  return r.from !== r.to && main.some((s) => s.ex === r.id && (s.type === 'emom' ? s.reps ?? s.hold : s.amount) === r.to)
+}
+const isFor = (h, { jid, idx }) => h.next?.jid === jid && h.next.idx === idx
+const ORDER = { reps: 3, hold: 3, rounds: 4, swap: 5, in: 6, out: 6 }
+const rank = (r) => (r.won ? 0 : r.hurt ? 1 : r.split ? 2 : ORDER[r.kind] ?? 7)
+
+// What the rating of workout `h` changed in session `at` ({ jid, idx }), only what `session` really holds.
+// What answers the rating comes first, then the most telling.
+export function changesIn(h, session, at) {
+  if (!h?.rpe) return []
+  const rows = h.next ? (isFor(h, at) ? (h.diff || []).filter((r) => stillTrue(r, session, h.diff)) : []) : fromFb(h.fb).filter((r) => holds(r, session))
   const hurt = new Set((h.fb?.swapped || []).filter((x) => x.how === 'pain').map((x) => x.ex))
   const won = new Set((h.fb?.promoted || []).map((x) => x.ex))
-  const list = Array.isArray(h.diff) ? h.diff : [
-    ...(h.fb?.promoted || []).map((x) => { const { steps } = TREES[x.tree] || TREES[TREE_OF[x.ex]]; return { kind: 'swap', id: steps[steps.indexOf(x.ex) - 1], to_id: x.ex } }),
-    ...(h.fb?.swapped || []).map((x) => (x.to ? { kind: 'swap', id: x.ex, to_id: x.to } : { kind: 'out', id: x.ex })),
-    ...(h.fb?.amounts || []).map((x) => ({ kind: EX[x.ex]?.type === 'time' ? 'hold' : 'reps', id: x.ex, from: x.from, to: x.to })),
-  ]
-  const known = (id) => id == null || !!EX[id]
-  return list.filter((c) => c && known(c.id) && known(c.to_id)).map((c) => ({ ...c, ...(won.has(c.to_id) && { won: true }), ...(hurt.has(c.id) && { hurt: true }) }))
-}
-
-// Is it so in this session? What is not is left unsaid: the plan may have been rebuilt since.
-function holds(c, session) {
-  const main = session.steps.filter((s) => s.section === 'core' && !s.off)
-  if (c.kind === 'reps' || c.kind === 'hold') return c.from !== c.to && main.some((s) => s.ex === c.id && (s.type === 'emom' ? s.reps ?? s.hold : s.amount) === c.to)
-  if (c.kind === 'rounds') return c.from !== c.to && mainBlock(session)[0]?.rounds === c.to
-  if (c.kind === 'rest') return c.from !== c.to && session.rest === c.to
-  if (c.kind === 'swap') return main.some((s) => s.ex === c.to_id) && !has(session, c.id)
-  if (c.kind === 'out') return !has(session, c.id)
-  return false
-}
-const ORDER = { reps: 2, hold: 2, rounds: 3, swap: 4, out: 5, rest: 6 }
-const rank = (c) => (c.won ? 0 : c.hurt ? 1 : ORDER[c.kind])
-
-// The changes after workout `h`, the most telling first. With `session` only those it really contains.
-export function changesAfter(h, session = null) {
-  if (!h?.rpe) return []
-  return recorded(h).filter((c) => !session || holds(c, session)).sort((a, b) => rank(a) - rank(b))
+  const other = (r) => (h.next && r.dir !== (h.next.say === 'less' ? 'down' : 'up') ? 1 : 0)
+  return rows.map((r) => ({ ...r, ...(won.has(r.to_id) && { won: true }), ...(hurt.has(r.id) && { hurt: true }) })).sort((a, b) => other(a) - other(b) || rank(a) - rank(b))
 }
 
 const nameOf = (id) => ({ ex: id })
-export function changeLine(c) {
-  if (c.kind === 'reps' || c.kind === 'hold') return { key: `say_${c.kind}_${c.to > c.from ? 'up' : 'down'}`, vars: { x: nameOf(c.id), a: c.from, b: c.to } }
-  if (c.kind === 'rounds' || c.kind === 'rest') return { key: c.kind === 'rounds' ? 'say_rounds' : 'say_breaks', vars: { a: c.from, b: c.to } }
-  if (c.kind === 'swap') return { key: c.won ? 'say_won' : 'say_swap', vars: { x: nameOf(c.to_id), y: nameOf(c.id) } }
-  return { key: 'say_out', vars: { x: nameOf(c.id) } }
+export function changeLine(r) {
+  if (r.split) return { key: 'say_camp', vars: { a: { camp: r.split[0] }, b: { camp: r.split[1] } } }
+  if (r.kind === 'swap') return { key: r.won ? 'say_new' : 'say_swap', vars: { x: nameOf(r.to_id), y: nameOf(r.id) } }
+  if (r.kind === 'in' || r.kind === 'out') return { key: r.kind === 'in' ? 'say_new' : 'say_out', vars: { x: nameOf(r.id) } }
+  return { key: `say_${r.kind}_${r.to > r.from ? 'up' : 'down'}`, vars: { x: nameOf(r.id), a: r.from, b: r.to } }
 }
 
 function causeOf(h, change) {
@@ -55,6 +55,7 @@ function causeOf(h, change) {
     const part = h.fb?.swapped?.find((x) => x.part)?.part
     return { key: part ? 'say_hurt_' + part : 'say_hurt' }
   }
+  if (h.rpe <= 3 && h.flags?.some((f) => f.how === 'hard')) return { key: 'say_tooHard' }
   if (h.tech >= 2 && h.rpe <= 3) return { key: 'say_form' }
   return { key: h.rpe <= 2 ? 'say_easy' : h.rpe >= 4 ? 'say_hard' : 'say_right' }
 }
@@ -91,7 +92,7 @@ const first = (p) => p.name.split(' ')[0]
 const nextLine = (c) => (c.week.next && c.nextTitle ? [{ key: c.week.next.date === plusDays(c.today, 1) ? 'say_nextTomorrow' : 'say_next', vars: { w: { title: c.nextTitle }, d: { day: c.week.next.date } } }] : [])
 
 // One or two short sentences for the day that is on show: [{ key, vars }]. In vars, { ex } is a move,
-// { title } a workout, { day } a date to be named; the page puts them in the reader's language.
+// { title } a workout, { camp } a camp, { day } a date to be named; the page puts them in the reader's language.
 //   c: { p, today, day, week, session, usual, adapt, live, nextTitle, benchAgain }
 //   day and week come from planWeek; session is the one built for that day, usual the same without
 //   today's changes; live an unfinished workout; benchAgain the week in which the first test returns.
@@ -128,12 +129,13 @@ export function coachSay(c) {
   if (!last) return session.benchmark ? [{ key: 'say_first', vars: { w: { title: session.title } } }, { key: 'say_again', vars: { n: c.benchAgain } }] : [{ key: 'say_welcome', vars: { name } }, about]
   if (session.light === 'comeback') return [{ key: 'say_back', vars: { name } }, { key: 'say_lighter' }]
   if (week.moved) return [{ key: 'say_moved', vars: { d: { day: week.moved } } }, { key: 'say_nothingLost' }]
-  const [change] = changesAfter(last, session)
-  if (change) return [causeOf(last, change), changeLine(change)]
+  const at = { jid: p.journeyId, idx: day.idx }
+  const news = changesIn(last, session, at)
+  if (news[0]?.dir) return [causeOf(last, news[0]), changeLine(news[0])]
   if (last.fb?.pain) return [causeOf(last), { key: 'say_care' }]
   if (session.benchmark) return [{ key: 'say_benchBack', vars: { w: { title: session.title } } }, { key: 'say_compare' }]
   if (session.light === 'deload') return [{ key: 'say_deload' }, { key: 'say_lighter' }]
-  if (last.rpe && Array.isArray(last.diff) && !last.diff.length) return [causeOf(last), { key: session.peakId ? 'say_peakSame' : 'say_same' }]
+  if (last.rpe && isFor(last, at) && last.next.say === 'same') return [causeOf(last), { key: last.diff?.length ? 'say_level' : session.peakId ? 'say_peakSame' : 'say_same' }]
   if (week.away >= (week.goal >= 5 ? 3 : week.goal >= 3 ? 4 : 5)) return [{ key: 'say_goodToSee', vars: { name } }, about]
   const run = weekRun(p, today)
   if (run >= 2 && week.done + week.todo >= week.goal) return [{ key: week.todo === 1 ? 'say_keep1' : 'say_keep', vars: { n: run, m: week.todo } }]

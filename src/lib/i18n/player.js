@@ -5,7 +5,6 @@ export default {
   swappedFor: ['In place of {x}', '{x} की जगह'],
   weekDay: ['Week {w} · Day {d}', 'हफ़्ता {w} · दिन {d}'],
   stopNote: ['Stop if you feel pain, dizziness or breathlessness.', 'दर्द, चक्कर या साँस फूलने पर तुरंत रुक जाएँ।'],
-  howTo: ['How to do it', 'कैसे करें'],
   benchNote: ['The same test opens and closes your journey, so you can see how much fitter you got.', 'यही टेस्ट यात्रा की शुरुआत और अंत में होता है, ताकि आप अपनी तरक़्क़ी देख सकें।'],
   drill: ['Tatva drill', 'तत्व ड्रिल'],
   round1: ['1 round', '1 राउंड'],

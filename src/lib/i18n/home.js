@@ -17,7 +17,6 @@ export default {
   day_end: ['journey ends', 'यात्रा पूरी'],
 
   // The workout of the day
-  startWorkout: ['Start workout', 'कसरत शुरू करें'],
   change: ['Change', 'बदलें'],
   doToday: ['Do this today', 'इसे आज ही करें'],
   ofTotal: ['{j} · {n} of {t}', '{j} · {t} में से {n}'],
@@ -59,26 +58,12 @@ export default {
   resumeBtn: ['Resume', 'जारी रखें'],
   resumeDrop: ['Start again from the beginning', 'शुरू से दोबारा करें'],
 
-
   // A day that is trained
   roundsLbl: ['Rounds', 'राउंड'],
   whatYouDid: ['What you did', 'आपने क्या किया'],
-  changesOn: ['What changes on {d}', '{d} को क्या बदलेगा'],
-  changesNext: ['What changes next', 'आगे क्या बदलेगा'],
-  changesWere: ['What it changed', 'इससे क्या बदला'],
-  sameNext: ['Same numbers next time.', 'अगली बार भी वही गिनती।'],
-  row_reps: ['reps a set', 'रेप्स हर सेट'],
-  row_hold: ['sec a set', 'सेकंड हर सेट'],
-  row_rounds: ['Rounds', 'राउंड'],
-  row_rest: ['Rest, sec', 'आराम, सेकंड'],
-  row_won: ['New move', 'नई कसरत'],
-  row_swap: ['Instead of {x}', '{x} की जगह'],
-  row_out: ['Left out for now', 'फ़िलहाल नहीं होगी'],
   seeRecap: ['See recap and share', 'नतीजा देखें और शेयर करें'],
 
   // Changing today's workout (Adapt.jsx)
-  adaptBtn: ['Change workout', 'कसरत बदलें'],
-  adaptHint: ['Quiet · 15 min · Sore', 'शांत · 15 मिनट · दर्द'],
   adaptTitle: ['What is today like?', 'आज कैसा दिन है?'],
   askQuiet: ['I must be quiet', 'आवाज़ नहीं कर सकते'],
   askQuietD: ['No jumping, no stomping', 'न कूदना, न धमक'],
@@ -135,6 +120,7 @@ export default {
   say_easy: ['Last one felt easy.', 'पिछली कसरत आसान लगी।'],
   say_right: ['Last one felt right.', 'पिछली कसरत सही लगी।'],
   say_hard: ['Last one was hard.', 'पिछली कसरत भारी लगी।'],
+  say_tooHard: ['One move was too hard last time.', 'पिछली बार एक कसरत ज़्यादा कठिन थी।'],
   say_form: ['Form slipped last time.', 'पिछली बार तरीक़ा बिगड़ा।'],
   say_hurt: ['Something hurt last time.', 'पिछली बार दर्द हुआ था।'],
   say_hurt_knees: ['Your knees hurt last time.', 'पिछली बार घुटनों में दर्द था।'],
@@ -146,12 +132,14 @@ export default {
   say_reps_down: ['{x}: {b} today, down from {a}.', '{x}: {a} से घटकर आज {b}।'],
   say_hold_up: ['{x}: {b} sec today, up from {a}.', '{x}: {a} से बढ़कर आज {b} सेकंड।'],
   say_hold_down: ['{x}: {b} sec today, down from {a}.', '{x}: {a} से घटकर आज {b} सेकंड।'],
-  say_rounds: ['{b} rounds today, not {a}.', 'आज {a} नहीं, {b} राउंड।'],
   say_rest: ['Rest today.', 'आज आराम।'],
-  say_breaks: ['{b} sec rests today, not {a}.', 'आज {a} नहीं, {b} सेकंड का आराम।'],
-  say_won: ['New move today: {x}.', 'आज नई कसरत: {x}।'],
+  say_rounds_up: ['{x}: {b} sets today, up from {a}.', '{x}: {a} से बढ़कर आज {b} सेट।'],
+  say_rounds_down: ['{x}: {b} sets today, down from {a}.', '{x}: {a} से घटकर आज {b} सेट।'],
+  say_camp: ['{b} today, not {a}.', 'आज {a} नहीं, {b}।'],
+  say_new: ['New move today: {x}.', 'आज नई कसरत: {x}।'],
   say_swap: ['{x} today, not {y}.', 'आज {y} नहीं, {x}।'],
   say_out: ['No {x} today.', 'आज {x} नहीं।'],
+  say_level: ['Today stays at the same level.', 'आज भी वही स्तर रहेगा।'],
   say_same: ['Same numbers today.', 'आज भी वही गिनती।'],
   say_peakSame: ['The climb stays the same, at your pace.', 'चोटी वही है, रफ़्तार आपकी।'],
 

@@ -212,7 +212,7 @@ export function buildSession(tpl, index, profile, adapt = {}, opts = {}) {
   else if (entry.peak) { peak = pickPeak(entry.peak, profile, week); split = back ? 'base' : SPLITS[clamp(SPLITS.indexOf(PHASE_SPLIT[phase.key]) + Math.max(0, nudge.camp), 0, 2)] }
   let src = peak || entry
   if (ctx.time && entry?.peak) { src = { name: peak.name, format: 'strength', items: peak.items.map((it) => it[0]) }; peak = null }
-  // Full session = the athlete's chosen length. "Adapt session" time overrides it for the day.
+  // Full session = the athlete's chosen length. The time picked under "Change" overrides it for the day.
   const target = ctx.time || (isJourney ? profile.length || 45 : 0)
   const full = isJourney && !ctx.time && !isBench
   const size = target >= 60 ? 2 : target >= 45 ? 1 : 0
@@ -397,7 +397,7 @@ export function buildSession(tpl, index, profile, adapt = {}, opts = {}) {
     // The ladder trained longest ago goes first.
     const at = (tr) => profile.mastery?.[tr]?.at || ''
     const turn = tpl.ladders.map((_, k) => tpl.ladders[(k + index) % tpl.ladders.length]).sort((a, b) => nudge.first.includes(b) - nudge.first.includes(a) || at(a).localeCompare(at(b)))
-    const cands = unique([...turn.filter((tr) => ladder[tr].st && !ladder[tr].frozen && !(tr === 'legs' && legDay)).map((tr) => '@' + tr), 'calf_raise', 'bird_dog', 'glute_bridge', '@push-1', 'march', 'step_jacks'])
+    const cands = unique([...turn.filter((tr) => ladder[tr].st && !ladder[tr].frozen && !(tr === 'legs' && legDay)).map((tr) => '@' + tr), 'calf_raise', 'bird_dog', 'glute_bridge', '@push-1', 'march', 'overhead_stretch'])
     while (pairs.length < Math.min(PAIRS[lvlN][size], nudge.pairs)) {
       const left = target * 60 - nominal
       let block = null
@@ -511,7 +511,7 @@ export function buildSession(tpl, index, profile, adapt = {}, opts = {}) {
   while (fit && pairRest > 60 && between.length && spare() < slack) setRest(Math.max(60, pairRest - 5))
   while (fit && spare() < slack && cool.length > (ctx.time ? 2 : 3)) cool.splice(0, 1)
   const flex = steps.filter((x) => x.section === 'core' && !x.tree && !x.timed && !x.loop && x.type !== 'emom').map((x) => [x, x.amount])
-  for (let r = 0.95; fit && flex.length && spare() < (ctx.time ? 0 : -180) && r >= 0.55; r -= 0.05) for (const [x, amt] of flex) x.amount = bounded(x.ex, rounded(EX[x.ex], amt * r))
+  for (let r = 0.95; fit && flex.length && spare() < (ctx.time ? 0 : -180) && r > 0.49; r -= 0.05) for (const [x, amt] of flex) x.amount = bounded(x.ex, rounded(EX[x.ex], amt * r))
   while (fit && ctx.time && format === 'amrap' && spare() < 0 && cap > 360) cap -= 60
   // Breathing always comes last.
   cool.sort((a, b) => (a === 'breathing') - (b === 'breathing'))

@@ -2,9 +2,10 @@
 // People who train, miss days, train extra or come back late are played day by day; every morning the
 // strip, the count and the sentence have to agree. Usage: node scripts/check-week.mjs
 import assert from 'node:assert/strict'
-import { TRAIN_DAYS, daysPerWeek, buildSession, applyFeedback, mainMoves, totalSessions } from '../src/lib/plan.js'
+import { TRAIN_DAYS, daysPerWeek, buildSession, mainMoves, totalSessions } from '../src/lib/plan.js'
 import { planWeek, plusDays, mondayOf, daysBetween } from '../src/lib/week.js'
-import { coachSay, changesAfter, adaptChange, changeLine } from '../src/lib/coach.js'
+import { coachSay, changesIn, adaptChange, changeLine } from '../src/lib/coach.js'
+import { nextDiff, plannedDays, rateWorkout } from '../src/lib/nextdiff.js'
 import { dowOf } from '../src/lib/dates.js'
 import { JOURNEYS } from '../src/data/journeys.js'
 import { EX, START_TIERS } from '../src/data/exercises.js'
@@ -134,6 +135,7 @@ const KEEPS = { always: () => 1, mostly: () => 0.8, seldom: () => 0.4, waves: (k
 const REST = ['say_rest', 'say_goalMet', 'say_restOn', 'say_nothing']
 const GOAL = ['say_goalMet', 'say_weeks']
 let sentences = 0
+let answers = 0
 
 function check(p, today, w, said, at) {
   const now = w.days.find((d) => d.date === today)
@@ -192,19 +194,29 @@ for (const j of JOURNEYS) for (const days of j.id === 'strength' ? [2, 3, 4, 5, 
       })
       return { now: check(p, today, w, said, `${today} ${when}`), w, said }
     }
-    const { now, said } = look('morning')
+    const { now, w, said } = look('morning')
+    // The finish looks at the same days as the strip.
+    const next = plannedDays(p, today).filter((d) => d.date <= plusDays(today, 7))
+    assert.deepEqual(next, w.days.filter((d) => d.kind === 'session').map(({ idx, date }) => ({ idx, date })).slice(0, next.length), `${today}: the finish and Home plan other days`)
+    // What the coach says about the last answer goes the way of that answer, and only so.
+    if (now.kind === 'session' && p.history.length) {
+      const h = p.history.at(-1), [a, b] = said.find(([d]) => d === now)[1].map((x) => x.key)
+      const up = /_up$|say_new/.test(b), down = /_down$|say_out/.test(b)
+      if (['say_hard', 'say_tooHard'].includes(a) || /^say_hurt/.test(a)) assert.ok(!up && b !== 'say_same', `${today}: ${a}, ${b}`)
+      if (a === 'say_easy') assert.ok(!down, `${today}: ${a}, ${b}`)
+      if (a === 'say_form') assert.ok(!up, `${today}: ${a}, ${b}`)
+      if (up || down) { assert.equal(h.next.idx, now.idx, today); answers++ }
+    }
     const extra = rand() < 0.04
     if ((now.kind === 'session' && rand() < keeps(k)) || (now.kind === 'rest' && extra && (p.progress[j.id] || 0) < total)) {
       const i = p.progress[j.id] || 0
       const s = said.find(([d]) => d === now)[2] || buildSession(j, i, p, {}, { date: today })
-      const h = { id: k + 1, date: today, title: s.title, jid: j.id, idx: i, goal: days, minutes: s.minutes, moves: mainMoves(s), pid: s.peakId, split: s.split }
+      const h = { id: k + 1, date: today, title: s.title, jid: j.id, idx: i, goal: days, minutes: s.minutes, moves: mainMoves(s), pid: s.peakId, split: s.split, trees: s.trees, plan: s.plan, light: s.light, quiet: s.quiet, done: s.plan }
       p.history.push(h)
       p.progress[j.id] = i + 1
       look('evening, not rated')
-      h.rpe = 1 + Math.floor(rand() * 5)
-      h.tech = 1 + Math.floor(rand() * 3)
-      const moves = rand() < 0.1 ? [{ ex: h.moves[0].ex, how: rand() < 0.5 ? 'pain' : 'hard', part: 'knees' }] : []
-      h.fb = applyFeedback(p, s, h.rpe, h.tech, moves, s.plan, today)
+      const moves = rand() < 0.1 ? [{ ex: h.moves[0].ex, how: rand() < 0.5 ? 'pain' : 'hard', part: 'knees', tree: h.moves[0].tree }] : []
+      rateWorkout(p, h, { rpe: 1 + Math.floor(rand() * 5), tech: 1 + Math.floor(rand() * 3), flagged: moves }, { today, now: k })
       look('evening')
     }
   }
@@ -222,15 +234,35 @@ const strength = JOURNEYS.find((j) => j.id === 'strength')
 test('a change is only named when the session has it', () => {
   const s = buildSession(strength, 2, base(), {}, { date: MON })
   const m = s.steps.find((x) => x.section === 'core' && x.block === 1 && x.type === 'reps')
-  const right = { kind: 'reps', id: m.ex, from: m.amount - 1, to: m.amount }
-  const h = { rpe: 2, tech: 1, diff: [{ ...right, to: m.amount + 5 }, right, { kind: 'rounds', from: 9, to: 8 }, { kind: 'swap', id: 'burpee', to_id: 'sprawl' }, { kind: 'nonsense' }] }
-  assert.deepEqual(changesAfter(h, s), [right])
+  const right = { kind: 'reps', id: m.ex, from: m.amount - 1, to: m.amount, dir: 'up' }
+  const h = { rpe: 2, tech: 1, next: { say: 'more', jid: 'strength', idx: 2 }, diff: [{ ...right, to: m.amount + 5 }, right, { kind: 'rounds', id: m.ex, from: 9, to: 8 }, { kind: 'swap', id: 'burpee', to_id: 'sprawl', from: 8, to: 8 }, { kind: 'nonsense' }] }
+  const at = { jid: 'strength', idx: 2 }
+  assert.deepEqual(changesIn(h, s, at), [right])
   assert.equal(changeLine(right).key, 'say_reps_up')
-  assert.deepEqual(changesAfter({ ...h, rpe: null }, s), [], 'nothing before it is rated')
-  assert.deepEqual(changesAfter({ rpe: 3 }, s), [], 'an old workout without details')
+  assert.deepEqual(changesIn(h, s, { ...at, idx: 3 }), [], 'it was promised for another session')
+  assert.deepEqual(changesIn({ ...h, rpe: null }, s, at), [], 'nothing before it is rated')
+  assert.deepEqual(changesIn({ rpe: 3 }, s, at), [], 'an old workout without details')
+  const old = { rpe: 2, tech: 1, fb: { amounts: [{ ex: m.ex, from: m.amount - 1, to: m.amount }, { ex: m.ex, from: 1, to: 99 }] } }
+  assert.deepEqual(changesIn(old, s, at), [right], 'a workout rated by an earlier version')
+})
+test('what an answer calls for is named before what made room for it', () => {
+  const p = { ...base(), id: 'a', progress: { strength: 3 }, completed: [], mastery: {} }
+  for (const [rpe, dir] of [[1, 'up'], [2, 'up'], [4, 'down'], [5, 'down']]) {
+    const s = buildSession(strength, 2, p, {}, { date: MON })
+    const q = structuredClone(p)
+    const h = { id: 1, date: MON, title: s.title, jid: 'strength', idx: 2, trees: s.trees, plan: s.plan, light: s.light, quiet: s.quiet, moves: mainMoves(s), done: s.plan }
+    q.history.push(h)
+    const day = planWeek(q, MON, { idx: 3, left: 20 }).next
+    const before = buildSession(strength, 3, q, {}, day)
+    rateWorkout(q, h, { rpe, tech: 1 }, { today: MON, now: 1 })
+    const after = buildSession(strength, 3, q, {}, day)
+    const rows = changesIn(h, after, { jid: 'strength', idx: 3 })
+    assert.equal(rows.length, nextDiff(before, after).length, `${rpe}`)
+    assert.equal(rows[0].dir, dir, `${rpe} ${JSON.stringify(rows)}`)
+  }
 })
 test('every kind of change has words', () => {
-  for (const c of [{ kind: 'reps', id: 'squat', from: 9, to: 8 }, { kind: 'hold', id: 'plank', from: 30, to: 35 }, { kind: 'hold', id: 'plank', from: 35, to: 30 }, { kind: 'rounds', from: 4, to: 3 }, { kind: 'rest', from: 75, to: 90 }, { kind: 'swap', id: 'squat', to_id: 'glute_bridge' }, { kind: 'swap', id: 'squat', to_id: 'tempo_squat', won: true }, { kind: 'out', id: 'squat' }]) assert.ok(WORDS[changeLine(c).key], c.kind)
+  for (const c of [{ kind: 'reps', id: 'squat', from: 9, to: 8 }, { kind: 'hold', id: 'plank', from: 30, to: 35 }, { kind: 'hold', id: 'plank', from: 35, to: 30 }, { kind: 'rounds', id: 'squat', from: 4, to: 3 }, { kind: 'rounds', id: 'squat', from: 3, to: 4 }, { kind: 'rounds', id: 'squat', from: 5, to: 4, split: ['summit', 'ridge'] }, { kind: 'in', id: 'squat', from: 0, to: 9 }, { kind: 'swap', id: 'squat', to_id: 'glute_bridge' }, { kind: 'swap', id: 'squat', to_id: 'tempo_squat', won: true }, { kind: 'out', id: 'squat' }]) assert.ok(WORDS[changeLine(c).key], c.kind)
 })
 test('what the sheet says about a change is so', () => {
   for (const j of JOURNEYS) for (const i of [0, 1, 2, 3, 4, 5, 9]) for (const a of [{ quiet: true }, { tight: true }, { time: 20 }, { time: 15 }, { sore: ['knees'] }, { quiet: true, tight: true, time: 15, sore: ['back', 'wrists'] }]) {
@@ -254,4 +286,4 @@ test('every word is there in both languages, with the same places to fill', () =
   for (const tip of TIPS) assert.equal(tip.filter(Boolean).length, 2)
 })
 
-if (!process.exitCode) console.log(`PASS: ${n} checks on the week, ${sentences} sentences against the strip`)
+if (!process.exitCode) console.log(`PASS: ${n} checks on the week, ${sentences} sentences against the strip, ${answers} of them about the last answer`)

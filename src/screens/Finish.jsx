@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { ArrowRight, Check, ChevronLeft, ChevronRight, Flame, Medal, Mountain, Repeat, Share2, TrendingDown, TrendingUp, Trophy, X } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Check, ChevronRight, Flame, Medal, Mountain, Repeat, Share2, TrendingDown, TrendingUp, Trophy, X } from 'lucide-react'
 import { useStore, activeProfile, badges, rank, dayStr } from '../lib/store.jsx'
 import { useT } from '../lib/i18n.js'
 import { EX, TREES } from '../data/exercises.js'
@@ -30,7 +30,7 @@ function headline(h, p, t, L) {
   if (h.reps > 0) return { n: h.reps, show: String, unit: t('bigReps'), label: w, sub, kind }
   return { n: h.minutes, show: String, unit: t('bigMin'), label: w, sub, kind }
 }
-const leadOf = (h) => leadMove(h, (ex) => demoCount(ex) > 0) || 'squat'
+export const leadOf = (h) => leadMove(h, (ex) => demoCount(ex) > 0) || 'squat'
 
 // What the workout added to: one true line about the last time, the week, the journey, a badge.
 function gains(p, h, t, L) {
@@ -74,7 +74,7 @@ function Effort({ value, onPick }) {
   const [n, setN] = useState(0)
   const on = n || value
   // The answer stays long enough to be read, then the next question comes.
-  useEffect(() => { if (!n) return; const id = setTimeout(() => { setN(0); onPick(n) }, 600); return () => clearTimeout(id) }, [n]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (!n) return; const id = setTimeout(() => onPick(n), 600); return () => clearTimeout(id) }, [n]) // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div className="effort" role="radiogroup" aria-label={t('effortQ')}>
       <h2>{t('effortQ')}</h2>
@@ -128,10 +128,10 @@ function Form({ h, rpe, tech, setTech, marks, setMarks, save, back }) {
   const marked = moves.filter((m) => marks[m.ex])
   const missing = marked.some((m) => marks[m.ex].how === 'pain' && !marks[m.ex].part)
   return (
-    <div className="screen plain ask docked">
+    <div className="screen plain lit ask docked">
       <OnBack back={back} />
       <div className="ask-top">
-        <button className="iconbtn" aria-label={t('back')} onClick={back}><ChevronLeft /></button>
+        <button className="iconbtn" aria-label={t('back')} onClick={back}><ArrowLeft size={20} /></button>
         <span className="muted">{t('effortQ')} <b>{t('rpe_' + rpe)}</b></span>
       </div>
       <h1 id="form-q">{t('techQ')}</h1>
@@ -341,14 +341,9 @@ function facts(fb, all, t, L) {
   ]
 }
 
-export function NextChanges({ fb, first = 4 }) {
-  const { state } = useStore()
+function NextChanges({ fb, now, first }) {
   const { t, L } = useT()
   const [all, setAll] = useState(false)
-  const p = activeProfile(state)
-  const h = fb && p.history.find((x) => x.fb === fb)
-  const now = useMemo(() => h && changesNow(p, h, dayStr()), [p, h])
-  if (!fb) return null
   const rows = (now?.rows || []).filter((r) => r.kind !== 'rest')
   const rest = (now?.rows || []).find((r) => r.kind === 'rest')
   // First what answers the rating; what only moved over to make room is behind "See all changes".
@@ -382,6 +377,25 @@ function answerOf(h, now, t, L) {
   return [t('nextTime'), said, t(wait === 'test' ? 'fin_afterTest' : wait === 'full' ? 'fin_moreLater' : say === 'less' ? 'fin_less' : say === 'more' ? 'fin_harder' : 'fin_mix', { w })]
 }
 
+// What a rated workout changed: at the end of it, and on its day on Home (there with a smaller heading).
+export function Outcome({ h, first = 4, head: Head = 'h1' }) {
+  const { state } = useStore()
+  const { t, L } = useT()
+  const p = activeProfile(state)
+  const now = useMemo(() => changesNow(p, h, dayStr()), [p, h])
+  const [head, said, then] = answerOf(h, now, t, L)
+  return (
+    <>
+      <div className="recap-head">
+        <Head>{head}</Head>
+        <p className="recap-said">{said}</p>
+        {then && <p>{then}</p>}
+      </div>
+      {h.fb && <NextChanges fb={h.fb} now={now} first={first} />}
+    </>
+  )
+}
+
 // ---------------------------------------------------------------- Recap & share
 export function Recap({ hid, nav }) {
   const { state } = useStore()
@@ -389,7 +403,6 @@ export function Recap({ hid, nav }) {
   const [busy, share] = useShare()
   const p = activeProfile(state)
   const h = p.history.find((x) => x.id === hid) || p.history[p.history.length - 1]
-  const now = useMemo(() => h?.rpe && changesNow(p, h, dayStr()), [p, h])
   if (!h) return null
   const title = titleOf(h, t, L)
   const { fb } = h
@@ -401,20 +414,14 @@ export function Recap({ hid, nav }) {
     [`~${h.kcal}`, t('calories')],
   ]
   const camp = campAdvice(h)
-  const [head, said, then] = h.rpe ? answerOf(h, now, t, L) : [title]
   const send = () => share({
     photo: photoOf(leadOf(h)),
     kicker: t(kind === 'start' ? 'shareStart' : kind === 'best' ? 'shareBest' : 'shareDone'),
     big: show(n), unit, title, line: [longDate(h.date, lang), kind === 'best' ? sub : !h.time ? `${h.minutes} ${t('min')}` : ''].filter(Boolean).join(' · '),
   }, t('shareCaption', { w: title, app: APP.name, url: APP.url }))
   return (
-    <div className="screen plain recap docked">
-      <div className="recap-head">
-        <h1>{head}</h1>
-        {said && <p className="recap-said">{said}</p>}
-        {then && <p>{then}</p>}
-      </div>
-      {fb && <NextChanges fb={fb} />}
+    <div className="screen plain lit recap docked">
+      {h.rpe ? <Outcome h={h} /> : <h1>{title}</h1>}
       {fb?.pain && <p className="note warn">{t('painNote')}</p>}
       {camp && (
         <div className="recap-camp">

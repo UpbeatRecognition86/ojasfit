@@ -43,15 +43,15 @@ export function Opening({ step, n = null, onClose }) {
 
 export { Demo }
 
+// How a move is done: the same picture and words as the help of the player.
 export function ExerciseSheet({ ex, onClose }) {
   const { t, L } = useT()
   return (
     <Sheet onClose={onClose}>
-        <div className="vid" style={{ height: 210, flex: 'none' }}><Demo ex={ex} size={190} /></div>
-        <h2>{L(ex.name)}</h2>
-        <span className="chip plain" style={{ alignSelf: 'flex-start' }}>{t('area_' + ex.area)}</span>
-        <div><h3 className="eyebrow">{t('howTo')}</h3><p>{L(ex.cue)}</p></div>
-        <button className="btn ghost" onClick={onClose}>{t('close')}</button>
+      <div className="pl-how"><Demo ex={ex} size={190} pair /></div>
+      <h2>{L(ex.name)}</h2>
+      <p className="pl-cue">{L(ex.cue)}</p>
+      <button className="btn ghost" onClick={onClose}>{t('close')}</button>
     </Sheet>
   )
 }
@@ -62,7 +62,7 @@ export const getPlayer = () => Promise.all([import('./Player.jsx'), loadPack()])
 let got = null // once it is here the player comes up drawn, not as an empty field
 const LatePlayer = lazy(() => getPlayer().catch(() => new Promise((r) => setTimeout(r, 1500)).then(getPlayer)))
 // The coach's lines a session can need: everything but the names, cues and amounts of other sessions.
-export function linesFor(session) {
+function linesFor(session) {
   const need = new Set(session.steps.flatMap((s) => { const n = s.reps || s.hold || s.amount; return ['ex_' + s.ex, 'cue_' + s.ex, 'reps_' + n, 'secs_' + n] }))
   return (id) => !/^(ex|cue|reps|secs)_/.test(id) || need.has(id)
 }
@@ -75,12 +75,6 @@ export function prepare(session, { lang, heard = true }) {
   if (heard) prime(lang, linesFor(session))
 }
 
-// How big the main block is: "4 rounds", or "12 min" when a clock sets the length.
-export const coreSize = (session, t) => {
-  if (session.format === 'amrap' || session.format === 'emom') return `${t('fmt_' + session.format)} ${Math.round(session.cap / 60)} ${t('min')}`
-  const n = session.steps.find((s) => s.section === 'core')?.rounds || 1
-  return n === 1 ? t('round1') : t('roundsN', { n })
-}
 // A drill repeats its moves; show each move once, with its range of reps when it is a ladder.
 function drillRows(steps) {
   const rows = new Map()
@@ -137,8 +131,8 @@ export default function Session({ tpl, index, split: split0, route, resume = nul
   ].filter(([, , , list]) => list.length)
   const aim = session.light ? t('light_' + session.light) : session.benchmark ? t('benchNote') : t('aim_' + session.format, { n: main[0]?.rounds || 1, m: mins })
   return (
-    <div className="screen plain docked pre">
-      <div className="topbar"><button className="iconbtn" onClick={onBack} aria-label={t('back')}><ArrowLeft size={22} /></button></div>
+    <div className="screen plain lit docked pre">
+      <div className="topbar"><button className="iconbtn" onClick={onBack} aria-label={t('back')}><ArrowLeft size={20} /></button></div>
       <header>
         {tpl.pool && <p className="muted">{L(tpl.name)} · {t('weekDay', { w: session.week, d: session.day })}</p>}
         <h1>{L(session.title)}</h1>
@@ -187,7 +181,7 @@ export default function Session({ tpl, index, split: split0, route, resume = nul
       <p className="muted small">{t('preKcal', { n: session.kcal })} {t('stopNote')}</p>
       <div className="float-dock low"><button className="btn" onClick={start}>{t('start')}</button></div>
       {open && <ExerciseSheet ex={open} onClose={() => setOpen(null)} />}
-      {adapting && <AdaptSheet canShorten={session.canShorten} onClose={() => setAdapting(false)} />}
+      {adapting && <AdaptSheet canShorten={session.canShorten} build={(a) => buildSession(tpl, index, profile, a, { split })} onClose={() => setAdapting(false)} />}
       {removing && (
         <Sheet onClose={() => setRemoving(false)}>
           <h2>{t('removeTimeQ', { t: clock(best), w: `${L(tpl.name)} · ${t('split_' + split)}` })}</h2>

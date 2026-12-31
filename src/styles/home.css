@@ -70,8 +70,6 @@ html.big .dayname { font-size: 0.74rem; }
 .textbtn { align-self: center; min-height: 48px; margin-top: 10px; padding: 8px 16px; color: var(--soft); font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }
 
 /* The fixed buttons: Start, and what was changed with the cross that takes it back. */
-/* It reaches two pixels under the tab bar, so that no line of the page shows between them. */
-.home .float-dock { bottom: calc(var(--tabbar) + env(safe-area-inset-bottom) - 2px); padding-bottom: 12px; }
 .float-dock .btn.go { font-size: 1.25rem; }
 .changed { flex: 0 1 46%; min-width: 0; display: flex; align-items: stretch; min-height: 56px; border-radius: var(--r-pill); background: var(--card-2); pointer-events: auto; overflow: hidden; }
 .changed > button { flex: 1; min-width: 0; padding: 4px 0 4px 18px; font-weight: 700; font-size: 0.95rem; line-height: 1.25; text-align: center; }
@@ -80,9 +78,9 @@ html.big .dayname { font-size: 0.74rem; }
 
 /* A day of rest */
 .restwhy { margin-top: 6px; color: var(--soft); }
-.loosen, .after { margin-top: 22px; }
+.loosen, .daypart { margin-top: 22px; }
 .loosen .muted { font-size: 0.92rem; margin: 2px 0 12px; }
-.after h2 { margin-bottom: 10px; }
+.daypart h2 { margin-bottom: 10px; }
 .tip { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--line); color: var(--soft); font-size: 0.95rem; }
 
 /* A trained day */
@@ -93,25 +91,15 @@ html.big .dayname { font-size: 0.74rem; }
 .numbers > div { display: flex; flex-direction: column; }
 .numbers dd { margin: 0; font-size: 1.6rem; font-weight: 800; line-height: 1.2; font-variant-numeric: tabular-nums; }
 .numbers dt { font-size: var(--fs-note); color: var(--muted); }
-.difflist { list-style: none; margin: 0; padding: 0; }
-.difflist li { display: flex; align-items: center; gap: 12px; padding: 8px 0; border-top: 1px solid var(--line); min-height: 60px; }
-.difflist li:first-child { border-top: 0; }
-.difflist .grow b, .difflist .grow span { display: block; line-height: 1.35; }
-.difflist .grow span { font-size: 0.9rem; }
-.diffpic { position: relative; width: 56px; height: 56px; border-radius: 10px; overflow: hidden; flex: none; background: var(--card-2); }
-.diffnum { font-size: 1.35rem; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.diffnum s { color: var(--muted); font-size: 1.1rem; margin-right: 6px; }
-.diffnum b { font-weight: 800; }
-.diffnum b.up { color: var(--ok); }
 
 .card.homejourney { width: calc(100% - 2 * var(--gutter)); margin: 24px var(--gutter) 0; }
 .homejourney > div + div { margin-bottom: 10px; }
 
 /* The sheet that changes today's workout: what it does is always in view, above its button. */
-.ask { font-size: 1.4rem; font-weight: 750; }
-.ask-part { gap: 8px; margin-top: 4px; }
-.ask-end { position: sticky; bottom: calc(-20px - env(safe-area-inset-bottom)); margin: 0 calc(-1 * var(--gutter)) calc(-20px - env(safe-area-inset-bottom)); padding: 10px var(--gutter) calc(20px + env(safe-area-inset-bottom)); background: #1b2145; display: flex; flex-direction: column; gap: 10px; }
-.ask-line { font-weight: 600; line-height: 1.4; min-height: 2.8em; display: grid; align-items: center; }
+.adapt-q { font-size: 1.4rem; }
+.adapt-part { gap: 8px; margin-top: 4px; }
+.adapt-end { position: sticky; bottom: calc(-20px - env(safe-area-inset-bottom)); margin: 0 calc(-1 * var(--gutter)) calc(-20px - env(safe-area-inset-bottom)); padding: 10px var(--gutter) calc(20px + env(safe-area-inset-bottom)); background: var(--card); display: flex; flex-direction: column; gap: 10px; }
+.adapt-line { font-weight: 600; line-height: 1.4; min-height: 2.8em; display: grid; align-items: center; }
 
 /* Hindi: room for the vowel signs above and below. */
 html[lang='hi'] .say { line-height: 1.42; min-height: 2.84em; }

@@ -21,14 +21,17 @@ const IN_A_ROW = { 2: 1, 3: 1, 4: 2, 5: 3, 6: 6 } // most training days without 
 
 const trainedDays = (p) => new Set((p.history || []).map((h) => h?.date).filter((d) => /^\d{4}-\d\d-\d\d$/.test(d)))
 
-// Every choice of `size` or fewer of these days, the largest first, earlier days before later ones.
-function choices(days, size) {
+// Every choice of `size` or fewer out of `n` days, by place: the largest first, earlier days before later ones.
+const known = {}
+function choices(n, size) {
+  const key = `${n} ${size}`
+  if (known[key]) return known[key]
   const out = []
-  for (let bits = 0; bits < 1 << days.length; bits++) {
-    const pick = days.filter((_, k) => bits & (1 << k))
+  for (let bits = 0; bits < 1 << n; bits++) {
+    const pick = Array.from({ length: n }, (_, k) => k).filter((k) => bits & (1 << k))
     if (pick.length <= size) out.push(pick)
   }
-  return out.sort((a, b) => b.length - a.length || a.join().localeCompare(b.join()))
+  return (known[key] = out.sort((a, b) => b.length - a.length || a.join().localeCompare(b.join())))
 }
 
 // The training days still to come in the week of `monday`, from `from` on. `busy` holds the days
@@ -53,8 +56,9 @@ function place(goal, monday, from, busy, { free = null, must = null } = {}) {
   const far = (pick) => pick.reduce((a, d, k) => a + Math.abs(daysBetween(monday, d) - usual[usual.length - pick.length + k]), 0)
   let best = []
   let least = Infinity
-  for (const pick of choices(open, need)) {
-    if (pick.length < best.length) break
+  for (const places of choices(open.length, need)) {
+    if (places.length < best.length) break
+    const pick = places.map((k) => open[k])
     if (fits(pick) && far(pick) < least) { best = pick; least = far(pick) }
   }
   return best

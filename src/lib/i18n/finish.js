@@ -25,7 +25,7 @@ export default {
   // Too short, or nobody to save it for
   shortTitle: ['We stop here today, {name}', '{name}, आज यहीं तक'],
   shortSub: ['Less than half of the main workout was done, so it does not count yet. Nothing is lost: the same session is waiting whenever you are ready.', 'मुख्य कसरत आधी से कम हुई, इसलिए अभी यह गिनी नहीं जाएगी। कुछ भी नहीं गया: यही सेशन आपका इंतज़ार करेगा।'],
-  shortTip: ['Short on time or energy? Adapt session cuts it to 15 or 20 minutes.', 'समय या दम कम है? "सेशन बदलें" से इसे 15 या 20 मिनट का कर लें।'],
+  shortTip: ['Short on time or energy? “Change” cuts it to 15 or 20 minutes.', 'समय या दम कम है? “बदलें” से इसे 15 या 20 मिनट का कर लें।'],
   goneTitle: ['This workout cannot be saved', 'यह कसरत सेव नहीं हो सकती'],
   goneSub: ['The profile {name} was removed on another phone while you were training. The workout has not been added to anyone else.', 'कसरत के दौरान {name} की प्रोफ़ाइल दूसरे फ़ोन से हटा दी गई। यह कसरत किसी और के रिकॉर्ड में नहीं जोड़ी गई है।'],
   shortHome: ['Back to Coach', 'कोच पर वापस'],
@@ -34,7 +34,7 @@ export default {
   // How it felt
   rpe_1: ['Too easy', 'बहुत आसान'],
   rpe_1d: ['Barely broke a sweat', 'पसीना तक नहीं आया'],
-  rpe_2: ['Moderate', 'ठीक-ठाक'],
+  rpe_2: ['Easy', 'आसान'],
   rpe_2d: ['Comfortable', 'आराम से हो गया'],
   rpe_3: ['Perfect', 'एकदम सही'],
   rpe_3d: ['Challenging but doable', 'कठिन, पर हो गया'],

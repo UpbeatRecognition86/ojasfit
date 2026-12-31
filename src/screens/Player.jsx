@@ -9,7 +9,7 @@ import { tallySets, applyHolds } from '../lib/plan.js'
 import { makeCoach } from '../lib/timeline.js'
 import { READY, SWITCH, WON, isFirst, isMoving, learnTempo, paceEnd, paceOf, pauseBetween, repsAt, tempoOf, timeOfRep } from '../lib/pace.js'
 import { LEVELS, say, cue, stopSpeaking, isSpeaking, canSpeak, lengthOf, loadPack, unlock, holdSound } from '../lib/sound.js'
-import { keepAwake, buzz, clipOf, clipSrc, demoCount } from '../lib/media.js'
+import { keepAwake, buzz, clipSrc, demoCount } from '../lib/media.js'
 import { alive, endedAlone, goesBy, nobody, whyAsk } from '../lib/presence.js'
 import { ENOUGH, markOf, outcome } from '../lib/result.js'
 import { saveLive, clearLive, lastDay } from '../lib/live.js'
@@ -32,17 +32,11 @@ const DEAF = 1500 // ms a new page does not listen to a tap on the picture: the 
 const GOING = 10 // seconds "Still going" is offered after a tap
 
 // ---------- the picture of a move ----------
-// A clip, or the end position large with the start position small beside it. Two photos never take turns.
 const last = (id) => Math.max(0, Math.min(1, demoCount(id) - 1))
 function Picture({ ex, run, tempo, beat, other }) {
   return (
     <div className={`mv ${other ? 'other' : ''}`} aria-hidden="true">
-      {clipOf(ex.id) || !demoCount(ex.id) ? <Demo ex={ex} size={230} animate={run} tempo={tempo} beat={beat} /> : (
-        <div className="mv-still">
-          <img src={`./demo/${ex.id}-${last(ex.id)}.webp`} alt="" draggable="false" />
-          {last(ex.id) > 0 && <img className="from" src={`./demo/${ex.id}-0.webp`} alt="" draggable="false" />}
-        </div>
-      )}
+      <Demo ex={ex} size={230} animate={run} tempo={tempo} beat={beat} pair />
     </div>
   )
 }

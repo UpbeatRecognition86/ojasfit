@@ -6,7 +6,8 @@
 import { EX, TREES, TREE_OF } from '../data/exercises.js'
 import { JMAP, SPLITS } from '../data/journeys.js'
 import { DIFFS } from './merge.js'
-import { TRAIN_DAYS, applyFeedback, buildSession, daysPerWeek, nudgeFor, totalSessions } from './plan.js'
+import { applyFeedback, buildSession, daysPerWeek, nudgeFor, totalSessions } from './plan.js'
+import { planWeek, plusDays } from './week.js'
 
 // ---------- comparing two built sessions ----------
 const amountOf = (x) => (x.type === 'emom' ? x.reps ?? x.hold : x.amount)
@@ -129,22 +130,14 @@ export function changesNow(p, h, today) {
 }
 
 // ---------- the days ahead ----------
-const pad = (n) => String(n).padStart(2, '0')
-const plus = (str, n) => { const [y, m, d] = str.split('-').map(Number); const x = new Date(y, m - 1, d + n); return `${x.getFullYear()}-${pad(x.getMonth() + 1)}-${pad(x.getDate())}` }
-const dow = (str) => { const [y, m, d] = str.split('-').map(Number); return (new Date(y, m - 1, d).getDay() + 6) % 7 }
-
-// The sessions still to come in the person's journey, [{ idx, date }], up to one week and two more.
+// The sessions still to come in the person's journey, [{ idx, date }], on the days that Home plans for them
+// (week.js): up to one week and two more.
 export function plannedDays(p, today) {
   const j = JMAP[p.journeyId]
   if (!j) return []
-  const total = totalSessions(j, p), dpw = daysPerWeek(j, p)
-  const out = []
-  let date = p.history?.some((h) => h.date === today) ? plus(today, 1) : today
-  let free = date === today // not trained yet: the next one can be done today
-  for (let idx = Math.max(0, Math.floor(p.progress?.[j.id] || 0)); idx < total && out.length < dpw + 2; date = plus(date, 1)) {
-    if (free || TRAIN_DAYS[dpw].includes(dow(date))) { out.push({ idx: idx++, date }); free = false }
-  }
-  return out
+  const idx = Math.max(0, Math.floor(p.progress?.[j.id] || 0))
+  const { days } = planWeek(p, today, { idx, left: totalSessions(j, p) - idx, back: 0, ahead: 20 })
+  return days.filter((d) => d.kind === 'session').slice(0, daysPerWeek(j, p) + 2).map(({ idx, date }) => ({ idx, date }))
 }
 
 // ---------- rating a workout ----------
@@ -197,24 +190,27 @@ function answer(was, p, { rpe, tech, flagged }, today) {
     const were = Object.fromEntries([...movesOf(before).values()].filter((m) => m.core).map((m) => [m.id, m.amount]))
     const extra = [...new Set(before.steps.filter((x) => x.section === 'core' && x.block > 1 && x.tree).map((x) => x.tree))]
     const list = goal === 'less' ? (before.peakId ? LESS_PEAK : LESS) : goal === 'more' ? (before.peakId ? MORE_PEAK : MORE) : calm ? [{}, { keep: 1 }, { pairs: -1 }] : [{}]
-    const tried = list.map((c) => {
+    const plan = (c) => {
       const sum = Object.fromEntries(['step', 'rung', 'camp', 'sets', 'drill'].map((k) => [k, Math.max(-MOST, Math.min(MOST, base[k] + (c[k] || 0)))]).filter(([, v]) => v))
       // What an earlier rating promised for this session stands, unless this one says the opposite.
       for (const k of goal === 'less' ? LIDS : goal === 'more' ? ['floor', 'first'] : ['floor', 'first', ...LIDS]) if (p.nudge?.idx === d.idx && p.nudge[k] != null) sum[k] = p.nudge[k]
-      if (c !== list[0]) Object.assign(sum, calm ? { top: were, land: before.landed, before: before.steps.filter((x) => x.section !== 'core' && isLoad(x)).length, pairs: Math.max(0, before.accessory + (c.pairs || 0)) } : { floor: were, first: extra })
-      const nudge = Object.keys(sum).length ? { jid: j.id, idx: d.idx, until: plus(today, LAST), ...sum } : null
+      if (c !== list[0]) Object.assign(sum, calm ? { top: were, land: before.landed, before: before.steps.filter((x) => x.section !== 'core' && isLoad(x)).length, pairs: Math.max(0, before.accessory + (c.pairs || 0)) } : { floor: were, first: extra, ...(c.only && { top: Object.fromEntries(Object.entries(were).filter(([id]) => id !== c.only)) }) })
+      const nudge = Object.keys(sum).length ? { jid: j.id, idx: d.idx, until: plusDays(today, LAST), ...sum } : null
       return { nudge, get rows() { return this.look().rows }, get fits() { return this.look().fits }, get grew() { return this.look().grew }, look() {
         if (this.seen) return this.seen
         const after = buildSession(j, d.idx, { ...p, nudge }, {}, { date: d.date })
         return (this.seen = { rows: compare(before, after), fits: after.minutes <= Math.max(before.minutes, after.target + (after.target >= 60 ? 5 : 4)), grew: calm && grew(before, after) })
       } }
-    })
+    }
+    const tried = list.map(plan)
     const down = (t, main) => t.rows.some((r) => r.dir === 'down' && (!main || r.main))
     const up = (t, main) => t.grew || t.rows.some((r) => r.dir === 'up' && (!main || r.main)) && (calm || t.fits)
     const best = goal === 'less'
       ? tried.find((t) => down(t, true) && !up(t)) || tried.find((t) => down(t) && !up(t))
       : goal === 'more'
-        ? tried.find((t) => up(t, true) && !down(t)) || tried.find((t) => up(t) && !down(t)) || tried.find((t) => up(t))
+        ? tried.find((t) => up(t, true) && !down(t)) || tried.find((t) => up(t) && !down(t))
+          // No time for a little more of everything: more of one move.
+          || Object.keys(were).map((only) => plan({ step: 1, only })).find((t) => up(t) && !down(t)) || tried.find((t) => up(t))
         : calm ? tried.find((t) => !up(t)) : null
     return { ...(best || tried[0]), met: !!best, before }
   }
