@@ -167,7 +167,8 @@ export function rateWorkout(p, h, { rpe, tech, flagged = [] }, { today, now = Da
 
 // Plans the one-off change, if one is needed, and says what the next workout got: { diff, next }.
 // next.say: 'less' | 'more' | 'mix' | 'same', 'test' (only the closing test is left), 'end' (no session left).
-// next.wait: why a later session answers and not the very next one: 'test' or 'full'.
+// next.wait: why a later session answers and not the very next one: 'test', 'full' or 'light' (a light week is
+// light on purpose). 'least': nothing can be taken off the very next one, it is as light as it gets.
 function answer(was, p, { rpe, tech, flagged }, today) {
   const j = JMAP[p.journeyId]
   const days = plannedDays(was, today)
@@ -212,22 +213,26 @@ function answer(was, p, { rpe, tech, flagged }, today) {
           // No time for a little more of everything: more of one move.
           || Object.keys(were).map((only) => plan({ step: 1, only })).find((t) => up(t) && !down(t)) || tried.find((t) => up(t))
         : calm ? tried.find((t) => !up(t)) : null
-    return { ...(best || tried[0]), met: !!best, before }
+    // "Easy" adds nothing to a light day: the first full one after it answers.
+    if (goal === 'more' && before.light) return { ...tried[0], met: false, before }
+    return { ...(best || (goal === 'less' && tried.find((t) => !up(t))) || tried[0]), met: !!best, before }
   }
 
   let day = open[0]
   let found = attempt(day)
   let wait = tests ? 'test' : null
+  const why = found.before.light ? 'light' : 'full'
   // Some days are as full as they may be: then the first one after them answers.
   if (goal === 'more' && !found.met) for (const d of open.slice(1)) {
     const next = attempt(d)
     if (!next.met) continue
-    wait = wait || 'full'
+    wait = wait || why
     day = d
     found = next
     break
   }
-  if (goal === 'more' && !found.met) wait = 'full'
+  if (goal === 'more' && !found.met) wait = why
+  if (goal === 'less' && !found.met) wait = 'least'
   if (found.nudge) p.nudge = found.nudge
   else if (p.nudge?.idx === day.idx) delete p.nudge
   const diff = plain(found.rows)

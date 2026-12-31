@@ -96,7 +96,12 @@ test('the strip runs from two weeks back to a week ahead, every day once', () =>
     const w = week(person(3, ['2025-01-01']), today)
     assert.deepEqual(w.days.map((d) => d.date), Array.from({ length: 22 }, (_, k) => plusDays(today, k - 14)), today)
   }
-  assert.equal(week(person(3), MON).days[0].date, day(-2), 'a new person has no empty weeks behind')
+  assert.equal(week(person(3), MON).days[0].date, MON, 'a new person has no empty weeks behind')
+  // The strip shows the week the line above it counts, so all of it is there whatever day it is.
+  for (let k = 0; k < 7; k++) for (const p of [person(3), person(3, [day(k)])]) {
+    const dates = week(p, day(k)).days.map((d) => d.date)
+    for (let d = 0; d < 7; d++) assert.ok(dates.includes(day(d)), `day ${d} of the week is missing on day ${k}`)
+  }
 })
 test('a week over the border of a month or a year is one week', () => {
   const w = week(person(3, ['2026-12-20', '2026-12-28', '2026-12-30']), '2027-01-01') // a Friday

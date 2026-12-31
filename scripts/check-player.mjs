@@ -7,7 +7,7 @@ import { buildSession, applyHolds, clearHold } from '../src/lib/plan.js'
 import { setHold } from '../src/lib/holds.js'
 import { EX } from '../src/data/exercises.js'
 import { saveLive, readLive, clearLive, keepLive, lastDay } from '../src/lib/live.js'
-import { ENOUGH, markOf, outcome, recordKind, gainOf, removeTime, dropStruck, hasStruck, weekRun } from '../src/lib/result.js'
+import { ENOUGH, onlySure, markOf, outcome, recordKind, gainOf, removeTime, dropStruck, hasStruck, weekRun } from '../src/lib/result.js'
 
 const who = { level: 'inter', days: 3, limits: [], volume: 1, rest: 75, length: 45, progress: {}, history: [] }
 const all = (s, ok) => Object.fromEntries(s.steps.map((x, i) => [markOf(x, i, 0), ok(x, i)]))
@@ -30,6 +30,17 @@ for (const pk of PEAKS) for (const split of SPLITS) {
   const s = buildSession(pk, 0, who, {}, { split })
   assert.equal(outcome(s, all(s, main)).clean, true)
   s.steps.forEach((x, i) => { if (x.timed) assert.equal(outcome(s, all(s, (y, k) => k !== i)).clean, false, `${pk.id} ${split} step ${i}`) })
+}
+
+// "Not all" at the finish: only what was sure counts, once, and never more than was saved.
+{
+  const p = { points: 1000, volume: 1 }, h = { id: 1, seconds: 1800, minutes: 30, kcal: 210, points: 400, reps: 200, done: { squat: 12, plank: 30 }, skipped: 0 }
+  p.points += h.points
+  onlySure(p, h, { seconds: 600, reps: 60, done: { squat: 12 }, skipped: 9 })
+  assert.deepEqual([h.minutes, h.reps, h.skipped, h.part, h.done], [10, 60, 9, true, { squat: 12 }])
+  assert.ok(h.kcal === 70 && h.points < 400 && p.points === 1000 + h.points)
+  const was = structuredClone([p, h]); onlySure(p, h, { seconds: 1, reps: 0, done: {}, skipped: 20 })
+  assert.deepEqual([p, h], was, 'a second answer changes nothing')
 }
 
 // Peak times

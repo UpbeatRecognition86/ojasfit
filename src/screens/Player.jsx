@@ -7,7 +7,7 @@ import { DRILLS, pbKey } from '../data/journeys.js'
 import script from '../data/coach-script.json'
 import { tallySets, applyHolds } from '../lib/plan.js'
 import { makeCoach } from '../lib/timeline.js'
-import { READY, SWITCH, WON, isFirst, isMoving, learnTempo, paceEnd, paceOf, pauseBetween, repsAt, tempoOf, timeOfRep } from '../lib/pace.js'
+import { DEAF, GOING, READY, WON, isFirst, isMoving, learnTempo, paceEnd, paceOf, pauseBetween, repsAt, restFrom, tapMeans, tempoOf, timeOfRep } from '../lib/pace.js'
 import { LEVELS, say, cue, stopSpeaking, isSpeaking, canSpeak, lengthOf, loadPack, unlock, holdSound } from '../lib/sound.js'
 import { keepAwake, buzz, clipSrc, demoCount } from '../lib/media.js'
 import { alive, endedAlone, goesBy, nobody, whyAsk } from '../lib/presence.js'
@@ -28,8 +28,6 @@ const wordsOf = (ids, lang) => ids.map((id) => LINE[id][lang]).reduce((a, b, k) 
 const CAPTION = /^(cheer|halfway|mid_reps|last_|safe|sec_warm|test_push|min_left|rest_mid|paused|resume|emom)/
 
 const NEAR = 10 // seconds before the end of a rest when the next move comes on, so that people can take their place
-const DEAF = 1500 // ms a new page does not listen to a tap on the picture: the finger may be from the page before
-const GOING = 10 // seconds "Still going" is offered after a tap
 
 // ---------- the picture of a move ----------
 const last = (id) => Math.max(0, Math.min(1, demoCount(id) - 1))
@@ -49,12 +47,6 @@ function WorkPage({ p, frozen, onButton }) {
     <>
       <div className="pp-photo"><Picture ex={p.ex} run={p.run && !frozen} tempo={p.tempo} beat={p.beat} other={p.other} /></div>
       <div className="pp-low">
-        {p.pos && (
-          <div className="pp-pos">
-            <i><u key={p.pos.text} className={p.pos.ms ? 'runs' : ''} style={p.pos.ms ? { animationDuration: `${p.pos.ms}ms`, animationPlayState: p.run && !frozen ? 'running' : 'paused' } : { transform: `scaleX(${p.pos.part})` }} /></i>
-            <span>{p.pos.text}</span>
-          </div>
-        )}
         <div className="pp-count">
           <b className={`pl-num ${p.tone}`}>{p.big}</b>
           <span className="pl-unit">{p.over && <small>{p.over}</small>}{p.unit}</span>
@@ -65,7 +57,7 @@ function WorkPage({ p, frozen, onButton }) {
     </>
   )
 }
-function RestPage({ p, row, onClose, onMore, onStart, t }) {
+function RestPage({ p, row, two, onClose, onMore, onStart, t }) {
   return (
     <>
       <div className="pl-top">
@@ -78,7 +70,7 @@ function RestPage({ p, row, onClose, onMore, onStart, t }) {
         {!p.gate && <h1>{p.title}</h1>}
         <p>{p.line}</p>
       </div>
-      <div className="rs-row">{row}</div>
+      <div className={`rs-row ${two ? 'two' : ''}`}>{row}</div>
       {p.next && (
         <button className="rs-next" onClick={onStart} aria-label={`${t(p.gate ? 'startNow' : 'skipRest')}: ${p.next.name}`}>
           <img src={`./demo/${p.next.id}-${last(p.next.id)}.webp`} alt="" draggable="false" />
@@ -103,11 +95,12 @@ function BriefPage({ t, onClose, onTest, onGo }) {
     </>
   )
 }
-// One piece for each step of the part of the workout under way; the one being done fills up.
-function Pieces({ list, at, fill, ms }) {
+// One piece for each step of the part of the workout under way; the one being done fills up. Before it
+// starts (`soon`) it fills up too, in another colour, with the time left to take one's place.
+function Pieces({ list, at, fill, ms, soon }) {
   return (
     <div className={`pl-pieces ${list.length > 16 ? 'many' : ''}`} aria-hidden="true">
-      {list.map((n) => <i key={n} className={n < at ? 'done' : n === at ? 'now' : ''}><u style={n === at ? { transform: `scaleX(${fill})`, transitionDuration: `${ms}ms` } : null} /></i>)}
+      {list.map((n) => <i key={n} className={n < at ? 'done' : n === at ? (soon ? 'now soon' : 'now') : ''}><u key={soon} style={n === at ? { transform: `scaleX(${fill})`, transitionDuration: `${ms}ms` } : null} /></i>)}
     </div>
   )
 }
@@ -213,8 +206,8 @@ export default function Player({ live, onExit, onFinish }) {
   const ex = EX[step.ex]
   const timed = phase !== 'work' || step.type !== 'reps'
   const upcoming = phase === 'ready' ? step : steps[next(i)] || (step.loop ? steps.find((s) => s.loop) : null)
-  const pace = phase === 'work' && !more ? paceOf(step, { guided, first: isFirst(steps, i, pass), tempo: tempoOf(tempo.current, step.ex), slow: slow.current }) : null
-  const now = useRef({})
+  const now = useRef({}) // the same as the state, but at once; `placed`: the move had time to get into position before it began
+  const pace = phase === 'work' && !more ? paceOf(step, { guided, first: isFirst(steps, i, pass), placed: !!now.current.placed, tempo: tempoOf(tempo.current, step.ex), slow: slow.current }) : null
   now.current = { ...now.current, i, phase, kind, pass, rounds, timed, pace, more, emomDone, paused, asking: asking || help, still, brief, run: !brief && !paused && !asking && !help && (!still || phase === 'rest'), loop: !!step.loop && phase === 'work', core: !!step.timed && phase === 'work' }
 
   // ---------- the coach ----------
@@ -266,13 +259,17 @@ export default function Player({ live, onExit, onFinish }) {
   // `now` changes at once, so that a tick before the next drawing never sees half a change.
   const enter = (n, ph, kd, sec, o = {}) => {
     const s = steps[n]
-    Object.assign(now.current, { i: n, phase: ph, kind: kd, timed: ph !== 'work' || s.type !== 'reps', pace: null, more: false, stray: false, emomDone: false, paused: false, run: !now.current.asking && (!now.current.still || ph === 'rest'), loop: !!s.loop && ph === 'work', core: !!s.timed && ph === 'work', skipped: false, ...o })
+    Object.assign(now.current, { i: n, phase: ph, kind: kd, timed: ph !== 'work' || s.type !== 'reps', pace: null, more: false, stray: false, placed: false, slid: false, grace: 0, emomDone: false, paused: false, run: !now.current.asking && (!now.current.still || ph === 'rest'), loop: !!s.loop && ph === 'work', core: !!s.timed && ph === 'work', skipped: false, ...o })
     Object.assign(T.current, { left: sec * 1000, total: sec * 1000, at: 0, last: Date.now() })
     setI(n); setPhase(ph); setKind(kd); setLeft(sec); setTotal(sec)
     setEmomDone(false); setPaused(false); setReps(0); setMoving(false); setMore(!!o.more); setCaption(null); setNote(null); setUndo(null); setMissed(false)
     born.current = T.current.on
   }
-  const startWork = (n) => enter(n, 'work', null, steps[n].type === 'reps' ? 0 : steps[n].amount)
+  // `slid`: the move was on the screen already, and goes on moving.
+  const startWork = (n) => {
+    const slid = phase === 'rest' && placed && n === next(i) && T.current.at >= 2000
+    enter(n, 'work', null, steps[n].type === 'reps' ? 0 : steps[n].amount, { placed: slid || phase === 'ready', slid })
+  }
   // Asks whether anyone is there. A rest runs on meanwhile; the next set does not start.
   const ask = (why) => {
     now.current.still = why
@@ -281,26 +278,31 @@ export default function Player({ live, onExit, onFinish }) {
     perform(coach.current.ask({ level }))
   }
   const answer = (yes) => {
-    const why = still, { unsure, sure } = there.current
+    const { unsure, sure } = there.current
     if (!yes) {
       for (const { key } of unsure) { delete marks.current[key]; sets.current.delete(key) }
       T.current.all = Math.min(T.current.all, sure)
     }
     now.current.still = null
     setStill(null); stopSpeaking(); sign()
-    if (why === 'end') { if (!yes) for (const { key } of unsure) marks.current[key] = false; return finish(true) }
     if (!yes && unsure.length) { setDid(null); now.current.back = true; aim.current.dir = -1; return enter(unsure[0].i, 'ready', null, READY) }
     if (now.current.phase === 'rest' && T.current.left < 5000) longer(5)
   }
-  const finish = (sure = false) => {
+  const finish = () => {
     if (over.current) return
-    if (sure !== true && whyAsk(there.current, 'end')) return ask('end')
     over.current = true
     clearLive(live.profileId)
     const res = outcome(session, marks.current)
     perform(coach.current.finish({ enough: res.share >= ENOUGH, level, test: phase === 'work' && !!step.timed }))
     const { reps: sum, done } = tallySets(sets.current.values())
-    onFinish({ live: { ...live, session }, seconds: Math.round(T.current.all / 1000), coreSeconds: Math.round(T.current.core / 1000), rounds, reps: sum, done, ...res, away: !!from.away, tempo: tempo.current })
+    // Nobody touched the phone for long: the finish asks, and this is what is sure without the answer.
+    let doubt = null
+    if (whyAsk(there.current, 'end')) {
+      const { unsure, sure } = there.current, open = new Set(unsure.map((x) => x.key))
+      const less = tallySets([...sets.current].filter(([key]) => !open.has(key)).map(([, x]) => x))
+      doubt = { seconds: Math.round(Math.min(T.current.all, sure) / 1000), reps: less.reps, done: less.done, skipped: outcome(session, { ...marks.current, ...Object.fromEntries(unsure.map((x) => [x.key, false])) }).skipped }
+    }
+    onFinish({ live: { ...live, session }, seconds: Math.round(T.current.all / 1000), coreSeconds: Math.round(T.current.core / 1000), rounds, reps: sum, done, ...res, away: !!from.away, tempo: tempo.current, doubt })
   }
   // A finished set counts as done as prescribed; the rest screen lets the athlete correct the number.
   const setKey = markOf(step, i, pass)
@@ -319,7 +321,7 @@ export default function Player({ live, onExit, onFinish }) {
   // A tap says how fast this person really is; the next set is counted at that pace.
   const learn = () => {
     learned.current = null
-    const p = paceOf(step, { guided, first: isFirst(steps, i, pass), tempo: tempoOf(tempo.current, step.ex), slow: slow.current })
+    const p = paceOf(step, { guided, first: isFirst(steps, i, pass), placed: !!now.current.placed, tempo: tempoOf(tempo.current, step.ex), slow: slow.current })
     if (!p || now.current.stray) return
     const was = tempoOf(tempo.current, step.ex)
     learned.current = { was, step, pace: p, ms: T.current.at, asked: more }
@@ -328,7 +330,7 @@ export default function Player({ live, onExit, onFinish }) {
   // completed=false when the athlete skipped the move; tapped=false when the time or the count was up
   const advance = (completed = true, tapped = true) => {
     now.current.tapped = tapped
-    const at = T.current.at, was = tempo.current[step.ex], { stray } = now.current
+    const at = T.current.at, was = tempo.current[step.ex], { stray, placed: ready } = now.current
     const grace = !tapped && pace && step.type === 'reps' ? pace.grace / 1000 : 0
     if (tapped && completed && phase === 'work' && step.type === 'reps') learn(); else if (phase === 'work') learned.current = null
     if (phase === 'ready') return startWork(i)
@@ -349,14 +351,14 @@ export default function Player({ live, onExit, onFinish }) {
     if (then < 0) return finish()
     const gap = pauseBetween(steps, i, then, grace)
     if (!gap) return startWork(then)
-    enter(i, 'rest', gap.kind, gap.seconds, { skipped: !ok })
+    enter(i, 'rest', gap.kind, gap.seconds, { skipped: !ok, grace: ok ? grace * 1000 : 0 })
     if (step.type === 'reps' && !step.timed && !step.loop) {
       if (!ok) setMissed(true)
       else {
         // The correction of the number needs a few seconds of a short pause as well.
         const open = grace ? grace * 1000 - WON : GOING * 1000
         const until = isMain(step) ? Math.max(4000, Math.min(open, gap.seconds * 1000 - 5000)) : open
-        setUndo({ i, key: setKey, at, was, until, stray: stray || (tapped && !!pace && at < timeOfRep(pace, pace.n)) })
+        setUndo({ i, key: setKey, at, was, until, placed: ready, stray: stray || (tapped && !!pace && at < timeOfRep(pace, pace.n)) })
       }
     }
     if (!tapped && pace) { const why = whyAsk(there.current, 'set'); if (why) ask(why) }
@@ -373,8 +375,18 @@ export default function Player({ live, onExit, onFinish }) {
     if (!u.stray && guided) slow.current = true
     setDid(null)
     aim.current.dir = -1
-    enter(u.i, 'work', null, 0, { more: true, stray: u.stray })
+    enter(u.i, 'work', null, 0, { more: true, stray: u.stray, placed: u.placed })
     T.current.at = u.at + waited
+  }
+  // Slower than the count, and done only now: the rest starts here, and is all that was planned.
+  const doneNow = () => {
+    const sec = restFrom(steps, i, next(i))
+    now.current.grace = 0
+    learned.current = null
+    setUndo(null)
+    born.current = T.current.on
+    if (placed) aim.current.dir = -1
+    if (sec > left) longer(sec)
   }
   const didIt = () => { marks.current[setKey] = true; logSet(); setMissed(false); setDid(step.amount); if (left < 6) longer(6) }
   const emomFinish = () => { learn(); now.current.emomDone = true; setEmomDone(true) }
@@ -398,6 +410,7 @@ export default function Player({ live, onExit, onFinish }) {
   // The count starts again from here when it is switched on in the middle of a set.
   const switchPace = () => {
     T.current.at = 0
+    now.current.placed = now.current.slid = false
     setReps(0); setMoving(false)
     update((s) => { s.settings.pace = guided ? 'own' : 'guided' })
   }
@@ -427,7 +440,8 @@ export default function Player({ live, onExit, onFinish }) {
       const hidden = k.hidden
       k.hidden = document.hidden
       if (c.run && !c.still) {
-        goesBy(there.current, dt, { counting: !!counting, hidden })
+        // A set at the athlete's own pace, or one gone back to, waits for a tap; a clock that runs anyway does not.
+        goesBy(there.current, dt, { counting: !!counting, hidden, waiting: c.phase === 'work' && !c.timed && !c.pace && !c.core && !c.loop })
         const why = whyAsk(there.current, 'now')
         if (why) return asker.current(why)
         if (hidden && !k.hidden) signs.current() // back in the app
@@ -485,8 +499,8 @@ export default function Player({ live, onExit, onFinish }) {
   }, [capLeft])
 
   // The clip of the move after this one is fetched while there is time.
-  const soon = upcoming?.ex
-  useEffect(() => { if (soon) clipSrc(soon) }, [soon])
+  const coming = upcoming?.ex
+  useEffect(() => { if (coming) clipSrc(coming) }, [coming])
 
   // ---------- what is on screen ----------
   const nameOf = (x) => L(EX[x.ex].name)
@@ -502,6 +516,7 @@ export default function Player({ live, onExit, onFinish }) {
   const placed = phase === 'rest' && !gate && !!upcoming && (kind === 'change' || left <= NEAR || total <= NEAR + 6)
   const waiting = step.type === 'emom' && emomDone && phase === 'work'
   const counting = !!pace && !waiting && (moving || reps > 0)
+  const soon = !!pace && !waiting && !counting // the moment before the first rep
   const won = counting && reps >= pace.n // the last number, for a moment
   const twoLegs = phase === 'work' && !!pace?.half
   const turning = twoLegs && reps === pace.half && !moving // time to change legs
@@ -512,7 +527,7 @@ export default function Player({ live, onExit, onFinish }) {
   // A step as it looks before it starts; `o` is what is different once it runs.
   const pageOf = (s, o = {}) => ({
     kind: 'work', ex: EX[s.ex], name: nameOf(s), other: false, run: true, tempo: tempoOf(tempo.current, s.ex), beat: null,
-    big: inReps(s) ? s.reps || s.amount : secs(s.hold || s.amount), unit: t(inReps(s) ? 'times' : s.amount > 99 && !s.hold ? 'min' : 'sec'), over: '', tone: 'soft', pos: null, button: 'pause', buttonName: t('pause'), ...o,
+    big: inReps(s) ? s.reps || s.amount : secs(s.hold || s.amount), unit: t(inReps(s) ? 'times' : s.amount > 99 && !s.hold ? 'min' : 'sec'), over: '', tone: 'soft', button: 'pause', buttonName: t('pause'), ...o,
   })
   const restOf = (s, isGate, n) => ({
     kind: 'rest', gate: isGate, n, title: t(isGate ? 'gate' : 'rest'), line: '',
@@ -523,7 +538,11 @@ export default function Player({ live, onExit, onFinish }) {
   let page
   if (brief) page = { kind: 'brief' }
   else if (phase === 'ready') page = { kind: 'ready', step, n: left > 5 ? null : Math.max(1, left) }
-  else if (placed) page = pageOf(upcoming, { ...face, pos: { text: t('getInPlace'), part: Math.min(1, Math.max(0, 1 - (left - 1) / Math.max(1, Math.min(total, kind === 'change' || total <= NEAR + 6 ? total : NEAR)))) } })
+  else if (placed) {
+    // The picture keeps the pace of the count to come and begins a rep just as that begins.
+    const p = paceOf(upcoming, { guided, placed: true, tempo: tempoOf(tempo.current, upcoming.ex) })
+    page = pageOf(upcoming, { ...face, over: t('next'), beat: p && { ms: p.spr, rep: null, on: run, due: T.current.left + p.lead } })
+  }
   else if (phase === 'rest') {
     const a = step, b = upcoming, more = a.rounds - a.round
     const best = gate && session.forTime && who?.pbs?.[pbKey(session.peakId, session.split)]
@@ -533,14 +552,12 @@ export default function Player({ live, onExit, onFinish }) {
       : b ? labelOf(b) : '' }
   } else {
     page = pageOf(step, {
-      ...face, other: second, tone: waiting ? 'calm' : won ? 'won' : paused || turning ? 'soft' : '',
-      run: run && !waiting && !turning, beat: pace && !waiting ? { ms: pace.spr, rep: Math.min(reps, pace.n), on: moving } : null,
-      pos: turning ? { text: t('otherLeg'), ms: SWITCH } : null,
+      ...face, other: second, tone: waiting ? 'calm' : won ? 'won' : paused || turning || soon ? 'soft' : '',
+      run: run && !waiting && !turning, beat: pace && !waiting ? (soon && now.current.slid ? { ms: pace.spr, rep: null, on: run, due: pace.lead - T.current.at } : { ms: pace.spr, rep: Math.min(reps, pace.n), on: moving }) : null,
       over: twoLegs ? t(second ? 'leg2' : 'leg1') : step.type === 'emom' ? t('minuteN', { n: step.round, t: step.rounds }) : '',
-      ...(counting ? { big: reps, unit: `/ ${pace.n} ${t('times')}` } : waiting ? { big: secs(left), unit: t('sec') }
+      ...(reps > 0 && counting ? { big: reps, unit: `/ ${pace.n} ${t('times')}` } : waiting ? { big: secs(left), unit: t('sec') }
         : step.type === 'time' ? { big: secs(left), unit: t(left > 99 ? 'min' : 'sec') } : step.hold ? { big: Math.max(0, step.hold - (total - left)) } : {}),
     })
-    if (turning) page.run = run // the bar of the change runs on; the picture waits by its beat
   }
   // Another move, or another kind of screen, is another page. The same move never comes in twice.
   const sigOf = (p) => (p.kind === 'work' ? `${p.ex.id}${p.other ? 2 : 1}` : p.gate ? 'gate' : p.kind)
@@ -556,7 +573,7 @@ export default function Player({ live, onExit, onFinish }) {
   useEffect(() => { if (!pg.old) return; const id = setTimeout(() => { pg.old = null; draw((x) => x + 1) }, 400); return () => clearTimeout(id) }, [pg, pg.id])
 
   // ---------- fingers ----------
-  // A tap on the picture says "done" or "start now". To the left goes on without it, to the right goes
+  // What a tap says is in pace.js. To the left goes on without it, to the right goes
   // back, and the page follows the finger with the one it leads to beside it.
   const stage = useRef(null)
   const [peek, setPeek] = useState(0)
@@ -574,11 +591,12 @@ export default function Player({ live, onExit, onFinish }) {
     return gap && gap.kind !== 'change' && gap.seconds > NEAR + 6 ? restOf(steps[n], gap.kind === 'gate', secs(gap.seconds)) : pageOf(steps[n])
   }
   const tapPicture = () => {
-    if (brief || still || T.current.on - born.current < DEAF) return
-    if (paused) { setPaused(false); return }
-    if (phase !== 'work') return advance()
-    if (step.type === 'reps') return advance()
-    if (step.type === 'emom' && step.reps && !emomDone) emomFinish()
+    if (brief || still) return
+    const means = tapMeans({ phase, type: step.type, on: T.current.on - born.current, placed, going, grace: now.current.grace, at: T.current.at, counts: !!step.reps && !emomDone })
+    if (paused) { if (T.current.on - born.current >= DEAF) setPaused(false) }
+    else if (means === 'finished') doneNow()
+    else if (means === 'minute') emomFinish()
+    else if (means) advance()
   }
   const onDown = (e) => {
     if (e.button || !e.isPrimary || e.target.closest('button, .rs-row, .pl-zone.busy')) return
@@ -621,26 +639,29 @@ export default function Player({ live, onExit, onFinish }) {
   // ---------- the lines that stay while pages move ----------
   const at = phase === 'rest' && upcoming ? next(i) : i
   const part = steps.map((s, n) => n).filter((n) => !steps[n].off && partOf(steps[n]) === partOf(steps[at] || step))
-  const fill = phase !== 'work' ? 0 : pace && !waiting ? Math.min(pace.n, reps + (moving && run ? 1 : 0)) / pace.n : timed ? Math.min(1, (total - left + (run ? 1 : 0)) / Math.max(1, total)) : 1
-  const fillMs = phase !== 'work' ? 0 : pace && !waiting ? (moving && run ? pace.spr : 200) : timed ? (run ? 1000 : 200) : 200
+  const near = kind === 'change' || total <= NEAR + 6 ? total : NEAR // seconds the next move is in its place
+  const fill = placed ? Math.min(1, Math.max(0, 1 - (left - 1) / Math.max(1, near))) : phase !== 'work' ? 0 : pace && !waiting ? Math.min(pace.n, reps + (moving && run ? 1 : 0)) / pace.n : timed ? Math.min(1, (total - left + (run ? 1 : 0)) / Math.max(1, total)) : 1
+  const fillMs = placed ? 1000 : phase !== 'work' ? 0 : pace && !waiting ? (moving && run ? pace.spr : 200) : timed ? (run ? 1000 : 200) : 200
   const rookie = !!who && !who.history?.length && step.type === 'reps' && !step.timed && steps.filter((s, k) => k < i && s.type === 'reps' && !s.off).length < 2
   const line = paused ? <strong>{t('paused')}</strong>
     : waiting ? t('emomRest')
     : more ? t('takeTime')
-    : note?.kind === 'sides' && !turning ? <strong>{twoLegs ? t('otherLeg') : t('switchSides')}</strong>
+    : turning || note?.kind === 'sides' ? <strong>{twoLegs ? t('otherLeg') : t('switchSides')}</strong>
     : note?.kind === 'half' ? <strong>{t('halfway')}</strong>
     : note?.kind === 'round' ? <strong>{note.loop ? t('roundsSoFar', { n: rounds }) : note.last ? t(note.set ? 'setLast' : 'roundLast') : t(note.set ? 'setN' : 'roundOf', { n: note.n, t: note.of })}</strong>
     : rookie && phase === 'work' ? <strong>{t('tapWhenDone')}</strong>
     : caption && phase === 'work' ? caption.text
+    : placed && isFirst(steps, next(i), pass) ? L(EX[upcoming.ex].cue)
     : next(at) < 0 && !step.loop ? t(steps[at].section === 'cool' ? 'lastCool' : 'lastOne')
     : placed ? labelOf(upcoming)
     : upcoming ? `${t('next')}: ${inReps(upcoming) ? upcoming.reps || upcoming.amount : amountOf(upcoming, t)} ${nameOf(upcoming)}` : null
   const top = step.timed && session.forTime && phase === 'work' ? clock(coreSec) : step.loop && phase === 'work' ? clock(capLeft) : step.type === 'emom' && phase === 'work' && !waiting ? clock(left) : ''
 
-  // The set that just ended: still going, not done after all, or another number.
+  // The set that just ended: still going, not done after all, or another number. The page of the next move
+  // shows only that move, so there the last two are in the help.
   const going = !!undo && phase === 'rest' && T.current.at < undo.until
-  const row = phase !== 'rest' ? null
-    : going ? <button className="pl-going" onClick={stillGoing}>{t('stillGoing')}</button>
+  const goOn = going && <button className="pl-going" onClick={stillGoing}>{t('stillGoing')}</button>
+  const fix = phase !== 'rest' ? null
     : missed ? <button className="pl-going" onClick={didIt}>{t('didIt', { x: L(ex.name) })}</button>
     : did != null && isMain(step) ? (
       <div className="did" role="group" aria-label={t('didTitle', { x: L(ex.name) })}>
@@ -662,12 +683,12 @@ export default function Player({ live, onExit, onFinish }) {
   const fromHelp = (job) => () => { setHelp(false); now.current.asking = asking; job() }
 
   return (
-    <div className={`player ${gate ? 'gate' : page.kind} ${phase === 'rest' ? kind : ''}`} onPointerDown={() => { unlock(); sign() }}>
+    <div className={`player ${gate ? 'gate' : page.kind} ${phase === 'rest' ? kind : ''}`} onPointerDown={() => { unlock(); sign() }} onClickCapture={sign}>
       <div className={`pl ${spring ? 'spring' : ''}`} ref={stage} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}>
         {pages.filter(Boolean).map(({ id, p, how }) => (
           <section key={id} className={`pp ${p.kind} ${p.gate ? 'gold' : ''} ${how}`} inert={how !== 'in' && how !== ''} style={how === 'in' || how === 'out' ? { '--dir': pg.turn.dir, '--from': `${pg.turn.from}px` } : null}>
             {p.kind === 'work' ? <WorkPage p={p} frozen={how === 'out'} onButton={onButton} />
-              : p.kind === 'rest' ? <RestPage p={p} row={how === 'in' || !how ? row : null} t={t} onClose={close} onMore={() => longer(Math.max(0, left) + 15)} onStart={() => advance()} />
+              : p.kind === 'rest' ? <RestPage p={p} row={how === 'in' || !how ? <>{fix}{goOn}</> : null} two={!!fix && !missed} t={t} onClose={close} onMore={() => longer(Math.max(0, left) + 15)} onStart={() => advance()} />
               : p.kind === 'brief' ? <BriefPage t={t} onClose={close} onTest={test} onGo={() => { unlock(); setBrief(false); now.current.brief = false; enter(i, 'ready', null, READY) }} />
               : <Opening step={p.step} n={p.n} onClose={close} />}
           </section>
@@ -679,8 +700,8 @@ export default function Player({ live, onExit, onFinish }) {
             {top && <span className={`pl-clock ${step.timed ? 'race' : ''}`} role="timer"><Timer size={20} /> {top}</span>}
             <button className="pl-icon round" onClick={() => setHelp(true)} aria-label={t('plHelp')}><CircleHelp size={26} /></button>
           </div>
-          <div className={`pl-zone ${row ? 'busy' : ''}`}>{placed && row ? row : <p className="pl-line" aria-live="polite">{line}</p>}</div>
-          <Pieces list={part} at={at} fill={fill} ms={fillMs} />
+          <div className={`pl-zone ${goOn ? 'busy' : ''}`}>{placed && goOn ? goOn : <p className={`pl-line ${line?.length > 62 ? 'long' : ''}`} aria-live="polite">{line}</p>}</div>
+          <Pieces list={part} at={at} fill={fill} ms={fillMs} soon={phase === 'rest'} />
         </div>
 
         {held ? <p className="pl-tell" role="status">{held.length > 1 ? t('heldMany', { n: held.length }) : held[0].to ? t('heldSwap', { x: nameOf(held[0]), y: L(EX[held[0].to].name) }) : t('heldOff', { x: nameOf(held[0]) })}</p>
@@ -702,7 +723,7 @@ export default function Player({ live, onExit, onFinish }) {
           <h1>{t('stillTitle')}</h1>
           <p>{!there.current.unsure.length ? t('stillNone') : there.current.unsure.length === 1 ? t('stillSub1') : t('stillSub', { n: there.current.unsure.length })}</p>
           <button className="btn lg" onClick={() => answer(true)}>{t(there.current.unsure.length ? 'stillYes' : 'stillGo')}</button>
-          {there.current.unsure.length > 0 && <button className="btn ghost" onClick={() => answer(false)}>{still === 'end' ? t('stillNoEnd') : t('stillNo', { x: nameOf(steps[there.current.unsure[0].i]) })}</button>}
+          {there.current.unsure.length > 0 && <button className="btn ghost" onClick={() => answer(false)}>{t('stillNo', { x: nameOf(steps[there.current.unsure[0].i]) })}</button>}
         </div>
       )}
 
@@ -711,6 +732,7 @@ export default function Player({ live, onExit, onFinish }) {
           <div className="pl-how"><Picture ex={EX[shown.ex]} run tempo={tempoOf(tempo.current, shown.ex)} /></div>
           <h2>{nameOf(shown)}</h2>
           <p className="pl-cue">{L(EX[shown.ex].cue)}</p>
+          {placed && fix && <div className="pl-fixit"><small>{t('setBefore')}</small>{fix}</div>}
           <div className="pl-rows">
             {canPace && <button onClick={switchPace}>{guided ? <ListOrdered size={24} /> : <Hand size={24} />}<span className="grow"><b>{t(guided ? 'paceGuided' : 'paceOwn')}</b><small>{t(guided ? 'paceGuidedTold' : 'paceOwnTold')}</small></span><em>{t('plChange')}</em></button>}
             <button onClick={cycleCoach}><VoiceIcon size={24} /><span className="grow"><b>{t('voice')}</b><small>{level !== 'off' && !able ? t('voiceBeeps') : t('coach_' + level)}</small></span><em>{t('plChange')}</em></button>

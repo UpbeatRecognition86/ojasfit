@@ -99,7 +99,7 @@ export function planWeek(p, today, { idx = 0, left = Infinity, back = 14, ahead 
   if (left <= 0) end = trained.has(today) ? plusDays(today, 1) : today
 
   const last = [...trained].filter((d) => d <= today).sort().pop() || null
-  const oldest = first && first < plusDays(today, -2) ? first : plusDays(today, -2)
+  const oldest = first && first < monday ? first : monday
   const start = oldest > plusDays(today, -back) ? oldest : plusDays(today, -back)
   const days = []
   for (let d = start; d <= plusDays(today, ahead); d = plusDays(d, 1)) {

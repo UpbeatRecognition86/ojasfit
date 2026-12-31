@@ -9,17 +9,18 @@ export const WON = 1200 // ms the last number stays on screen before the pause b
 
 // The guided count of a step, or null when the athlete sets the pace: timed Peaks, open-ended rounds
 // and anything measured in seconds. `tempo`: this person's learned factor for the move, 1 = as in
-// exercises.js. `lead`: ms to get into position. `grace`: the time someone slower than the count still
+// exercises.js. `lead`: ms before the first rep: a second for someone who has just had time to get into
+// position (`placed`), otherwise enough to do it now. `grace`: the time someone slower than the count still
 // has for the last reps: 40% of the set's length and at least 10 s; for someone who has been slower
 // before (`slow`) 60% and at least 15 s. The set itself ends with its last counted rep, and this time
 // is added to the pause after it (see pauseBetween). "Still going" is offered for as long.
-export function paceOf(step, { guided = true, first = false, tempo = 1, slow = false } = {}) {
+export function paceOf(step, { guided = true, first = false, placed = false, tempo = 1, slow = false } = {}) {
   const n = step.type === 'reps' ? step.amount : step.type === 'emom' ? step.reps : 0
   if (!guided || !n || step.timed || step.loop) return null
   const spr = Math.round(EX[step.ex].spr * tempo * 1000)
   const half = HALVES.includes(step.ex) ? n / 2 : 0
   const wait = slow || tempo > 1.05 ? Math.max(15000, n * spr * 0.6) : Math.max(10000, n * spr * 0.4)
-  return { n, spr, half, lead: first ? 3500 : 2000, grace: Math.ceil(wait / 1000) * 1000 }
+  return { n, spr, half, lead: placed ? 1000 : first ? 3500 : 2000, grace: Math.ceil(wait / 1000) * 1000 }
 }
 // When rep `k` is complete, and how many are complete after `ms`.
 export const timeOfRep = (p, k) => p.lead + k * p.spr + (p.half && k > p.half ? SWITCH : 0)
@@ -85,16 +86,42 @@ export function pauseBetween(steps, i, n, grace = 0) {
 // The first set of a move in this workout: it gets the form cue and more time to get ready.
 export const isFirst = (steps, i, pass = 0) => !(steps[i].loop && pass > 0) && !steps.some((s, k) => k < i && !s.off && s.ex === steps[i].ex)
 
+// ---------- a tap on the page ----------
+export const DEAF = 1500 // ms a new page does not listen to a tap: the finger may be from the page before
+export const GOING = 10 // seconds "Still going" is offered after a tap
+const LATE = 15000 // ms after a count within which a tap means that the set is done only now
+
+// What a tap anywhere on the page says, or null. s: { phase, type, on: ms the page has been there, placed:
+// the next move is in its place, going: "Still going" is offered, grace: ms of grace of the set the count
+// ended (else 0), at: ms since the pause began, counts: a set of reps inside a minute is under way }.
+//   'done'      the set under way is done           'minute'  the same for a set inside a minute
+//   'finished'  the set that had ended by its count is done only now: all of the planned rest from here
+//   'start'     go, from a page that only waits for the move on it
+// On the page of a full rest only the card of the next move starts it.
+export function tapMeans({ phase, type, on, placed, going, grace = 0, at, counts }) {
+  if (phase === 'rest' && grace && (going || at <= Math.max(LATE, grace))) return 'finished'
+  if (on < DEAF) return null
+  if (phase === 'rest' && going) return 'finished'
+  if (phase === 'work') return type === 'reps' ? 'done' : type === 'emom' && counts ? 'minute' : null
+  return phase === 'ready' || placed ? 'start' : null
+}
+// The rest from the moment of that tap: as planned, and never too short to get into position.
+export const restFrom = (steps, i, n) => Math.max(5, pauseBetween(steps, i, n)?.seconds || 0)
+
 // ---------- how long it all takes ----------
 // Seconds each step takes, with the pause after it, when nobody touches the phone. Someone who taps
 // Done as they finish takes about as long: less waiting, and all of the rest. An open-ended loop is
 // left out: its clock decides.
 export function stepTimes(steps, tempo = {}) {
+  let placed = true // the workout opens with time to get ready
   return steps.map((s, i) => {
     const n = steps.findIndex((x, k) => k > i && !x.off)
-    if (s.off || (s.loop && steps[n]?.loop)) return 0
-    const p = paceOf(s, { first: isFirst(steps, i), tempo: tempoOf(tempo, s.ex) })
+    if (s.off) return 0
+    if (s.loop && steps[n]?.loop) { placed = false; return 0 }
+    const p = paceOf(s, { first: isFirst(steps, i), placed, tempo: tempoOf(tempo, s.ex) })
     const work = s.loop ? 0 : s.type === 'emom' ? 60 : p ? paceEnd(p) / 1000 : s.type === 'reps' ? s.amount * EX[s.ex].spr * tempoOf(tempo, s.ex) + 2 : s.amount
-    return work + (n < 0 ? 0 : pauseBetween(steps, i, n, p && s.type === 'reps' ? p.grace / 1000 : 0)?.seconds || 0)
+    const gap = n < 0 ? null : pauseBetween(steps, i, n, p && s.type === 'reps' ? p.grace / 1000 : 0)
+    placed = !!gap
+    return work + (gap?.seconds || 0)
   })
 }

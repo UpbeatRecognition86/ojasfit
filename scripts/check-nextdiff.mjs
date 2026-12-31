@@ -72,9 +72,9 @@ function truth(r, before, after, at, all) {
 // Easier, counted without the comparison: not more sets in all, and no move in the workout with more to do
 // than before, unless it stands in for one that rests now.
 const most = (s) => { const m = {}; for (const x of s.steps) if (x.section === 'core') m[x.ex] = Math.max(m[x.ex] || 0, x.type === 'emom' ? x.reps ?? x.hold : x.amount); return m }
+const loads = (s) => work(s).filter((x) => x.section !== 'drill' || EX[x.ex].area !== 'mobility').length // hard sets; stretches are no load
 function eased(before, after, at) {
-  const sets = (s) => work(s).filter((x) => x.section !== 'drill' || EX[x.ex].area !== 'mobility').length // stretches are no load
-  const [n0, n1] = [sets(before), sets(after)]
+  const [n0, n1] = [loads(before), loads(after)]
   assert.ok(n1 <= n0, `${at}: more sets than before, ${n0} → ${n1}`)
   const was = most(before), is = most(after)
   for (const id in is) if (was[id] && is[id] > was[id]) assert.ok(after.steps.some((x) => x.ex === id && x.swapped), `${at}: ${id} asks for more than before, ${was[id]} → ${is[id]}`)
@@ -93,7 +93,7 @@ function setsByPattern(s) {
 const CAP = { beginner: 8, inter: 10, advanced: 12 }
 
 const tally = { easier: 0, harder: 0, same: 0, test: 0, later: 0, full: 0, mixed: 0 }
-let rated = 0
+let rated = 0, lights = 0
 function rateDay(p, j, i, s, done, date, at, r) {
   const q = structuredClone(p)
   const h = q.history.at(-1)
@@ -114,6 +114,14 @@ function rateDay(p, j, i, s, done, date, at, r) {
   const day = days.find((d) => d.idx === target.idx)
   const a = build(j, target.idx, was, day.date), b = build(j, target.idx, q, day.date)
   for (const row of h.diff) truth(row, a, b, here, h.diff)
+  // The light day that comes next never gets more sets or rounds from a rating, whatever the answer, and no
+  // light day gets a longer Peak. (Later ones keep their share of a week that can have another extra pair.)
+  for (const [k, d] of days.slice(0, 3).entries()) {
+    const x = build(j, d.idx, was, d.date), y = build(j, d.idx, q, d.date)
+    if (!x.light || x.benchmark) continue
+    if (!k) { assert.ok(loads(y) <= loads(x), `${here}: the light #${d.idx} goes from ${loads(x)} to ${loads(y)} hard sets`); lights++ }
+    assert.ok(!x.split || SPLITS.indexOf(y.split) <= SPLITS.indexOf(x.split), `${here}: the light #${d.idx} gets a longer Peak`)
+  }
   // Nothing real is kept quiet either.
   assert.deepEqual(h.diff, nextDiff(a, b), here)
   const downs = h.diff.filter((x) => x.dir === 'down'), ups = h.diff.filter((x) => x.dir === 'up')
@@ -126,11 +134,12 @@ function rateDay(p, j, i, s, done, date, at, r) {
     tally.easier++
   } else if (r.rpe <= 2 && r.tech === 1) {
     // Nothing to add: a whole Peak with no extra work, and only the closing test after it.
+    if (target.wait === 'light' && target.idx === i + 1) { assert.ok(a.light && !days.some((d) => d.idx > target.idx && d.idx < last), `${here}: a full day after the light one could have answered`); tally.full++; return }
     if (target.wait === 'full' && target.say === 'same') { assert.ok(a.peakId && a.split === 'summit' && !a.accessory && !days.some((d) => d.idx > target.idx && d.idx < last), `${here}: says there is no room for more`); tally.full++; return }
     assert.ok(ups.length, `${here}: nothing went up ${JSON.stringify(h.diff)}`)
     if (downs.length) { tally.mixed++; if (process.argv.includes("--mix")) console.log("MIX", here, target.idx - i, JSON.stringify(h.diff)) }
     tally.harder++
-    if (target.idx !== i + 1) { tally.later++; assert.equal(target.wait, 'full', `${here}: why it waits`) }
+    if (target.idx !== i + 1) { tally.later++; assert.equal(target.wait, build(j, i + 1, was, first.date).light ? 'light' : 'full', `${here}: why it waits`) }
   } else {
     if (r.tech === 2) assert.equal(ups.length, 0, `${here}: form slipped and something went up ${JSON.stringify(ups)}`)
     if (!downs.length && !ups.length) tally.same++
@@ -354,4 +363,4 @@ test('two phones rate two workouts: what is still shown is what the session hold
   }
 })
 
-if (!process.exitCode) console.log(`What changes next time: ${n} checks hold over ${rated} ratings. ${tally.easier} made the next workout easier, ${tally.harder} harder (${tally.later} of them one workout later, after a day that was full), ${tally.same} left it as it was and said so, ${tally.test} came before the closing test.`)
+if (!process.exitCode) console.log(`What changes next time: ${n} checks hold over ${rated} ratings. ${tally.easier} made the next workout easier, ${tally.harder} harder (${tally.later} of them one workout later, after a day that was full or light), ${tally.same} left it as it was and said so, ${tally.test} came before the closing test. ${lights} light days got no more sets.`)

@@ -3,7 +3,8 @@
 import assert from 'node:assert/strict'
 import { merge, stamp, erase, restore, content, pack, rescaleProgress } from '../src/lib/merge.js'
 import { moveGains, stepsClimbed, peakTimes } from '../src/lib/progress.js'
-import { removeTime } from '../src/lib/result.js'
+import { onlySure, removeTime } from '../src/lib/result.js'
+import { rateWorkout } from '../src/lib/nextdiff.js'
 import { applyFeedback, clearHold, holds, buildSession, ladderStatus } from '../src/lib/plan.js'
 import { migrate } from '../src/lib/migrate.js'
 import { JMAP } from '../src/data/journeys.js'
@@ -313,6 +314,28 @@ test('"Bring back" wins over the older hold on a phone that had not heard of it'
   assert.deepEqual(heldOn(both(back(lifted, T0 + DAY + 5, { part: 'wrists' }), a), T0 + 2 * DAY), [])
   // Lifting it on a phone whose clock is behind counts all the same.
   assert.deepEqual(heldOn(both(back(a, T0 - DAY, { ex: 'incline_pushup' }), a), T0 + DAY), ['wrists'])
+})
+test('when one phone says it hurt and another says the same workout was easy, nothing goes up', () => {
+  const done = { incline_pushup: 12, squat: 18 }
+  const base = edit(athlete(), T0, (x) => { p0(x).history.push(work(T0, { idx: 1, done, trees: ['push', 'legs'], plan: done, date: day(T0), moves: [{ ex: 'incline_pushup', tree: 'push', main: true }, { ex: 'squat', tree: 'legs', main: true }] })); p0(x).progress.strength = 2 })
+  const rated = (at, rpe, pain) => edit(base, at, (x) => rateWorkout(p0(x), p0(x).history.at(-1), { rpe, tech: 1, flagged: pain ? [{ ex: 'incline_pushup', tree: 'push', how: 'pain', part: 'wrists' }] : [] }, { today: day(T0), now: at }))
+  for (const [painAt, easyAt] of [[T0 + 1, T0 + HOUR], [T0 + HOUR, T0 + 1]]) {
+    const hurt = rated(painAt, 3, true), easy = rated(easyAt, 1), m = both(hurt, easy)
+    const h = p0(m).history.at(-1)
+    assert.deepEqual([h.rpe, h.flags], [3, p0(hurt).history.at(-1).flags], 'the answer that names pain is the one kept')
+    for (const k of ['volume', 'tiers', 'loads', 'nudge', 'mastery']) assert.deepEqual(p0(m)[k], p0(hurt)[k], `${k}: with the coaching that came with it`)
+    assert.notDeepEqual(p0(easy).loads, p0(hurt).loads)
+  }
+})
+test('a workout that was put right at the finish stays so, whatever the other copy holds', () => {
+  const s = athlete(), p = s.profiles[0]
+  p.history = [{ id: T0, date: day(T0), title: { en: 'X' }, minutes: 30, seconds: 1800, reps: 200, kcal: 200, points: 320, done: { squat: 12, pushup: 8 } }]
+  p.points = 320
+  const q = structuredClone(s), h = q.profiles[0].history[0]
+  onlySure(q.profiles[0], h, { seconds: 600, reps: 60, done: { squat: 12 }, skipped: 9 })
+  assert.deepEqual([h.minutes, h.reps, h.points, h.kcal, h.skipped, q.profiles[0].points], [10, 60, 120, 67, 9, 120])
+  const m = both(s, q).profiles[0]
+  assert.deepEqual([m.history[0].minutes, m.history[0].reps, m.history[0].done, m.points], [10, 60, { squat: 12 }, 120])
 })
 test('pain again after "Bring back" is a new hold', () => {
   const a = rate(athlete(), T0, { pain: 'incline_pushup', part: 'wrists' })

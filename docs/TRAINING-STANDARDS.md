@@ -38,6 +38,11 @@ that person's own learned pace. When reps have grown over weeks and a
 session would run more than 3 minutes over, the sets that are not on a ladder get shorter, to half at
 most; the number of sets stays **(judgement)**.
 
+The ranges in the table hold at the standard counting pace. Someone whose learned pace is slower gets the
+same sets, so a session can run over: by about 3 minutes on average at 1.2 times the standard count, and
+by up to 16 in the longest ones at 1.4 times. The minutes shown before a workout are always those of that
+person's own pace, and a shortened day keeps to its limit **(judgement)**.
+
 Shortened days: 15-minute express runs 13–17 min; 20-minute runs at most 26 min.
 Deload and comeback sessions may be shorter than the range.
 Suggested length at onboarding: beginner 30, some experience 45, regular 60.
@@ -52,8 +57,14 @@ Suggested length at onboarding: beginner 30, some experience 45, regular 60.
    without a count; that set ends with a tap, and the full planned rest follows.
 3. A tap on the picture also ends a set, except in its first 1.5 seconds and during a hold. A tap undone
    with "Still going" teaches the app nothing about the person's pace.
-4. Changing legs takes 3.5 seconds. A timed move on the floor or against a wall gets at least 7 seconds
-   to get into position **(judgement)**.
+   Within 15 seconds of the end of a count, or for as long as "Still going" is offered, a tap means "done
+   only now": the full planned rest starts there. It never starts the next set. On the page of a full rest
+   only the card of the next move does.
+   A set waiting for a tap asks "Still with me?" after 4 minutes, and its clock stops **(judgement)**.
+4. The first rep starts a second after a pause, which has shown the move and its form cue. Without a pause
+   before it there are 3.5 seconds for a new move and 2 for one already done. Changing legs takes 3.5
+   seconds. A timed move on the floor or against a wall gets at least 7 seconds to get into position
+   **(judgement)**.
 5. The last five seconds of a main hold are counted aloud.
 6. Warm-up and cool-down moves are only moves with a moving picture, so nobody has to work out from two
    photos what is meant.
@@ -93,7 +104,7 @@ Suggested length at onboarding: beginner 30, some experience 45, regular 60.
 7. Other moves share one volume: it changes by at most 30% a session and stays within 0.5–2.0×.
 8. Moves that alternate sides always get an even number.
 9. Each journey has a deload week before its final week: about 40% fewer hard sets, similar reps,
-   shorter sessions, and no ladder moves up.
+   shorter sessions, and no ladder moves up. No rating adds a set, a round or a longer Peak camp to it.
 10. The first session after 10 or more days away is lighter: the same cut in sets, and 15% fewer reps. A Peak on that day
     uses its shortest split. Any light day has at most half the usual burpees and jump squats **(judgement)**.
 11. The week is planned from the days really trained. Workouts in a row: never two at 2 or 3 days a week, at most
@@ -106,9 +117,12 @@ Checked by `scripts/check-nextdiff.mjs`.
 
 1. After "very hard" or "exhausting" (4 or 5), broken form, or a move marked too hard or hurt, the very next
    workout asks for less: fewer reps, shorter holds, fewer rounds, an easier Peak camp or an easier move.
-   Nothing in it asks for more than before.
+   Nothing in it asks for more than before. The one exception is a session that is already as small as it
+   gets (one round of a light Peak at the lowest volume, or only a few gentle moves left after pain in several
+   places): it stays, and the app says so.
 2. After 1 or 2 with strict form, something goes up, inside every limit above. A day that is already full
-   (the longest Peak camp with no extra work) passes it on to the first workout after it that has room.
+   (the longest Peak camp with no extra work) passes it on to the first workout after it that has room. So does a light day, which is light on
+   purpose: the first full workout after it asks for more, and the app says so.
 3. After 3 the plan may stay the same, and the app says so. When form slipped, nothing goes up.
 4. When the usual coaching leaves the next workout unchanged, that one workout gets a one-off change: one
    to three reps a set (or steps of five seconds, or pairs of reps), one camp, one round, or one pair of

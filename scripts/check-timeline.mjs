@@ -6,8 +6,8 @@ import { JMAP, PMAP, PEAKS } from '../src/data/journeys.js'
 import { EX, EXERCISES } from '../src/data/exercises.js'
 import { buildSession } from '../src/lib/plan.js'
 import { makeCoach } from '../src/lib/timeline.js'
-import { READY, TEMPO, WON, isFirst, learnTempo, paceEnd, paceOf, pauseBetween, repsAt, tempoOf, timeOfRep } from '../src/lib/pace.js'
-import { ALONE, AWAY, LONG, alive, endedAlone, goesBy, nobody, whyAsk } from '../src/lib/presence.js'
+import { READY, TEMPO, WON, isFirst, learnTempo, paceEnd, paceOf, pauseBetween, repsAt, restFrom, tapMeans, tempoOf, timeOfRep } from '../src/lib/pace.js'
+import { ALONE, AWAY, LONG, WAIT, alive, endedAlone, goesBy, nobody, whyAsk } from '../src/lib/presence.js'
 
 const script = JSON.parse(readFileSync(new URL('../src/data/coach-script.json', import.meta.url)))
 const text = Object.fromEntries(script.map((l) => [l.id, l]))
@@ -27,6 +27,7 @@ for (const e of EXERCISES) assert.ok(text['ex_' + e.id] && text['cue_' + e.id], 
   assert.ok(p.grace === 12000 && WON <= 1500 && paceEnd(p) - timeOfRep(p, 12) === WON, 'the set ends with its last rep')
   for (const e of EXERCISES.filter((x) => x.type === 'reps')) for (const amount of [3, 8, 15, 30]) { const x = paceOf({ ex: e.id, type: 'reps', amount }); assert.ok(x.grace >= 10000 && x.grace >= 0.4 * amount * x.spr, `${e.id} ${amount}: someone 40% slower still finishes`) }
   assert.equal(paceOf(squat, { slow: true }).grace, 18000)
+  assert.ok(paceOf(squat, { first: true, placed: true }).lead <= 1000, 'after a pause that showed the move, the first rep comes at once')
   assert.equal(paceOf({ ...squat, timed: true }), null, 'a timed Peak is done at your own pace')
   assert.equal(paceOf({ ...squat, loop: true }), null)
   assert.equal(paceOf(squat, { guided: false }), null)
@@ -55,10 +56,10 @@ function play(session, { lang = 'hi', level = 'full', guided = true, tempo = {} 
   const coach = makeCoach({ script, dur, rnd: () => (seed = (seed * 16807) % 2147483647) / 2147483647 })
   const { steps } = session
   const log = []
-  let now = 0, i = 0, pass = 0, phase = 'ready', kind = null, t = 0, left = READY * 1000, total = READY * 1000, cap = session.cap * 1000, busy = 0, waiting = false, tapped = false, core = 0, nextUp = -1
+  let now = 0, i = 0, pass = 0, phase = 'ready', kind = null, t = 0, left = READY * 1000, total = READY * 1000, cap = session.cap * 1000, busy = 0, waiting = false, tapped = false, core = 0, nextUp = -1, placed = true
   const after = (n) => steps.findIndex((s, k) => k > n && !s.off)
   const put = (o) => log.push({ at: now, ...o })
-  const work = (n) => { i = n; phase = 'work'; t = 0; waiting = false; const s = steps[n]; total = s.type === 'reps' ? 0 : s.amount * 1000; left = total; put({ what: 'screen', phase, i, kind: null, ex: s.ex }) }
+  const work = (n) => { if (phase === 'work') placed = false; i = n; phase = 'work'; t = 0; waiting = false; const s = steps[n]; total = s.type === 'reps' ? 0 : s.amount * 1000; left = total; put({ what: 'screen', phase, i, kind: null, ex: s.ex }) }
   const done = (waited = 0) => {
     const s = steps[i], n = s.loop && cap <= 0 ? steps.findIndex((x, k) => k > i && !x.loop) : after(i)
     nextUp = n
@@ -71,7 +72,7 @@ function play(session, { lang = 'hi', level = 'full', guided = true, tempo = {} 
   for (let guard = 0; guard < 2e5; guard++) {
     const s = steps[i]
     if (phase === 'work' && s.timed) core += 100 // the player's clock has moved on before the coach is asked
-    const pace = phase === 'work' ? paceOf(s, { guided, first: isFirst(steps, i, pass), tempo: tempoOf(tempo, s.ex) }) : null
+    const pace = phase === 'work' ? paceOf(s, { guided, first: isFirst(steps, i, pass), placed, tempo: tempoOf(tempo, s.ex) }) : null
     const o = coach.tick({ steps, i, pass, next: phase === 'rest' ? nextUp : after(i), phase, kind, t, left: phase === 'work' && s.type === 'reps' ? null : left, total, pace, level, waiting, cap: s.loop ? cap : null, paused: false, busy: now < busy, now, tapped, running: core > t + 1000 })
     if (o.stop) { if (now < busy) { const last = log.findLast((e) => e.what === 'say'); last.end = now; if (!tapped) put({ what: 'stop', left: busy - now }) } busy = now }
     tapped = false
@@ -87,6 +88,7 @@ function play(session, { lang = 'hi', level = 'full', guided = true, tempo = {} 
     }
     if (s.type === 'emom' && phase === 'work' && !waiting && t >= (pace ? paceEnd(pace) : s.hold ? s.hold * 1000 : 30000)) waiting = true
     if (left > 0) continue
+    if (phase !== 'work') placed = true
     if (phase === 'ready') work(i); else if (phase === 'rest') work(nextUp); else if (done()) break
   }
   return { log, end: now, steps }
@@ -239,6 +241,38 @@ for (const pk of PEAKS) for (const lang of ['en', 'hi']) {
   for (const p of people) for (const n of [1, 3, 8]) { const session = buildSession(JMAP.strength, n, { ...p, tempo }); const { log, steps } = play(session, { tempo }); const end = log.findLast((e) => e.what === 'screen'); assert.ok(Math.abs(end.at / 1000 + steps[end.i].amount - session.seconds) <= 60); assert.ok(session.minutes <= p.length + 5, `${n} ${session.minutes}`) }
 }
 
+// ---------- a tap on the page ----------
+// Someone slower than the count taps when really done: that must never cost the rest.
+{
+  let tried = 0
+  for (const p of people) for (const n of [0, 1, 3, 8]) for (const slow of [false, true]) {
+    const { steps } = buildSession(JMAP.strength, n, p)
+    steps.forEach((s, i) => {
+      const x = paceOf(s, { slow }), to = steps.findIndex((y, k) => k > i && !y.off)
+      if (!x || s.type !== 'reps' || to < 0) return
+      const gap = pauseBetween(steps, i, to, x.grace / 1000)
+      if (!gap) return
+      for (let at = 100; at <= 15000 && at < gap.seconds * 1000; at += 100) {
+        const placed = gap.kind === 'change' || gap.seconds * 1000 - at < 10000
+        // Whether "Still going" is still there or not, and however short the next page has been on.
+        for (const going of [true, false]) for (const on of [0, 5000]) assert.equal(tapMeans({ phase: 'rest', type: s.type, on, placed, going, grace: x.grace, at }), 'finished', `${s.ex}: a tap ${at} ms after the count`)
+        tried++
+      }
+      const rest = restFrom(steps, i, to)
+      assert.ok(rest >= Math.max(5, s.rest) && rest === Math.max(5, pauseBetween(steps, i, to, 0).seconds), `${s.ex}: all of the planned rest from that tap`)
+    })
+  }
+  assert.ok(tried > 5000, `${tried}`)
+  const rest = { phase: 'rest', type: 'reps', on: 9000, at: 40000, grace: 12000 }
+  assert.equal(tapMeans({ ...rest, placed: false }), null, 'on a full rest page only the card starts the next set')
+  assert.equal(tapMeans({ ...rest, placed: true }), 'start')
+  assert.equal(tapMeans({ ...rest, grace: 0, at: 3000, placed: false }), null, 'nor after a set that a tap ended')
+  assert.equal(tapMeans({ phase: 'work', type: 'reps', on: 1400 }), null)
+  assert.equal(tapMeans({ phase: 'work', type: 'reps', on: 1600 }), 'done')
+  assert.equal(tapMeans({ phase: 'work', type: 'time', on: 9000 }), null, 'a hold runs to its end')
+  assert.deepEqual([true, false].map((counts) => tapMeans({ phase: 'work', type: 'emom', on: 9000, counts })), ['minute', null])
+}
+
 // ---------- is anybody there? ----------
 {
   const p = nobody(), min = (n, o) => { for (let k = 0; k < n * 600; k++) goesBy(p, 100, o) }
@@ -248,6 +282,7 @@ for (const pk of PEAKS) for (const lang of ['en', 'hi']) {
   alive(p); assert.equal(whyAsk(p, 'set'), null); assert.equal(p.unsure.length, 0)
   min(1.4, { counting: true, hidden: true }); assert.equal(whyAsk(p, 'now'), null); min(0.2, { counting: true, hidden: true }); assert.equal(whyAsk(p, 'now'), 'away')
   alive(p); min(9, { counting: false }); endedAlone(p, 1, '1'); assert.equal(whyAsk(p, 'end'), null); min(1.1, { counting: false }); assert.equal(whyAsk(p, 'end'), 'end')
-  assert.ok(ALONE === 720000 && AWAY === 90000 && LONG === 600000)
+  alive(p); min(3.9, { waiting: true }); assert.equal(whyAsk(p, 'now'), null); min(0.2, { waiting: true }); assert.equal(whyAsk(p, 'now'), 'wait', 'a set that waits for a tap does not wait, and count, for ever'); alive(p); assert.equal(whyAsk(p, 'now'), null)
+  assert.ok(WAIT === 240000 && ALONE === 720000 && AWAY === 90000 && LONG === 600000)
 }
 console.log(`Timeline: ${lines} lines, none on top of another, no move named twice, no silence that was not meant; lengths off by at most ${Math.round(off)} s.`)

@@ -5,7 +5,7 @@
 // Moves and body parts on hold are combined one by one (holds.js): pain is never forgotten.
 // The learned counting pace follows the phone that trained last, rated or not (tempo).
 // A rating and what it changed belong together: when both phones rated the same workout, the later answer
-// is kept whole (ratedAt).
+// is kept whole (ratedAt), but one that names pain always wins, with the coaching that came with it.
 // Taken whole from one side, the one changed last: a profile's settings, its coaching state,
 // the app settings. Each has its own time stamp, so a renamed profile does not undo coaching.
 // Stamps, all in milliseconds:
@@ -59,20 +59,24 @@ export function rescaleProgress(progress, from, to) {
 const daysOf = (p) => Math.min(6, Math.max(2, p.days || 3))
 
 const RATING = ['rpe', 'tech', 'flags', 'fb', 'diff', 'next', 'ratedAt']
+const hurt = (h) => !!h?.flags?.some((f) => f.how === 'pain')
 function mergeEntry(a, b) {
   if (!a || !b || JSON.stringify(a) === JSON.stringify(b)) return a || b
   const x = text(a), y = text(b)
   if (x === y) return a
-  // The rated copy leads, then the one with more detail.
-  const d = (a.rpe != null) - (b.rpe != null) || x.length - y.length || (x < y ? -1 : 1)
+  // A copy that was put right leads (onlySure in result.js), then the rated one, then the one with more detail.
+  const d = !!a.part - !!b.part || (a.rpe != null) - (b.rpe != null) || x.length - y.length || (x < y ? -1 : 1)
   const out = d < 0 ? { ...a, ...b } : { ...b, ...a }
-  const later = a.rpe != null && b.rpe != null ? (a.ratedAt || 0) - (b.ratedAt || 0) : 0
+  const later = a.rpe != null && b.rpe != null ? hurt(a) - hurt(b) || (a.ratedAt || 0) - (b.ratedAt || 0) : 0
   return later ? { ...omit(out, RATING), ...only(later > 0 ? a : b, RATING) } : out
 }
 
 function mergeProfile(a, b) {
   const [s0, s1] = rank(a, b, (p) => p.updatedAt ?? lastId(p), settingsOf)
-  const [c0, c1] = rank(a, b, (p) => p.coachAt ?? lastId(p), coachingOf)
+  let [c0, c1] = rank(a, b, (p) => p.coachAt ?? lastId(p), coachingOf)
+  // Both rated the same last workout, and only the earlier answer says that something hurt: nothing goes up.
+  const [r0, r1] = [c0, c1].map((p) => (p.history || []).filter((h) => h.rpe != null).sort((x, y) => x.id - y.id).at(-1))
+  if (r0 && r0.id === r1?.id && hurt(r0) && !hurt(r1)) [c0, c1] = [c1, c0]
   const entries = new Map()
   for (const h of [...(a.history || []), ...(b.history || [])]) { const k = h.id ?? text(h); entries.set(k, mergeEntry(entries.get(k), h)) }
   const history = [...entries.values()].sort((x, y) => (x.date < y.date ? -1 : x.date > y.date ? 1 : x.id - y.id || 0))

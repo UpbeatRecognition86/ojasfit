@@ -209,7 +209,7 @@ export function buildSession(tpl, index, profile, adapt = {}, opts = {}) {
   let split = 'summit'
   if (!isJourney) { peak = tpl; split = SPLITS.includes(opts.split) ? opts.split : 'summit' }
   else if (isBench) peak = PMAP[tpl.benchmark]
-  else if (entry.peak) { peak = pickPeak(entry.peak, profile, week); split = back ? 'base' : SPLITS[clamp(SPLITS.indexOf(PHASE_SPLIT[phase.key]) + Math.max(0, nudge.camp), 0, 2)] }
+  else if (entry.peak) { peak = pickPeak(entry.peak, profile, week); split = back ? 'base' : SPLITS[clamp(SPLITS.indexOf(PHASE_SPLIT[phase.key]) + (phase.key === 'deload' ? 0 : Math.max(0, nudge.camp)), 0, 2)] }
   let src = peak || entry
   if (ctx.time && entry?.peak) { src = { name: peak.name, format: 'strength', items: peak.items.map((it) => it[0]) }; peak = null }
   // Full session = the athlete's chosen length. The time picked under "Change" overrides it for the day.
@@ -414,7 +414,7 @@ export function buildSession(tpl, index, profile, adapt = {}, opts = {}) {
       nominal += blockSec(block.moves, block.n, true)
     }
   }
-  if (nudge.sets) {
+  if (nudge.sets && !(light && nudge.sets > 0)) { // a light day never gets more
     if (format === 'strength' || format === 'intervals') rounds = Math.max(1, rounds + nudge.sets)
     else if (format === 'emom') { rounds = Math.max(4, rounds + 2 * nudge.sets); cap = rounds * 60 }
   }

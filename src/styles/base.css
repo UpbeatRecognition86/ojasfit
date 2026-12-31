@@ -76,7 +76,7 @@ b { font-weight: 700; }
 .eyebrow { font-size: 0.82rem; font-weight: 700; color: var(--muted); }
 
 .app { max-width: 480px; margin: 0 auto; min-height: 100dvh; display: flex; flex-direction: column; }
-.screen { flex: 1; padding: 20px var(--gutter) calc(96px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 14px; }
+.screen { flex: 1; padding: calc(20px + env(safe-area-inset-top)) var(--gutter) calc(96px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 14px; }
 .screen.plain { padding-bottom: calc(24px + env(safe-area-inset-bottom)); }
 /* Pages that come before, between or after the ones with a large photo stand in the same room. */
 .screen.lit { background: linear-gradient(var(--studio-top), var(--bg) 420px); }
@@ -187,7 +187,9 @@ label.field { display: flex; flex-direction: column; gap: 6px; font-weight: 650;
 .photos { position: absolute; inset: 0; background: var(--studio); isolation: isolate; }
 .photos img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
 .photos.thumb img { object-fit: cover; }
-.photos .from { inset: 0 auto auto var(--gutter); width: 27%; height: auto; aspect-ratio: 1; border-radius: var(--r-md); box-shadow: 0 0 0 2px var(--soft); }
+.photos .from { position: absolute; top: 0; left: var(--gutter); width: 27%; }
+.photos .from img { position: static; display: block; height: auto; aspect-ratio: 1; border-radius: var(--r-md); box-shadow: 0 0 0 2px var(--soft); }
+.photos .from span { display: flex; align-items: center; justify-content: center; gap: 4px; margin-top: 6px; font-size: 1.05rem; line-height: 1.3; font-weight: 700; color: var(--ink); white-space: nowrap; }
 /* A clip lies exactly over its first photo and shows once its first picture is drawn. */
 .photos video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; opacity: 0; z-index: 2; pointer-events: none; }
 .photos video.on { opacity: 1; }

@@ -41,7 +41,8 @@ html.big .dayname { font-size: 0.74rem; }
 .say span { display: inline-block; text-wrap: balance; }
 .stagepic { position: relative; height: clamp(160px, calc(68dvh - 270px), min(100vw, 360px)); background: var(--studio); }
 .fadein { position: absolute; inset: 0; animation: fade var(--t-calm) both; }
-.dayin { display: flex; flex-direction: column; animation: fade var(--t-calm) both; background: linear-gradient(to bottom, var(--studio-low), var(--bg) 120px); padding: 8px var(--gutter) 0; }
+.dayin > * { animation: fade var(--t-calm) both; }
+.dayin { display: flex; flex-direction: column; background: linear-gradient(to bottom, var(--studio-low), var(--bg) 120px); padding: 8px var(--gutter) 0; }
 .kicker { font-size: var(--fs-note); font-weight: 600; color: var(--soft); }
 .dayhead h1 { font-size: var(--fs-name); line-height: 1.12; }
 .facts { display: flex; flex-wrap: wrap; gap: 0 16px; height: 1.5em; overflow: hidden; margin-top: 4px; line-height: 1.5; font-size: 1rem; color: var(--soft); font-variant-numeric: tabular-nums; }

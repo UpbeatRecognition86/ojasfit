@@ -46,6 +46,7 @@ function repairEntry(h, near) {
   fix(h, 'fb', (v) => v === null || isObj(v))
   for (const k of ['promoted', 'regressed', 'amounts', 'progress', 'swapped']) if (h.fb?.[k] !== undefined) h.fb[k] = Array.isArray(h.fb[k]) ? known(h.fb[k]) : []
   fix(h, 'ratedAt', isNum)
+  fix(h, 'part', (v) => v === true)
   if (h.diff !== undefined) { if (Array.isArray(h.diff)) h.diff = h.diff.filter(isRow); else delete h.diff }
   fix(h, 'next', isNext)
   return h

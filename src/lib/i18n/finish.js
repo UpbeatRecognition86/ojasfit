@@ -20,6 +20,10 @@ export default {
   fin_journey: ['{j}: workout {n} of {g}', '{j}: {g} में से {n} कसरतें'],
   fin_badge: ['New badge: {x}', 'नया बैज: {x}'],
   fin_rank: ['New rank: {x}', 'नया दर्जा: {x}'],
+  fin_all_q: ['Did all of it?', 'सब पूरा किया?'],
+  fin_all_yes: ['Yes', 'हाँ'],
+  fin_all_no: ['Not all', 'पूरा नहीं'],
+  fin_part: ['Saved as a part of the workout. Reps after your last tap are not counted.', 'कसरत का एक हिस्सा सेव हुआ। आख़िरी टैप के बाद के रेप्स नहीं गिने।'],
   fin_later: ['Rate later', 'बाद में बताएँ'],
 
   // Too short, or nobody to save it for
@@ -80,7 +84,10 @@ export default {
   fin_less: ['So {w}, your next workout, asks for less.', 'इसलिए आपकी अगली कसरत, {w}, हल्की रहेगी।'],
   fin_harder: ['So {w}, your next workout, asks for more.', 'इसलिए आपकी अगली कसरत, {w}, थोड़ी बढ़ेगी।'],
   fin_mix: ['So {w}, your next workout, asks for more. A little else makes room for it.', 'इसलिए आपकी अगली कसरत, {w}, थोड़ी बढ़ेगी। उसके लिए कुछ और थोड़ा घटेगा।'],
-  fin_moreLater: ['Your next workout is already full, so {w} after it asks for more.', 'अगली कसरत पहले से पूरी भरी है, इसलिए उसके बाद {w} में थोड़ा बढ़ेगा।'],
+  fin_moreLater: ['Your next workout is already full, so {w} after it asks for more.', 'अगली कसरत पहले से पूरी भरी है, इसलिए उसके बाद वाली कसरत, {w}, थोड़ी बढ़ेगी।'],
+  fin_moreAfter: ['Your next workout is light on purpose, to let your body recover. After it, {w} asks for more.', 'अगली कसरत जानबूझकर हल्की है, ताकि शरीर को आराम मिले। उसके बाद वाली कसरत, {w}, थोड़ी बढ़ेगी।'],
+  fin_light: ['Your next workout is light on purpose, to let your body recover, so nothing is added.', 'अगली कसरत जानबूझकर हल्की है, ताकि शरीर को आराम मिले, इसलिए कुछ नहीं जुड़ेगा।'],
+  fin_least: ['Your next workout is already as light as it gets, so nothing more is taken off.', 'आपकी अगली कसरत पहले से सबसे हल्की है, इसलिए और कुछ कम नहीं होगा।'],
   fin_afterTest: ['Next is a test, and a test stays the same on purpose. After it, this changes in {w}:', 'आगे एक टेस्ट है, और टेस्ट जानबूझकर वैसा ही रहता है। उसके बाद {w} में यह बदलेगा:'],
   fin_stay: ['That is the right level, so your next workout, {w}, keeps the same numbers on purpose.', 'यही सही स्तर है, इसलिए अगली कसरत, {w}, में गिनती जानबूझकर उतनी ही रहेगी।'],
   fin_even: ['That is the right level, so your next workout, {w}, stays at the same level on purpose.', 'यही सही स्तर है, इसलिए अगली कसरत, {w}, जानबूझकर इसी स्तर पर रहेगी।'],

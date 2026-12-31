@@ -115,7 +115,7 @@ export default function App() {
   if (acct.status === 'in' && !acct.account?.created) return <div className="app"><Details /></div>
   if (!alone && (!onboarded || !profile)) return <div className="app"><Onboarding name={acct.account?.name} onDone={() => { setOnboarded(true); swap('home') }} /></div>
 
-  const finish = ({ live, seconds, coreSeconds, reps, rounds, done, share, clean, skipped, away, tempo }) => {
+  const finish = ({ live, seconds, coreSeconds, reps, rounds, done, share, clean, skipped, away, tempo, doubt }) => {
     const { route: from, session: ses, date } = live
     const tpl = from.jid ? JMAP[from.jid] : null
     const index = from.idx || 0
@@ -158,7 +158,7 @@ export default function App() {
         if (index + 1 >= totalSessions(tpl, p) && !p.completed.includes(tpl.id)) p.completed.push(tpl.id)
       }
     })
-    swap('finish', { hid }, 'rise')
+    swap('finish', { hid, ...(doubt && { doubt }) }, 'rise')
   }
 
   let body
@@ -169,7 +169,7 @@ export default function App() {
     case 'progress': body = <Progress />; break
     case 'profile': body = <Profile nav={nav} />; break
     case 'paywall': body = <Paywall nav={nav} />; break
-    case 'finish': body = <Finish hid={route.hid} nav={nav} />; break
+    case 'finish': body = <Finish hid={route.hid} doubt={route.doubt} nav={nav} />; break
     case 'short': body = <Short route={route} nav={nav} />; break
     case 'gone': body = <Gone name={route.who} nav={nav} />; break
     case 'calibrate': body = <Calibrate hid={route.hid} nav={nav} />; break

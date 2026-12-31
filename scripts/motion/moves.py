@@ -177,3 +177,7 @@ M['bird_dog']['slit']=61
 for n in ('jump_squat','glute_bridge'): M[n]['fringe']=1
 M['knee_pushup'].update(patch={'B':{'body':[(600,745),(660,745),(660,788),(634,793),(600,793)]}},fringe=1); M['pushup'].update(patch={'B':{'body':[(620,745),(665,745),(665,783),(648,785),(620,785)]}},fringe=1)
 M['squat'].update(mix=1,win={**M['squat']['win'],'*':(.70,.76)})   # the hem moves too far for an estimated picture: a one-frame dissolve
+# The shorts bend at the hip as one piece of cloth, without a lump on the thigh; the sleeve changes within two pictures.
+for n in ('squat','jump_squat','march','high_knees'): M[n]['crease']=111
+M['squat']['win']['armR']=(.21,.25)
+M['march']['lit']=(262,480,(425,470))

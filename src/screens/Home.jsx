@@ -6,10 +6,10 @@ import { TIPS } from '../lib/i18n/home.js'
 import { JOURNEYS, JMAP, DRILLS, phaseOf } from '../data/journeys.js'
 import { EX } from '../data/exercises.js'
 import { buildSession, totalSessions, daysPerWeek, contextFor, resolve } from '../lib/plan.js'
-import { planWeek, plusDays } from '../lib/week.js'
+import { mondayOf, planWeek, plusDays } from '../lib/week.js'
 import { coachSay, changesIn } from '../lib/coach.js'
 import { stepTimes } from '../lib/pace.js'
-import { weekRun } from '../lib/result.js'
+import { vague, weekRun } from '../lib/result.js'
 import { readLive, clearLive, reopen } from '../lib/live.js'
 import { asDate, weekday, shortDate, longDate, dowOf } from '../lib/dates.js'
 import { calm, clipSrc, demoCount } from '../lib/media.js'
@@ -82,24 +82,26 @@ function WeekLine({ week, run }) {
   )
 }
 
-// Two weeks back and one ahead, seven days in view; today rests in the third place.
+// Two weeks back and one ahead. The seven days in view are those the line above counts, Monday to Sunday;
+// the others are a swipe away.
 function DayStrip({ days, today, sel, onSel }) {
   const { t, lang } = useT()
   const box = useRef(null)
   const at = days.findIndex((d) => d.date === sel)
   const base = days.findIndex((d) => d.date === today)
+  const monday = days.findIndex((d) => d.date === mondayOf(today))
   const once = useRef(false)
   useLayoutEffect(() => {
     const el = box.current
     const cell = el.clientWidth / 7
-    // Today in its place; any other day at least one day away from the edge.
+    // This week as a whole; a day outside it at least one day away from the edge.
     let to = el.scrollLeft
-    if (!once.current || at === base) to = (base - 2) * cell
-    else if ((at - 1) * cell < to) to = (at - 1) * cell
-    else if ((at + 2) * cell > to + el.clientWidth) to = (at + 2) * cell - el.clientWidth
+    if (!once.current || at === base) to = monday * cell
+    else if (at * cell < to - 1) to = (at - 1) * cell
+    else if ((at + 1) * cell > to + el.clientWidth + 1) to = (at + 2) * cell - el.clientWidth
     el.scrollTo({ left: to, behavior: once.current && !calm() ? 'smooth' : 'instant' })
     once.current = true
-  }, [at, base])
+  }, [at, base, monday])
   return (
     <div className="daystrip" ref={box} role="group" aria-label={t('weekDays')}>
       <div className="days" style={{ '--n': days.length, '--at': at }}>
@@ -346,6 +348,9 @@ function Page({ nav, today, p }) {
   const n = adaptCount(adapt)
   const entry = day.kind === 'done' ? day.entries[day.entries.length - 1] : null
   const lead = ses ? (carryOn ? live.session.steps[live.pos.i].ex : leadMove(ses)) : entry ? leadOf(entry) : day.kind === 'end' ? 'overhead_stretch' : stretchesFor(p, null)[isToday ? 1 : 0]?.ex || 'breathing'
+  // The picture of the day before stays until the new one lies over it.
+  const was = useRef({ lead, now: lead })
+  if (was.current.now !== lead) was.current = { lead: was.current.now, now: lead }
   const kicker = carryOn && !live.route.jid ? null : ses ? (idx === 0 && !last ? `${L(j.name)} · ${t('dayN', { n: 1 })}` : t('ofTotal', { j: L(j.name), n: (carryOn ? live.route.idx : day.idx) + 1, t: total })) : null
   const [dockKind, dock] = (() => {
     if (carryOn) return ['main', <button key="resume" className="btn" onClick={() => nav.resume(reopen(live))}>{t('resumeBtn')}</button>]
@@ -371,7 +376,7 @@ function Page({ nav, today, p }) {
       <main className="dayview" {...swipe}>
         <div className="stage">
           <p className="say" key={'say' + day.date + n}>{sentences.map((s, k) => <span key={k}>{s}{k < sentences.length - 1 ? '\u00a0' : ''}</span>)}</p>
-          <div className="stagepic"><div className="fadein" key={day.date + lead}><Demo ex={EX[lead]} size={300} animate={false} /></div></div>
+          <div className="stagepic">{was.current.lead !== lead && <Demo ex={EX[was.current.lead]} size={300} animate={false} />}<div className="fadein" key={lead}><Demo ex={EX[lead]} size={300} animate={false} /></div></div>
         </div>
         <div className="dayin" key={day.date}>
           {ses && (
@@ -454,11 +459,11 @@ function Trained({ day, today, nav, onOpen }) {
           <p className="kicker">{longDate(h.date, lang)}</p>
           {k === 0 ? <h1>{titleOf(h, t, L)}</h1> : <h2 className="again">{titleOf(h, t, L)}</h2>}
         </div>
-        <dl className="numbers">
+        {!vague(h) && <dl className="numbers">
           <div><dd>{clock(h.time || h.seconds || h.minutes * 60)}</dd><dt>{h.time ? t('time') : t('duration')}</dt></div>
           <div><dd>{h.loops != null ? h.loops : h.reps || 0}</dd><dt>{h.loops != null ? t('roundsLbl') : t('totalReps')}</dt></div>
           <div><dd>~{h.kcal}</dd><dt>{t('calories')}</dt></div>
-        </dl>
+        </dl>}
         {h.rpe > 0 && <div className="daypart"><Outcome h={h} head="h2" first={3} /></div>}
         {moves.length > 0 && <div className="daypart"><h2>{t('whatYouDid')}</h2><Tiles moves={moves} onOpen={onOpen} /></div>}
         {k > 0 && <button className="btn ghost" onClick={() => nav.go(h.rpe || day.date !== today ? 'recap' : 'calibrate', { hid: h.id })}>{t(h.rpe || day.date !== today ? 'seeRecap' : 'rateNow')}</button>}

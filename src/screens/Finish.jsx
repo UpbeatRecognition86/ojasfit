@@ -7,7 +7,7 @@ import { JMAP, PMAP } from '../data/journeys.js'
 import { mainMoves, totalSessions } from '../lib/plan.js'
 import { rateWorkout, changesNow, campAdvice } from '../lib/nextdiff.js'
 import { shareRecap } from '../lib/share.js'
-import { recordKind, gainOf, weekRun, weekOf, compareLast, leadMove, beforeLast } from '../lib/result.js'
+import { recordKind, gainOf, weekRun, weekOf, compareLast, leadMove, beforeLast, onlySure, vague } from '../lib/result.js'
 import { buzz, calm, demoCount } from '../lib/media.js'
 import { longDate } from '../lib/dates.js'
 import { move } from '../lib/move.js'
@@ -78,10 +78,10 @@ function Effort({ value, onPick }) {
   return (
     <div className="effort" role="radiogroup" aria-label={t('effortQ')}>
       <h2>{t('effortQ')}</h2>
+      <p className="five-say" aria-live="polite">{on ? <span><b>{t('rpe_' + on)}</b> · {t(`rpe_${on}d`)}</span> : <><span>{t('fin_easyEnd')}</span><span>{t('fin_hardEnd')}</span></>}</p>
       <div className="five">
         {[1, 2, 3, 4, 5].map((k) => <button key={k} role="radio" aria-checked={on === k} aria-label={`${k}, ${t('rpe_' + k)}`} className={on === k ? 'on' : ''} onClick={() => setN(k)}>{k}</button>)}
       </div>
-      <p className="five-say" aria-live="polite">{on ? <span><b>{t('rpe_' + on)}</b> · {t(`rpe_${on}d`)}</span> : <><span>{t('fin_easyEnd')}</span><span>{t('fin_hardEnd')}</span></>}</p>
     </div>
   )
 }
@@ -218,16 +218,20 @@ function useShare() {
 }
 
 // ---------------------------------------------------------------- The finish
-export function Finish({ hid, nav }) {
-  const { state } = useStore()
+export function Finish({ hid, doubt, nav }) {
+  const { state, update } = useStore()
   const { t, L } = useT()
   const { h, p, page, rpe, pick } = useRating(hid, nav)
   const { sound } = state.settings
+  const [sure, setSure] = useState(null)
   const [now, setNow] = useState(calm) // everything is there: it came in, or was tapped
   useEffect(() => { if (sound) buzz([80, 60, 160]) }, []) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (now) return; const id = setTimeout(() => setNow(true), 3400); return () => clearTimeout(id) }, [now])
   if (!h) return null
   if (page) return page
+  // Nobody had touched the phone for long. One quiet question, and rating the workout answers it too.
+  const asks = doubt && sure == null && !h.part && !h.rpe && !rpe
+  const notAll = () => { setSure(false); update((s) => { const pp = activeProfile(s), hh = pp.history.find((x) => x.id === hid); if (hh) onlySure(pp, hh, doubt) }) }
   const { n, show, unit, label, sub, kind } = headline(h, p, t, L)
   const { compare, prize, week, journey } = gains(p, h, t, L)
   return (
@@ -237,13 +241,15 @@ export function Finish({ hid, nav }) {
       <button className="cheer-x" aria-label={t('fin_later')} onClick={nav.home}><X size={22} aria-hidden="true" /></button>
       <div className="cheer-text">
         <h1>{t('shabashName', { name: p.name.split(' ')[0] })}</h1>
-        <p className="cheer-big"><CountUp to={n} show={show} now={now} />{unit && <span>{unit}</span>}</p>
+        {!vague(h) && <p className="cheer-big"><CountUp to={n} show={show} now={now} />{unit && <span>{unit}</span>}</p>}
         <p className="cheer-label in i1">{kind === 'best' && <Trophy size={22} color="var(--gold)" aria-hidden="true" />}{label}</p>
-        {compare && <p className="cheer-compare in i1">{compare}</p>}
+        {asks ? <p className="cheer-sure in i1">{t('fin_all_q')}<button onClick={() => setSure(true)}>{t('fin_all_yes')}</button><button onClick={notAll}>{t('fin_all_no')}</button></p>
+          : h.part ? <p className="cheer-sub in i1">{t('fin_part')}</p>
+          : compare && <p className="cheer-compare in i1">{compare}</p>}
         {sub && <p className="cheer-sub in i1">{sub}</p>}
         <div className="cheer-week in i2"><span className="dots" aria-hidden="true">{Array.from({ length: Math.max(week.goal, week.n) }, (_, k) => <i key={k} className={k < week.n - 1 ? 'on' : k === week.n - 1 ? 'on last' : ''}>{k < week.n && <Check size={13} strokeWidth={3.5} />}</i>)}</span>{t('fin_week', { n: week.n, g: week.goal })}</div>
         {journey && <div className="cheer-journey in i3"><span className="bar" aria-hidden="true"><i style={{ '--from': (journey.n - 1) / journey.g, '--to': journey.n / journey.g }} /></span><span>{t('fin_journey', { j: journey.name, n: journey.n, g: journey.g })}</span></div>}
-        {prize && <p className="cheer-prize in i3"><Medal size={20} aria-hidden="true" /> {prize}</p>}
+        {prize && !asks && <p className="cheer-prize in i3"><Medal size={20} aria-hidden="true" /> {prize}</p>}
       </div>
       <div className="cheer-ask in i4">
         {h.rpe ? <button className="btn lg" onClick={() => nav.swap('recap', { hid }, 'deeper')}>{t('continue')}</button> : <Effort value={rpe} onPick={pick} />}
@@ -355,7 +361,7 @@ function NextChanges({ fb, now, first }) {
   const more = !all && now && (rows.length > shown.length - keep.length || facts(fb, true, t, L).length > lines.length)
   return (
     <>
-      {shown.length > 0 && <ul className="changelist">{shown.map((r, k) => <Change key={`${r.kind}${r.id}`} r={r} k={Math.min(k, 5)} />)}</ul>}
+      {shown.length > 0 && <ul className={`changelist ${shown.length === 1 ? 'one' : ''}`}>{shown.map((r, k) => <Change key={`${r.kind}${r.id}`} r={r} k={Math.min(k, 5)} />)}</ul>}
       {rest && <p className="change-rest">{t('fin_restIs', { a: rest.from, b: rest.to })}</p>}
       {lines.length > 0 && <ul className="changes">{lines.map(([Icon, text]) => <li key={text}><Icon size={20} aria-hidden="true" /> <span>{text}</span></li>)}</ul>}
       {more && <button className="seeall" onClick={() => setAll(true)}>{t('fin_all')}</button>}
@@ -363,6 +369,8 @@ function NextChanges({ fb, now, first }) {
   )
 }
 
+// Why the very next workout does not carry the change: when nothing changes at all, and when a later one does.
+const WAITS = { test: [null, 'fin_afterTest'], full: ['fin_full', 'fin_moreLater'], light: ['fin_light', 'fin_moreAfter'], least: ['fin_least'] }
 // The rating in the person's own words, and what came of it.
 function answerOf(h, now, t, L) {
   const low = (s) => s.charAt(0).toLowerCase() + s.slice(1)
@@ -373,8 +381,8 @@ function answerOf(h, now, t, L) {
   if (say === 'end') return [t('fin_tEnd'), said, t('fin_end')]
   if (say === 'test') return [t('fin_tTest'), said, t('fin_test')]
   if (say === 'old') return [t('fin_tPast'), said, t('fin_old')]
-  if (say === 'same') return [t('fin_tSame'), said, wait === 'full' ? t('fin_full') : t(h.tech > 1 ? 'fin_stayForm' : now.rows.length ? 'fin_even' : 'fin_stay', { w })]
-  return [t('nextTime'), said, t(wait === 'test' ? 'fin_afterTest' : wait === 'full' ? 'fin_moreLater' : say === 'less' ? 'fin_less' : say === 'more' ? 'fin_harder' : 'fin_mix', { w })]
+  if (say === 'same') return [t('fin_tSame'), said, WAITS[wait]?.[0] ? t(WAITS[wait][0]) : t(h.tech > 1 ? 'fin_stayForm' : now.rows.length ? 'fin_even' : 'fin_stay', { w })]
+  return [t('nextTime'), said, t(WAITS[wait]?.[1] || (say === 'less' ? 'fin_less' : say === 'more' ? 'fin_harder' : 'fin_mix'), { w })]
 }
 
 // What a rated workout changed: at the end of it, and on its day on Home (there with a smaller heading).
@@ -429,17 +437,17 @@ export function Recap({ hid, nav }) {
           <button className="btn ghost sm" onClick={() => nav.go('session', { pid: h.pid, split: camp })}>{t('fin_openCamp', { s: t('split_' + camp) })}</button>
         </div>
       )}
-      {h.rpe && <button className="sharelink" disabled={busy} onClick={send}><Share2 size={20} aria-hidden="true" /> {t('fin_share')}</button>}
       <div className="recap-card">
         <div className="recap-photo"><Demo ex={EX[leadOf(h)]} size={140} animate={false} thumb /></div>
         <div className="grow">
           <span className="muted small">{longDate(h.date, lang)}</span>
-          <p className="recap-big"><b>{show(n)}</b> {unit}</p>
+          {!vague(h) && <p className="recap-big"><b>{show(n)}</b> {unit}</p>}
           <p>{label}</p>
           {sub && <p className="muted small">{sub}</p>}
         </div>
-        <div className="recap-small">{small.map(([v, l]) => <div key={l}><b>{v}</b><span>{l}</span></div>)}</div>
+        {!vague(h) && <div className="recap-small">{small.map(([v, l]) => <div key={l}><b>{v}</b><span>{l}</span></div>)}</div>}
         {run >= 2 && <p className="recap-run"><Flame size={18} /> {t('weeksRow', { n: run })}</p>}
+        {h.rpe && !vague(h) && <button className="sharelink" disabled={busy} onClick={send}><Share2 size={20} aria-hidden="true" /> {t('fin_share')}</button>}
       </div>
       <div className="float-dock low">
         {!h.rpe && <button className="btn ghost" onClick={nav.back}>{t('done')}</button>}

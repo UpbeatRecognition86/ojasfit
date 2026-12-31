@@ -34,14 +34,14 @@ export default {
   briefTest: ['Play a test', 'आवाज़ सुनकर देखें'],
 
   // Getting ready, rest and the changeover
-  getInPlace: ['Get into position', 'पोज़िशन में आ जाइए'],
+  setBefore: ['The set before', 'इससे पहले का सेट'],
   roundsLeft: ['Round {n} done, {m} to go', 'राउंड {n} पूरा, {m} बाक़ी'],
   setsLeft: ['Set {n} done, {m} to go', 'सेट {n} पूरा, {m} बाक़ी'],
   stillGoing: ['Still going', 'अभी पूरा नहीं हुआ'],
   didIt: ['I did it: {x}', 'मैंने यह किया: {x}'],
   lastCool: ['Last one. Slow and easy.', 'आख़िरी है। आराम से, धीरे-धीरे।'],
   lastOne: ['Last one. Finish strong!', 'आख़िरी है। पूरा दम लगाइए!'],
-  getReady: ['Get ready', 'तैयार हो जाइए'],
+  getReady: ['First up', 'सबसे पहले'],
   more15: ['+15 sec', '+15 सेकंड'],
   roundLast: ['Last round', 'आख़िरी राउंड'],
   setLast: ['Last set', 'आख़िरी सेट'],
@@ -53,6 +53,7 @@ export default {
   roundsSoFar: ['Rounds done: {n}', 'पूरे राउंड: {n}'],
 
   // During a set
+  demoStart: ['Start', 'शुरुआत'],
   tapWhenDone: ['Tap the picture when you are done', 'पूरा हो जाए तो तस्वीर पर टैप करें'],
   leg1: ['First leg', 'पहला पैर'],
   leg2: ['Second leg', 'दूसरा पैर'],
@@ -80,7 +81,6 @@ export default {
   stillNone: ['The count is waiting for you.', 'गिनती आपके लिए रुकी है।'],
   stillYes: ['Yes, I did them', 'हाँ, मैंने किए'],
   stillNo: ['No, go back to {x}', 'नहीं, वापस चलें: {x}'],
-  stillNoEnd: ['No', 'नहीं'],
   stillGo: ['Continue', 'आगे बढ़ें'],
 
   // Leaving, coming back and moves on hold

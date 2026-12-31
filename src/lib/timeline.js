@@ -101,25 +101,30 @@ export function makeCoach({ script, dur, rnd = Math.random }) {
     const say = (at, ...lines) => ({ ...at, say: lines, p: 3, late: 3000, names: true })
     const nice = (at, line, p = 1) => ({ ...at, say: [line], p, full: true })
     const over = (s.timed && !n.timed) || (s.loop && !n.loop) // the clock just stopped
+    // A move that comes for the first time: how it is done, right after its name (which is said `at` ms after
+    // the start), while there is time to take the place. What does not fit here is said in the set.
+    const how = (at, line) => {
+      const from = at + lengthOf(line) + 400
+      if (!isFirst(x.steps, x.next, x.pass) || from + lengthOf(['cue_' + n.ex]) > T - 3400) return []
+      tipped = `${x.next}-${x.pass}`
+      return [nice({ t: from }, ['cue_' + n.ex], 2)]
+    }
     if (x.kind === 'gate') return [
       nice({ t: 300 }, ['test_intro'], 2),
       say({ left: 7500 }, ['@next_is', ...name], name),
     ]
     if (x.kind === 'change') {
-      const out = [say({ t: 150 }, ['@next_is', ...name], name, ['ex_' + n.ex])]
-      // A new move after a counted set: there is time to hear how it is done while taking its place.
-      const from = 150 + lengthOf(['@next_is', ...name]) + 500
-      if (isFirst(x.steps, x.next, x.pass) && from + lengthOf(['cue_' + n.ex]) < T - 3600) { out.push(nice({ t: from }, ['cue_' + n.ex], 2)); tipped = `${x.next}-${x.pass}` }
+      const out = [say({ t: 150 }, ['@next_is', ...name], name, ['ex_' + n.ex]), ...how(150, ['@next_is', ...name])]
       return out
     }
     const intro = n.section === 'cool' && s.section !== 'cool' ? 'sec_cool' : s.section === 'warm' && n.section !== 'warm' ? 'sec_main' : null
-    if (over) return [{ t: 150, say: [[s.loop ? 'time_up' : 'test_stop']], p: 3, sound: 'stop' }, say({ left: Math.min(T - 4000, 13000) }, [intro || '@next_is', ...name], name)]
-    if (intro && T >= 26000) return [{ t: 300, say: [[intro]], p: 3, late: 3000 }, ...(T >= 38000 ? [nice({ t: T * 0.35 }, ['@rest_mid'])] : []), say({ left: 14000 }, ['@next_is', ...name], name)]
-    if (intro) return [say({ t: 300 }, [intro, ...(intro === 'sec_main' ? ['@next_is'] : []), ...name], ['@next_is', ...name])]
-    if (T < 26000) return [x.skipped ? say({ t: 300 }, ['skipped', ...name], name) : say({ t: 300 }, ['@rest_next', ...name], name)]
+    if (over) return [{ t: 150, say: [[s.loop ? 'time_up' : 'test_stop']], p: 3, sound: 'stop' }, say({ left: Math.min(T - 4000, 13000) }, [intro || '@next_is', ...name], name), ...how(Math.max(4000, T - 13000), [intro || '@next_is', ...name])]
+    if (intro && T >= 26000) return [{ t: 300, say: [[intro]], p: 3, late: 3000 }, ...(T >= 38000 ? [nice({ t: T * 0.35 }, ['@rest_mid'])] : []), say({ left: 14000 }, ['@next_is', ...name], name), ...how(T - 14000, ['@next_is', ...name])]
+    if (intro) return [say({ t: 300 }, [intro, ...(intro === 'sec_main' ? ['@next_is'] : []), ...name], ['@next_is', ...name]), ...how(300, [intro, ...(intro === 'sec_main' ? ['@next_is'] : []), ...name])]
+    if (T < 26000) return [x.skipped ? say({ t: 300 }, ['skipped', ...name], name) : say({ t: 300 }, ['@rest_next', ...name], name), ...how(300, [x.skipped ? 'skipped' : '@rest_next', ...name])]
     const out = [nice({ t: 200 }, [x.skipped ? 'skipped' : '@rest_open'], 2)]
-    if (T < 40000) return [...out, say({ left: 14000 }, ['@next_is', ...name], name)]
-    if (T < 60000) return [...out, nice({ t: T * 0.4 }, ['@rest_mid']), say({ left: 22000 }, ['@next_is', ...name], name), nice({ left: 10800 }, ['rest_10'], 2)]
+    if (T < 40000) return [...out, say({ left: 14000 }, ['@next_is', ...name], name), ...how(T - 14000, ['@next_is', ...name])]
+    if (T < 60000) return [...out, nice({ t: T * 0.4 }, ['@rest_mid']), say({ left: 22000 }, ['@next_is', ...name], name), ...how(T - 22000, ['@next_is', ...name]), nice({ left: 10800 }, ['rest_10'], 2)]
     // A full rest has time for something useful: how far along the workout is, then the next move with
     // a tip on its form. The tip comes at most twice for one move; after that, a thought for the rest.
     const far = share(x.steps, x.i)
@@ -158,8 +163,9 @@ export function makeCoach({ script, dur, rnd = Math.random }) {
       at += lengthOf(open) + 500
     }
     if (s.section === 'warm' && !x.prev) { add({ t: at }, ['sec_warm'], 2); at += lengthOf(['sec_warm']) + 500 }
-    if (lastTimed && s.rounds > 1) add({ t: at }, ['test_push'], 3, { late: 4000 })
-    else if (first && tipped !== x.step) { add({ t: at + (open.length ? 0 : 300) }, ['cue_' + s.ex], 2, { late: 2500 }); at += lengthOf(['cue_' + s.ex]) + 800 }
+    const pushes = lastTimed && s.rounds > 1, tipsHere = first && tipped !== x.step && !pushes
+    if (pushes) add({ t: at }, ['test_push'], 3, { late: 4000 })
+    else if (tipsHere) { add({ t: at + (open.length ? 0 : 300) }, ['cue_' + s.ex], 2, { late: 2500 }); at += lengthOf(['cue_' + s.ex]) + 800 }
     else if (!open.length && x.rested && !x.began) add({ t: 200 }, ['@go'], 2, { late: 600 })
     // ----- while it lasts -----
     if (s.type === 'time') {
@@ -196,7 +202,10 @@ export function makeCoach({ script, dur, rnd = Math.random }) {
     const intro = s.section === 'warm' ? !before((y) => y.type === 'reps') : isMain(s) && !before((y) => isMain(y) && y.ex === s.ex)
     const aloud = intro || (isMain(s) && s.rounds > 1 && s.round === s.rounds)
     const long = p.n * p.spr > 45000 // too long to leave without a number
-    const num = (k) => { if (k <= 30) add({ rep: k }, [`num_${k}`], 2, { late: 350, number: true }) }
+    // The first set of a move opens with how it is done, when the pause before had no time for that. The
+    // numbers begin after it; until then the ticks count.
+    const heard = tipsHere ? at : 0
+    const num = (k) => { if (k <= 30 && timeOfRep(p, k) >= heard) add({ rep: k }, [`num_${k}`], 2, { late: 350, number: true }) }
     for (let k = 1; k <= p.n; k++) {
       if (p.half && k === p.half) { add({ rep: k }, ['@switch_sides'], 3, { show: { kind: 'sides' }, sound: 'half' }); continue }
       if (k === p.n) {

@@ -33,6 +33,7 @@ def chain(*js): return list(zip(js[:-1],js[1:]))
 def segdist(p,a,b):
     d=b-a; t=np.clip(((p-a)@d)/max(d@d,1e-6),0,1); return np.linalg.norm(p-(a+t[...,None]*d),axis=-1),t
 
+disc=lambda k:cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(k,k))
 yy,xx=np.mgrid[0:S,0:S].astype(np.float32); PIX=np.stack([xx,yy],-1)
 
 def build(key,cfg,which):
@@ -163,6 +164,13 @@ def build(key,cfg,which):
                     idx=cv2.distanceTransformWithLabels((~g2).astype(np.uint8),cv2.DIST_L2,5,labelType=cv2.DIST_LABEL_PIXEL)[1]
                     ly,lx=np.where(g2); lut=np.zeros((idx.max()+1,2),int); lut[idx[ly,lx]]=np.stack([ly,lx],1)
                     nb_=cv2.GaussianBlur(F[lut[idx][...,0],lut[idx][...,1]],(0,0),3); zz=hz&hole&(m|extra); F2[zz]=nb_[zz]
+            if cfg.get('lit') and l['name']=='body' and extra.any():
+                # The shirt is lit from the front. What an arm covered, and the shade beside it, takes the light of
+                # the rows where the whole width of the shirt is seen: from the back (0) to the chest (1).
+                y0,y1,rows=cfg['lit']; al=m|extra; xs=[(np.where(al[y])[0][[0,-1]] if al[y].any() else (0,1)) for y in range(S)]; q=np.linspace(0,1,41)
+                pr=cv2.GaussianBlur(np.median([np.stack([np.interp(q,np.linspace(0,1,int(xs[y][1]-xs[y][0])+1),F[y,xs[y][0]:xs[y][1]+1,c]) for c in range(3)],-1) for y in range(*rows)],0).astype(np.float32),(1,9),0,sigmaY=2)
+                lit=np.stack([np.stack([np.interp((np.arange(S)-xs[y][0])/max(1,xs[y][1]-xs[y][0]),q,pr[:,c]) for c in range(3)],-1) for y in range(S)]).astype(np.float32)
+                w=cv2.GaussianBlur((cv2.dilate((extra|armskin).astype(np.uint8),disc(61))>0).astype(np.float32),(0,0),9)*np.clip((yy-y0)/20,0,1)*np.clip((y1-yy)/20,0,1); F2=F2*(1-w[...,None])+lit*w[...,None]
         a=np.where(m|extra,A,0).astype(np.float32)
         if extra.any(): a=np.where(extra,1,a)
         # keep outer edges, soften cuts through the inside of the body
@@ -288,21 +296,27 @@ def warp(layer,bones,J0,J1,cfg,sgn_ref=None):
     r[mx<0]=0
     return np.clip(r,0,255)
 
-disc=lambda k:cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(k,k))
 def fabric(C):
     """clothes are a neutral near-black with a little blue; skin, even in shade, is not"""
     D=cv2.GaussianBlur(C,(0,0),1.2); lum=D@np.array([.3,.59,.11],np.float32)
     return cv2.medianBlur(((D[...,0]-D[...,2]>-.04*lum)|(lum>75)).astype(np.uint8),7)==0
 def thick(m): return cv2.dilate(cv2.morphologyEx(m.astype(np.uint8),cv2.MORPH_OPEN,disc(11)),disc(9))>0
-def tidy(img,cov,head,slit=23,firm=False,fringe=False):
+def tidy(img,cov,head,slit=23,firm=False,fringe=False,crease=0,hips=()):
     """On a light wall every flaw of the outline shows. Fills slits between pieces of clothing, takes away dark
-    slivers that are left beside a limb, and calms the edge of the clothes. img is colour times coverage."""
+    slivers that are left beside a limb, and calms the edge of the clothes. img is colour times coverage.
+    crease: how wide the fold between shirt and thigh is that the shorts bridge, instead of standing up as a lump."""
     C=img/np.maximum(cov,.02)[...,None]; body=cov>.5
     if not body.any(): return img,cov
     cloth=body&fabric(C); skin=body&~cloth
     far=(xx-head[0])**2+(yy-head[1])**2>95**2                                   # hair, beard and eyes stay as they are
     share=cv2.GaussianBlur(cloth.astype(np.float32),(0,0),8)/np.maximum(cv2.GaussianBlur(body.astype(np.float32),(0,0),8),.02)
     fill=(cv2.morphologyEx(body.astype(np.uint8),cv2.MORPH_CLOSE,disc(slit))>0)&~body&(share>.72)&far
+    if crease:
+        at=np.zeros((S,S),bool)
+        for h,k,sh in hips:                                 # between the thigh and the chest, never between the two legs
+            u,v=k-h,sh-h; q=u[0]*v[1]-u[1]*v[0]; x,y=xx-h[0],yy-h[1]
+            if u@v>-.96*np.hypot(*u)*np.hypot(*v): at|=(np.hypot(x,y)<150)&((x*v[1]-y*v[0])/q>0)&((y*u[0]-x*u[1])/q>0)
+        fill|=(cv2.morphologyEx(cloth.astype(np.uint8),cv2.MORPH_CLOSE,disc(crease))>0)&~body&at
     op=thick(cloth|fill); by=cv2.dilate(op.astype(np.uint8),disc(9))>0; op|=firm    # firm: thick in its own layer, though an arm in front may leave only a strip of it
     n,l,_,_=cv2.connectedComponentsWithStats((cloth&~op&far).astype(np.uint8)); edge=cv2.dilate((~(body|fill)).astype(np.uint8),np.ones((3,3)))>0
     gone=np.isin(l,np.setdiff1d(np.unique(l[edge]),[0]))
@@ -312,13 +326,13 @@ def tidy(img,cov,head,slit=23,firm=False,fringe=False):
     rim=body&far&fringe&~by&(share<.5)&(L<.5*ref)&(cv2.distanceTransform((body&~gone).astype(np.uint8),cv2.DIST_L2,5)<7); gone|=rim
     n,l,st,_=cv2.connectedComponentsWithStats((body&~gone).astype(np.uint8)); gone|=np.isin(l,[k for k in range(1,n) if st[k,4]<160])
     solid=(body|fill)&~gone; good=cloth&~gone&(cv2.erode(cloth.astype(np.uint8),disc(7))>0)
-    if good.any(): C=np.where(((fill|(~body))&(share>.5))[...,None],cv2.GaussianBlur(pd.near(C,good),(0,0),2),C)
+    if good.any(): C=np.where((fill|(~body&(share>.5)))[...,None],cv2.GaussianBlur(pd.near(C,good),(0,0),2),C)
     hem=(cv2.dilate(skin.astype(np.uint8),disc(7))>0)&(cv2.dilate(cloth.astype(np.uint8),disc(7))>0)&far&body   # one clean line where a sleeve ends
     C=np.where(hem[...,None],cv2.medianBlur(np.clip(C,0,255).astype(np.uint8),9).astype(np.float32),C)
     thin=cv2.dilate((solid&~cv2.erode((~solid).astype(np.uint8),np.ones((3,3))).astype(bool)).astype(np.uint8),disc(5))==0      # faint lines away from the body
     dust=~body&far&fringe&~by&(share<.5)&(L<.6*ref); a=np.where(fill,1,np.where(gone|thin|dust,0,cov)).astype(np.float32)
     calm=np.clip((cv2.GaussianBlur(solid.astype(np.float32),(0,0),4)-.5)*3.6+.5,0,1); soft=np.minimum(a,np.clip(cv2.GaussianBlur((~gone).astype(np.float32),(0,0),1.2)*2-1,0,1))
-    w=np.clip((share-.5)*4,0,1)*np.clip(cv2.GaussianBlur(far.astype(np.float32),(0,0),6)*2-1,0,1); a=w*calm+(1-w)*soft
+    w=np.where(fill,1,np.clip((share-.5)*4,0,1))*np.clip(cv2.GaussianBlur(far.astype(np.float32),(0,0),6)*2-1,0,1); a=w*calm+(1-w)*soft
     return C*a[...,None],a.astype(np.float32)
 
 def match(ka,kb,pa,pb,r=34,q=16):
@@ -377,5 +391,5 @@ class Move:
             k=r[...,3]/255; img=img*(1-k[...,None])+r[...,:3]*dim; cov=cov*(1-k)+k
             if s.cfg.get('fringe') and l.get('limb')=='arm': fringe|=cv2.dilate((k>.3).astype(np.uint8),disc(11))>0      # the photo of this arm has a dark rim
             if not raw: firm|=thick((k>.5)&fabric(r[...,:3]/np.maximum(k,.02)[...,None]))
-        if not raw: img,cov=tidy(img,cov,np.mean([J[q] for q in ('eaM','hd') if q in J],0),s.cfg.get('slit',23),firm,fringe)
+        if not raw: img,cov=tidy(img,cov,np.mean([J[q] for q in ('eaM','hd') if q in J],0),s.cfg.get('slit',23),firm,fringe,s.cfg.get('crease',0),[(J['hp'+q],J['kn'+q],J['sh'+q] if 'sh'+q in J else J['shM']) for q in 'LR' if 'hp'+q in J and 'kn'+q in J])
         s.cov=cov; return np.clip(s.back(cov)*(1-cov[...,None])+img,0,255)
